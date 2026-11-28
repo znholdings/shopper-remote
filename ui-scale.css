@@ -1,0 +1,72 @@
+/* remote/ui-scale.css - B-2470 (v2.0.222): the phone's side of lib/ui-scale.css. The same two button sizes in the same text sizes (13 px regular / 12 px small) and
+   the same --s-r-sm corner, but kept on a thumb: 44 px regular / 40 px small (the phone tests pin >= 40 px targets; the laptop is 32 / 26), (headings are not sized here - see below; was: the same three heading sizes (card title 18 px, sub-section 14 px, small-group caps label 12 px). Look only; no stored keys.
+   Linked LAST by remote/index.html (after button-levels.css). Not sized: tabs, chips, segmented and icon-only buttons, text-link buttons (the guard list of
+   remote/button-levels.css minus its state classes), the big call-to-action buttons, and the below-min pane (#belowMinPane). Retro keeps its pixel font size.
+   The two heights are tokens so one line moves them: --ph-btn-h / --ph-btn-h-sm. Keep the [hidden] line LAST (CSS-order tests). */
+:root { --ph-btn-h: 44px; --ph-btn-h-sm: 40px; }
+
+/* -- headings: NOT sized on the phone (lead fix at the gate): B-2470's Phone line asks for the two button sizes only; the 18 px pixel-font headings pushed
+   Do next below the fold in Retro (v2055-b B16). The phone keeps its own heading sizes. -- */
+
+/* -- buttons: REGULAR -- */
+/* lead fix at the gate: Retro keeps its own phone button heights (v2055-a B30 / v2055-b B16 rows grew) */
+:root:not([data-theme="retro"]) body :is(
+    .s-btn, .secondary-btn, .primary-btn, .danger-btn, .pk-btn, .pk-primary, .pk-danger, .s-btn-primary, .s-btn-danger
+  ):not(#no-id):not(.big, .start-btn, .lets-buy-btn):not(.mini-btn):not(
+    .s-tab, .pp-tab, .cfm-tab, .tab, .ai-seg-btn, .density-btn, .fba-ser, .kc-range,
+    .spending-goal-snap-btn, .s-tb-seg, .s-plain-btn, .icon-btn, .s-btn-icon, .theme-btn, .s-nav-link, .s-nav-sublink,
+    .s-nav-toggle, .s-nav-burger, .nav-link-btn, .ui60-info-btn, .s-tb-info, .it-btn, .c55-info, .cat-sort,
+    .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
+    .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
+    .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
+    .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
+    .bs-shot
+  ):not(.s-menu-list *, [id="belowMinPane"] *, #packRankPhoneLine *) { min-height: var(--ph-btn-h) !important; box-sizing: border-box !important; height: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; line-height: 1.25 !important; border-radius: var(--s-r-sm) !important; }
+:root:not([data-theme="retro"]) body :is(
+    .s-btn, .secondary-btn, .primary-btn, .danger-btn, .pk-btn, .pk-primary, .pk-danger, .s-btn-primary, .s-btn-danger
+  ):not(#no-id):not(.big, .start-btn, .lets-buy-btn):not(.mini-btn):not(
+    .s-tab, .pp-tab, .cfm-tab, .tab, .ai-seg-btn, .density-btn, .fba-ser, .kc-range,
+    .spending-goal-snap-btn, .s-tb-seg, .s-plain-btn, .icon-btn, .s-btn-icon, .theme-btn, .s-nav-link, .s-nav-sublink,
+    .s-nav-toggle, .s-nav-burger, .nav-link-btn, .ui60-info-btn, .s-tb-info, .it-btn, .c55-info, .cat-sort,
+    .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
+    .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
+    .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
+    .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
+    .bs-shot
+  ):not(.s-menu-list *, [id="belowMinPane"] *, #packRankPhoneLine *) { font-size: 13px !important; }
+/* -- buttons: SMALL -- */
+/* lead fix at the gate: Retro keeps its own phone button heights (v2055-a B30 / v2055-b B16 rows grew) */
+:root:not([data-theme="retro"]) body :is(
+    .mini-btn
+  ):not(#no-id):not(.big, .start-btn, .lets-buy-btn):not(
+    .s-tab, .pp-tab, .cfm-tab, .tab, .ai-seg-btn, .density-btn, .fba-ser, .kc-range,
+    .spending-goal-snap-btn, .s-tb-seg, .s-plain-btn, .icon-btn, .s-btn-icon, .theme-btn, .s-nav-link, .s-nav-sublink,
+    .s-nav-toggle, .s-nav-burger, .nav-link-btn, .ui60-info-btn, .s-tb-info, .it-btn, .c55-info, .cat-sort,
+    .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
+    .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
+    .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
+    .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
+    .bs-shot
+  ):not(.s-menu-list *, [id="belowMinPane"] *, #packRankPhoneLine *) { min-height: var(--ph-btn-h-sm) !important; box-sizing: border-box !important; height: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; line-height: 1.25 !important; border-radius: var(--s-r-sm) !important; }
+:root:not([data-theme="retro"]) body :is(
+    .mini-btn
+  ):not(#no-id):not(.big, .start-btn, .lets-buy-btn):not(
+    .s-tab, .pp-tab, .cfm-tab, .tab, .ai-seg-btn, .density-btn, .fba-ser, .kc-range,
+    .spending-goal-snap-btn, .s-tb-seg, .s-plain-btn, .icon-btn, .s-btn-icon, .theme-btn, .s-nav-link, .s-nav-sublink,
+    .s-nav-toggle, .s-nav-burger, .nav-link-btn, .ui60-info-btn, .s-tb-info, .it-btn, .c55-info, .cat-sort,
+    .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
+    .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
+    .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
+    .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
+    .bs-shot
+  ):not(.s-menu-list *, [id="belowMinPane"] *, #packRankPhoneLine *) { font-size: 12px !important; }
+
+[hidden] { display: none !important; }

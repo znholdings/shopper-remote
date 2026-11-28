@@ -31,6 +31,9 @@
 .mgm-mini td { padding: 5px 4px; border-bottom: 1px solid var(--s-line-soft); }
 .mgm-mini .num { text-align: right; font-variant-numeric: tabular-nums; }
 .mgm-needed-table tbody tr:last-child td { font-weight: 700; }
+/* B-2483: same as the laptop's Margin needed table */
+.mgm-needed-table th:not(:first-child), .mgm-needed-table td:not(:first-child) { white-space: nowrap; }
+.mgm-needed-table td:first-child { overflow-wrap: anywhere; }
 .mgm-vintages td:last-child, .mgm-vintages th:last-child { white-space: nowrap; }
 .mgm-fold > summary { cursor: pointer; margin: 0; }
 .mgm-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
