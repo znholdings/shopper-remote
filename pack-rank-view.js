@@ -74,14 +74,34 @@
     // B-2375: a question for another store (Sam's, Target, ...) names it and has no Walmart link; a Walmart question keeps its words.
     const store = q.retailer && q.retailer !== "walmart" ? String(q.storeLabel || q.retailer) : null;
     // B-2438: the phone cannot open a window on the computer - a link to the store page, so the page can be checked here too.
-    if (q.sourceUrl && /^https:\/\//i.test(String(q.sourceUrl))) {
+    const pageLink = q.listing && q.listing.url && /^https:\/\//i.test(String(q.listing.url)) ? String(q.listing.url) : q.sourceUrl; // B-2500: the listing's own link when the card has one
+    if (pageLink && /^https:\/\//i.test(String(pageLink))) {
       const open = el("a", "secondary-btn prp-open-page", "Open " + (store || "Walmart") + " page");
-      open.href = String(q.sourceUrl);
+      open.href = String(pageLink);
       open.target = "_blank";
       open.rel = "noopener noreferrer";
       wrap.appendChild(open);
     }
     if (q.amazonTitle) wrap.appendChild(el("p", "prp-product", "Amazon: " + q.amazonTitle));
+    // B-2500: the source listing the question is about - picture (when the page gave one), title, size / count, price (the same block as the Buy Queue card).
+    if (q.listing && typeof q.listing === "object") {
+      const l = q.listing;
+      const box = el("div", "prp-listing");
+      if (l.image && /^https:\/\//i.test(String(l.image))) {
+        const img = el("img", "prp-listing-img");
+        img.src = String(l.image);
+        img.alt = l.title || "The listing's picture";
+        img.loading = "lazy";
+        box.appendChild(img);
+      }
+      const body = el("div", "prp-listing-body");
+      body.appendChild(el("p", "prp-listing-head", (store || "The store") + " listing" + (l.from === "page" ? "" : " - as the Source Database has it, the page was not read")));
+      body.appendChild(el("p", "prp-listing-title", l.title || "(title not read)"));
+      const facts = [l.size, Number(l.price) > 0 ? money(l.price) : null].filter(Boolean);
+      if (facts.length) body.appendChild(el("p", "prp-listing-facts", facts.join(" \u00b7 ")));
+      box.appendChild(body);
+      wrap.appendChild(box);
+    }
     if (q.walmartTitle && !store) wrap.appendChild(el("p", "prp-product", "Walmart: " + q.walmartTitle));
     if (q.titleDoubt) wrap.appendChild(el("p", "prp-doubt", q.titleDoubt));
     if (q.landedNote) wrap.appendChild(el("p", "prp-doubt", q.landedNote));

@@ -32,4 +32,12 @@
 .prp-pieces-word { flex: 1 1 100%; color: var(--s-text-muted, var(--text)); } /* B-2409 */
 .prp-aza-open { display: inline-block; margin: 8px 0 12px; text-decoration: none; text-align: center; } /* B-2395: the Open on Amazon link in the phone approval card */
 .prp-open-page { display: inline-block; align-self: flex-start; text-decoration: none; text-align: center; } /* B-2438: the phone cannot open a window on the computer - a link to the store page */
+/* B-2500: the source listing on the phone's "Confirm the <store> pack" card - picture, title, size / count, price, Open link */
+.prp-listing { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--s-line, var(--s-text-muted)); border-radius: 8px; }
+.prp-listing-img { width: 80px; max-width: 28%; height: auto; max-height: 80px; object-fit: contain; border-radius: 6px; flex: 0 0 auto; }
+.prp-listing-body { min-width: 0; flex: 1 1 auto; display: grid; gap: 2px; }
+.prp-listing-body p { margin: 0; overflow-wrap: anywhere; }
+.prp-listing-head { font-size: 0.8rem; color: var(--s-text-muted, var(--text)); }
+.prp-listing-title { font-weight: 700; }
+.prp-listing-facts { font-weight: 600; }
 [hidden] { display: none !important; }

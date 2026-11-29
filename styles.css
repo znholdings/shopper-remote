@@ -513,6 +513,11 @@ button { font: inherit; cursor: pointer; }
 .inv-table th:nth-child(3) { width: 70px; }
 .inv-table .inv-title { overflow-wrap: anywhere; }
 .inv-table td.inv-title { font-size: 12px; line-height: 1.3; }
+/* B-2488: the Pack Of bubble (the laptop's Pack Of value) - under the ASIN on the House list, after the title on Products. */
+.inv-pack-bubble { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: var(--s-r-pill); border: 1px solid var(--s-line); font-family: var(--s-font); font-size: 11px; line-height: 1.4; color: var(--s-text-muted); white-space: nowrap; }
+.inv-table td.inv-asin .inv-pack-bubble { display: block; width: max-content; }
+.s55-prod-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.s55-prod-sub .inv-pack-bubble { margin-top: 0; }
 .inv-table td.inv-asin { font-family: var(--s-mono); font-size: 11px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
 .inv-table .inv-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .inv-table td.inv-num { font-size: 13px; }
@@ -526,6 +531,7 @@ button { font: inherit; cursor: pointer; }
 :root[data-theme="retro"] .inv-table th { padding: 4px; }
 :root[data-theme="retro"] .inv-table td.inv-title { font-size: 12px !important; line-height: 1.3 !important; }
 :root[data-theme="retro"] .inv-table td.inv-asin { font-size: 11px !important; line-height: 1.3 !important; white-space: nowrap; }
+:root[data-theme="retro"] .inv-pack-bubble { font-size: 11px !important; line-height: 1.4 !important; }
 :root[data-theme="retro"] .inv-table td.inv-num { font-size: 13px !important; line-height: 1.3 !important; }
 :root[data-theme="retro"] .inv-table .rc-row-btn { display: block; width: 100%; min-height: 28px; padding: 9px 2px !important; font-size: 8px !important; line-height: 1.3 !important; }
 

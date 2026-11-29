@@ -260,6 +260,8 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
     { path: "skipDates", label: "Days to skip (tap one to skip it)", kind: "dayChips" },
   ] }),
   S({ key: "shopperWalmartRewardHop", group: "buying", label: "Walmart reward hop", kind: "bool" }),
+  // B-2497 (v2.0.223): a Walmart line Business cannot fill (out of stock, or short) tries the same item on walmart.com (lib/walmart-com-fallback.js). On until Zach turns it off.
+  S({ key: "shopperWalmartComFallback", group: "buying", label: "If Walmart Business is out of stock or short, try walmart.com", kind: "bool", def: true, phone: true, note: "Same item, sold and shipped by Walmart, no delivery-day picking. A prep-center line is set aside with plain words (walmart.com has no prep address Shopper can select with proof) and is never shipped to the house address." }),
   S({ key: "shopperWalmartCheaperPack", group: "buying", label: "Walmart cheaper pack", kind: "any" }),
   S({ key: "shopperVerifyHistory", group: "buying", label: "Verify history", kind: "bool", phone: true }),
   S({ key: "shopperVerifyEmail", group: "buying", label: "Verify email", kind: "bool", phone: true }),
@@ -368,6 +370,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   X({ key: "shopperRpCreds", group: "secrets", label: "Replen Pulse sign-in", kind: "any" }),
   X({ key: "shopperPetsmartCreds", group: "secrets", label: "PetSmart sign-in", kind: "any" }),
   X({ key: "shopperWalmartApiCreds", group: "secrets", label: "Walmart API", kind: "any" }),
+  X({ key: "shopperClaudeRoutine", group: "secrets", label: "Claude routine (Investigate)", kind: "any" }), // B-2491: { url, token }
   X({ key: "shopperOpenAiKey", group: "secrets", label: "OpenAI key", kind: "any" }),
   X({ key: "shopperGeminiKey", group: "secrets", label: "Gemini key", kind: "any" }),
   X({ key: "shopperRemoteSignIn", group: "secrets", label: "Supabase sign-in (email + password)", kind: "any" }), // B-1642

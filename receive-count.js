@@ -920,6 +920,17 @@
     makeBtn.hidden = !canConfirm;
     foot.appendChild(doneBtn);
     foot.appendChild(makeBtn);
+    // B-2491: "Investigate" - hands this count difference to a Claude routine (the host's opts.onInvestigate). Its own answer line
+    // (invMsg), never the shared one: every tally tap clears that, which would wipe the "Open session" link.
+    var invBtn = h("button", "rc-btn rc-quiet rc-investigate", "Investigate");
+    invBtn.type = "button";
+    invBtn.title = "Send this count and the expected figure to Claude to look into";
+    invBtn.hidden = typeof opts.onInvestigate !== "function";
+    foot.appendChild(invBtn);
+    var invMsg = h("div", "rc-msg rc-inv-msg", "");
+    invMsg.setAttribute("role", "status");
+    invMsg.setAttribute("aria-live", "polite");
+    foot.appendChild(invMsg);
 
     var makeAsk = h("div", "rc-ask");
     makeAsk.hidden = true;
@@ -952,7 +963,7 @@
     overlay.appendChild(card);
 
     var focusables = [xBtn, modePacks, modePieces, plusBtn, pcBtn, fullBtn, input, addBtn, undoBtn, clearBtn, voiceBtn, clearYes, clearNo,
-      voiceText, voiceAdd, voiceClose, doneBtn, makeBtn, makeYes, makeNo];
+      voiceText, voiceAdd, voiceClose, doneBtn, makeBtn, invBtn, makeYes, makeNo];
 
     // ---- state -> screen
     function say(text, kind) {
@@ -1228,6 +1239,49 @@
       p.then(settled, function (e) { settled({ ok: false, error: e && e.message ? e.message : "Something went wrong." }); });
     }
 
+    // ---- B-2491: Investigate. The tally is never touched and the pop-up stays open.
+    var invSending = false;
+    var invLink = null;
+    function sayInv(text, kind, url, linkText) {
+      if (invLink) { var at = focusables.indexOf(invLink); if (at >= 0) focusables.splice(at, 1); invLink = null; }
+      var withLink = !!(text && url && /^https:\/\/claude\.ai\//.test(String(url)));
+      invMsg.textContent = (text || "") + (withLink ? " " : "");
+      invMsg.className = "rc-msg rc-inv-msg" + (kind ? " rc-msg-" + kind : "");
+      if (withLink) {
+        var a = h("a", "rc-inv-link", linkText || "Open session");
+        a.href = String(url);
+        a.target = "_blank";
+        a.rel = "noopener";
+        invMsg.appendChild(a);
+        invLink = a;
+        focusables.push(a); // Tab reaches the link inside the pop-up
+      }
+    }
+    function doInvestigate() {
+      if (invSending || closed || typeof opts.onInvestigate !== "function") return;
+      invSending = true;
+      invBtn.disabled = true;
+      sayInv("Sending to Claude ...");
+      // packOf = the host's own Pack Of text ("2", "1", "?" - opts.packText, the Pipeline's cell) so an unknown pack is never sent as 1; else this pop-up's pack, else unknown.
+      var info = { asin: asin, title: title, where: where, counted: unitsNow(), countedPieces: pack ? piecesNow() : null, expected: expected != null && isFinite(Number(expected)) ? Number(expected) : null, packOf: opts.packText != null && opts.packText !== "" ? String(opts.packText) : (pack || null) };
+      var settled = function (res) {
+        invSending = false;
+        if (closed) return;
+        invBtn.disabled = false;
+        if (res && res.ok && res.duplicate) {
+          var m = Number(res.minutesAgo) || 0;
+          sayInv("Already sent " + (m < 1 ? "just now" : m + " min ago") + ".", "ok", res.sessionUrl, "Open the earlier session");
+        } else if (res && res.ok) {
+          sayInv("Claude is on it - open the session to follow it.", "ok", res.sessionUrl);
+        } else {
+          sayInv(res && res.error ? String(res.error) : "It was not sent.", "bad");
+        }
+      };
+      var p;
+      try { p = Promise.resolve(opts.onInvestigate(info)); } catch (e) { p = Promise.reject(e); }
+      p.then(settled, function (e) { settled({ ok: false, error: e && e.message ? e.message : "Something went wrong." }); });
+    }
+
     // ---- the voice bubble
     function updateVoice() {
       var r = parseSpoken(voiceText.value);
@@ -1324,6 +1378,7 @@
     clearYes.addEventListener("click", doClear);
     clearNo.addEventListener("click", function () { closeAsks(); render(); focusEl(clearBtn); });
     makeBtn.addEventListener("click", askMake);
+    invBtn.addEventListener("click", doInvestigate);
     makeYes.addEventListener("click", confirmMake);
     makeNo.addEventListener("click", function () { closeAsks(); render(); focusEl(makeBtn); });
     voiceBtn.addEventListener("click", function () { toggleVoice(); });
@@ -1843,6 +1898,46 @@
   function closeCurrent() { if (current) current.close(); }
   function isOpen() { return !!current; }
 
+  // B-2491: the small "Claude: working... / fixed / explained / needs you / failed" chip on a product row (lib/investigate-case.js
+  // investigationChip says the same words - a test holds the two together). inv = { status, finding, changed, sessionUrl }.
+  // Tap it: the finding, what was changed and "Open session". -> a node, or null when there is nothing to show.
+  function claudeChip(inv) {
+    if (!inv || typeof inv !== "object" || typeof document === "undefined") return null;
+    var s = String(inv.status || "").trim().toLowerCase();
+    var text = "Claude: working...";
+    var kind = "working";
+    if (s === "fixed") { text = "Claude: fixed"; kind = "good"; }
+    else if (s === "explained") { text = "Claude: explained"; kind = "good"; }
+    else if (s.indexOf("needs") === 0) { text = "Claude: needs you"; kind = "warn"; }
+    else if (s.indexOf("failed") === 0) { text = "Claude: failed"; kind = "bad"; }
+    else if (s && s !== "sent" && s !== "working") { text = "Claude: " + s.slice(0, 24); }
+    var wrap = h("span", "rc-claude");
+    var chip = h("button", "rc-claude-chip rc-claude-" + kind, text);
+    chip.type = "button";
+    chip.setAttribute("aria-expanded", "false");
+    chip.title = "What Claude found about this count - tap to open";
+    var detail = h("span", "rc-claude-detail");
+    detail.hidden = true;
+    if (inv.finding) detail.appendChild(h("span", "rc-claude-line", String(inv.finding)));
+    if (inv.changed) detail.appendChild(h("span", "rc-claude-line", "Changed: " + String(inv.changed)));
+    if (!inv.finding && !inv.changed) detail.appendChild(h("span", "rc-claude-line", kind === "working" ? "Claude has not written back yet." : "Nothing written back."));
+    if (/^https:\/\/claude\.ai\//.test(String(inv.sessionUrl || ""))) {
+      var a = h("a", "rc-inv-link", "Open session");
+      a.href = String(inv.sessionUrl);
+      a.target = "_blank";
+      a.rel = "noopener";
+      detail.appendChild(a);
+    }
+    chip.addEventListener("click", function (e) {
+      e.stopPropagation();
+      detail.hidden = !detail.hidden;
+      chip.setAttribute("aria-expanded", detail.hidden ? "false" : "true");
+    });
+    wrap.appendChild(chip);
+    wrap.appendChild(detail);
+    return wrap;
+  }
+
   // Test hook: forget what the memory fallback holds and re-try real storage.
   function _reset() { keptLoose = {}; memory = {}; degraded = false; memoryClears = {}; clearsDegraded = false; storeListeners = []; openWatchers = []; badgeClearWatchers = []; }
 
@@ -1886,6 +1981,7 @@
     totalFor: totalFor,
     buttonLabel: buttonLabel,
     open: open,
+    claudeChip: claudeChip,
     close: closeCurrent,
     isOpen: isOpen,
     _reset: _reset

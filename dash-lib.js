@@ -2890,6 +2890,7 @@ function homeTodayWords(h) {
 const GO_LABEL = Object.freeze({
   pipeline: "Pipeline", arrivals: "Pipeline", buyqueue: "Buy Queue", runreviews: "Old run reviews", wizard: "Ship to Amazon",
   accounts: "Settings", plaid: "Settings", setup: "Settings", petsmartSignIn: "PetSmart", scanpowerSignIn: "ScanPower", voc: "Voice of the Customer",
+  walmartSignIn: "Walmart", samsSignIn: "Sam's Club", amazonSignIn: "Amazon", // B-2493
 });
 const goLabel = (target) => (Object.prototype.hasOwnProperty.call(GO_LABEL, target) ? GO_LABEL[target] : "");
 

@@ -227,7 +227,20 @@
     // B-2332 (10): the All Orders colour in words, under the title (the left edge stays).
     const head = node("span", "s55-prod-head");
     head.append(node("span", "inv-title", r.title || r.asin));
-    if (r.shade && r.shade !== "none" && r.shadeLabel) head.append(node("span", "inv-shade-word inv-shade-word-" + r.shade, r.shadeLabel));
+    // B-2488: the laptop's Pack Of value as a small bubble, on the shade word's line (one extra line at most).
+    const sub = node("span", "s55-prod-sub");
+    let subHas = false;
+    if (r.shade && r.shade !== "none" && r.shadeLabel) {
+      sub.append(node("span", "inv-shade-word inv-shade-word-" + r.shade, r.shadeLabel));
+      subHas = true;
+    }
+    if (typeof r.packText === "string" && r.packText) {
+      const bubble = node("span", "inv-pack-bubble", "Pack " + r.packText);
+      bubble.title = r.packText === "?" ? "Pack count unknown - the Amazon title does not say" : "Pack Of " + r.packText + " (same as the laptop Pipeline)";
+      sub.append(bubble);
+      subHas = true;
+    }
+    if (subHas) head.append(sub);
     top.append(head);
     const nums = node("span", "s55-nums");
     nums.append(

@@ -8,9 +8,10 @@
   var pane = doc.getElementById("leadsPane");
   if (!P || !pane) return;
   var U = P.ui;
-  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { leadsAdd: "Tracked Leads: add", leadsSetCost: "Tracked Leads: cost", leadsSetSalePrice: "Tracked Leads: sale price", leadsUntrack: "Tracked Leads: untrack", leadsSendToBuylist: "Tracked Leads: send to Buylist", leadsUnarchive: "Tracked Leads: unarchive", leadsRefreshNow: "Tracked Leads: refresh now", leadsSetOfferFlags: "Tracked Leads: batteries / dangerous goods", leadsOfferQuestions: "Tracked Leads: ask Amazon about batteries / dangerous goods" });
+  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { leadsAdd: "Tracked Leads: add", leadsSetCost: "Tracked Leads: cost", leadsSetSalePrice: "Tracked Leads: sale price", leadsUntrack: "Tracked Leads: untrack", leadsSendToBuylist: "Tracked Leads: send to Buylist", leadsUnarchive: "Tracked Leads: unarchive", leadsRefreshNow: "Tracked Leads: refresh now", leadsSetOfferFlags: "Tracked Leads: batteries / dangerous goods", leadsOfferQuestions: "Tracked Leads: ask Amazon about batteries / dangerous goods", newSkuOosRetry: "New SKUs Out of Stock: try again", newSkuOosRemove: "New SKUs Out of Stock: remove" });
 
   var data = null;
+  var oos = null; // B-2499: payload.pages.newSkuOos { listed, retrying, today, stale }
   var sig = "";
   var saleTyped = {}, costTyped = {}; // B-2434: a typed, unsaved sale price / cost (page memory only); drawn back after a redraw, dropped only when its save answers ok
   var pendingDraw = false; // B-2434: new data arrived while a footer box was being typed in; drawn when focus leaves the footer
@@ -365,6 +366,35 @@
     return s;
   }
 
+  // B-2499: "New SKUs Out of Stock (N)" at the top of Tracked Leads - first-time buys that stayed out of stock through every retry. The words of sourcing/new-sku-oos-card.js (pinned copy: the phone cannot import a module).
+  function mdShort(d) { var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(d || "")); return m ? (+m[2]) + "/" + (+m[3]) : String(d || ""); }
+  function oosCard() {
+    var listed = oos && Array.isArray(oos.listed) ? oos.listed : [], retrying = oos && Array.isArray(oos.retrying) ? oos.retrying : [];
+    if (!listed.length && !retrying.length) return null;
+    var s = U.section("New SKUs Out of Stock (" + listed.length + ")");
+    s.appendChild(U.el("p", "muted small", "First-time buys that stayed out of stock through every retry (5 days, then day 12 and day 19). Shopper has stopped trying these."));
+    if (oos.stale) s.appendChild(U.el("p", "muted small", "The sheet could not be read just now - this is the last copy Shopper saved."));
+    if (!listed.length) s.appendChild(U.el("p", "muted small", "Nothing listed yet."));
+    listed.forEach(function (r) {
+      var c = U.el("div", "pg-oos-row"); c.setAttribute("data-asin", r.asin);
+      var t = U.el("div", "pg-ld-title"); t.appendChild(link(r.asin, "https://www.amazon.com/dp/" + r.asin)); t.appendChild(doc.createTextNode(" " + String(r.title || ""))); c.appendChild(t);
+      var tries = (r.tries || []).length, bits = [];
+      if (r.source) bits.push(r.source);
+      bits.push(r.reason === "resurrected" ? "back after 60+ days" : r.reason === "backfill" ? "found in the look-back" : "new SKU");
+      if (r.firstOos) bits.push("out of stock " + mdShort(r.firstOos));
+      bits.push(tries ? tries + (tries === 1 ? " try (" : " tries (") + (r.tries || []).map(mdShort).join(", ") + ")" : "no tries yet");
+      if (r.qty) bits.push("qty " + r.qty);
+      c.appendChild(U.el("p", "muted small", bits.join(" \u00b7 ")));
+      var row = U.el("div", "pg-row");
+      var again = U.btn("Try again", "primary-btn", function () { U.send("newSkuOosRetry", { asin: r.asin }, again).then(function (res) { U.say(res, (res && res.result && res.result.text) || "Will try again from tomorrow."); }); });
+      var rm = U.btn("Remove", "danger-btn", function () { U.confirmSend("Take " + r.asin + " off the list? It is not put on a buy list again.", "newSkuOosRemove", { asin: r.asin }, rm, "Removed"); });
+      row.appendChild(again); row.appendChild(rm); c.appendChild(row);
+      s.appendChild(c);
+    });
+    if (retrying.length) s.appendChild(U.el("p", "muted small", "Retrying (" + retrying.length + "): " + retrying.map(function (r) { return r.asin + " - " + (r.nextTry ? "next " + mdShort(r.nextTry) : "last try passed") + " (" + (r.tries || []).length + " of 7 done)"; }).join(" \u00b7 ")));
+    return s;
+  }
+
   function draw() {
     if (sbar) sbar.remember(); // B-2288: the search box keeps its focus across the wipe
     pane.textContent = "";
@@ -378,6 +408,7 @@
     if (st.keepaUsedUp) head.appendChild(U.el("p", "small pg-cp-why", "Keepa numbers are from " + (st.keepaAt ? new Date(st.keepaAt).toLocaleString() : "an earlier read") + " - today's lead tokens are used."));
     var rb = U.btn("Read leads now", "mini-btn", function () { U.send("leadsRefreshNow", {}, rb).then(function (res) { U.say(res, (res && res.result && res.result.text) || "Started"); }); });
     head.appendChild(rb);
+    { var oc = oosCard(); if (oc) pane.appendChild(oc); } // B-2499: at the top, above the header
     pane.appendChild(head);
     pane.appendChild(addBox());
     var chipsNode = chips();
@@ -407,7 +438,8 @@
 
   function render(p) {
     var d = U.pageData(p, "leads");
-    var s = JSON.stringify(d);
+    oos = U.pageData(p, "newSkuOos"); // B-2499
+    var s = JSON.stringify([d, oos]);
     if (s === sig) return;
     sig = s;
     data = d;

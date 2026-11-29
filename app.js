@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.222";
+const APP_BUILD = "v2.0.223";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -1781,9 +1781,14 @@ function renderBuylist(bl) {
 }
 
 // B-2436: "Kept from Thu 11/26 - stays until bought" (same words as lib/buylist-keep.js keptChipText; the phone has no imports)
-function keptChipWords(keptFrom) {
+function keptChipWords(keptFrom, keptReason, keptTry) {
   const n = Number(keptFrom);
   if (!(n > 0)) return "";
+  if (keptReason === "new-sku-oos") { // B-2499: "Retry 3/7 - out of stock on 11/28 (new SKU)" (same words as lib/buylist-keep.js keptChipText)
+    const md = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "numeric", day: "numeric" }).format(new Date(n));
+    const k = Math.floor(Number(keptTry) || 0);
+    return `${k >= 1 ? `Retry ${Math.min(k, 7)}/7` : "Retry"} - out of stock on ${md} (new SKU)`;
+  }
   const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short", month: "numeric", day: "numeric" }).format(new Date(n)).replace(",", "");
   return `Kept from ${day} - stays until bought`;
 }
@@ -1838,7 +1843,7 @@ function buylistCard(i) {
     `<div class="l-title">${escapeHtml(i.title)}</div>` +
     `${i.vacChip ? `<div class="l-meta vac-chip">${escapeHtml(i.vacChip)}</div>` : ""}` + // B-2179: Walmart vacation mode chip
     `${leadChipWords(i.leadEstimate) ? `<div class="bl-lead-chip">${escapeHtml(leadChipWords(i.leadEstimate))}</div>` : ""}` + // B-2328: a line sent from Tracked Leads
-    `${keptChipWords(i.keptFrom) ? `<div class="bl-lead-chip bl-kept-chip">${escapeHtml(keptChipWords(i.keptFrom))}</div>` : ""}` + // B-2436: kept until bought
+    `${keptChipWords(i.keptFrom, i.keptReason, i.keptTry) ? `<div class="bl-lead-chip bl-kept-chip">${escapeHtml(keptChipWords(i.keptFrom, i.keptReason, i.keptTry))}</div>` : ""}` + // B-2436: kept until bought
     `${i.hazmat ? `<div><span class="bl-hazmat-chip">\u26a0 HAZMAT</span></div>` : ""}`; // B-2435
   head.appendChild(headText);
   row.appendChild(head);
@@ -3085,6 +3090,9 @@ async function invOpenReceive(r) {
     format: invUnits,
     where: "House",
     onChange: invRefreshReceiveButtons,
+    // B-2491: "Investigate" - the case goes to the laptop, which sends it to a Claude routine; the session link comes back in the result.
+    packText: typeof r.packText === "string" ? r.packText : "", // the Pipeline's Pack Of cell text, so an unknown pack goes as "?", never 1
+    onInvestigate: invInvestigate,
     onConfirm: async (units) => {
       const id = await sendCommand("setCount", { asin: r.asin, destination: "house", units, note: "Receive count from the phone" });
       const status = id ? await waitFor(id) : "not sent";
@@ -3249,8 +3257,19 @@ function renderInvBucket(inv) {
     if (invBucket === "house" && Number(r.house) > 0 && self.ShopperHouseExpiry) {
       self.ShopperHouseExpiry.decorate(titleCell, r, (lastPayload && lastPayload.houseExpiry) || {});
     }
+    // B-2491: Claude's answer to an Investigate on this product, newest first - one small chip; tap for the finding.
+    if (r.investigation && self.ShopperReceive && self.ShopperReceive.claudeChip) {
+      const claudeChip = self.ShopperReceive.claudeChip(r.investigation);
+      if (claudeChip) titleCell.appendChild(claudeChip);
+    }
     tr.appendChild(titleCell);
     const asinCell = invNode("td", "inv-asin", r.asin);
+    // B-2488: the laptop's Pack Of value as a small bubble under the ASIN (same value, never assumed 1).
+    if (typeof r.packText === "string" && r.packText) {
+      const bubble = invNode("span", "inv-pack-bubble", "Pack " + r.packText);
+      bubble.title = r.packText === "?" ? "Pack count unknown - the Amazon title does not say" : "Pack Of " + r.packText + " (same as the laptop Pipeline)";
+      asinCell.appendChild(bubble);
+    }
     tr.appendChild(asinCell);
     const numCell = invNode("td", "inv-num" + (Number(r[b.field]) < 0 ? " inv-neg" : ""), invUnits(r[b.field]));
     // B-1057 (v2.0.53): Manual Print - the laptop Pipeline row's printer, under the units (remote/manual-print-view.js).
@@ -3265,6 +3284,23 @@ function renderInvBucket(inv) {
   els.invBucketTable.appendChild(thead);
   els.invBucketTable.appendChild(tbody);
   invPkSchedule();
+}
+
+// B-2491: Investigate from the phone. Waits up to 75 s (the laptop's long dispatcher gives the call to Claude 40 s: lib/remote-long-dispatch.js); a tap the laptop never picked up is taken back.
+async function invInvestigate(info) {
+  const id = await sendCommand("investigate", { asin: info.asin, title: info.title, shelf: info.where, counted: info.counted, countedPieces: info.countedPieces, expected: info.expected, packOf: info.packOf });
+  if (!id) return { ok: false, error: "The command did not reach the laptop, so nothing was sent." };
+  const status = await Promise.race([waitFor(id), new Promise((res) => setTimeout(() => res("timeout"), 75000))]);
+  if (status === "timeout") {
+    const taken = await cancelPending(id, "Investigate: the laptop did not pick it up").catch(() => false);
+    return { ok: false, error: taken ? "The laptop did not answer, so nothing was sent." : "The laptop did not answer in time - it may still have been sent. Check the Investigations tab before you try again." };
+  }
+  const row = await readCommand(id).catch(() => null);
+  const res = row && row.result && typeof row.result === "object" ? row.result : null;
+  // "no direct response" = the laptop's 30 s dispatcher gave up waiting: no link, no row - unknown, never "Claude is on it".
+  if (status === "done" && res && res.note === "no direct response" && !res.sessionUrl && !res.row) return { ok: false, error: "Not sure it was sent - check the Investigations tab before trying again." };
+  if (status === "done" && res && res.ok !== false) return { ok: true, duplicate: !!res.duplicate, minutesAgo: res.minutesAgo, sessionUrl: res.sessionUrl };
+  return { ok: false, error: (res && res.error) || (row && row.reason) || invReceiveError(status) };
 }
 
 // B-875 (v2.0.25): every product on the House list with a Receive tally -> its House count, in one
