@@ -1401,4 +1401,7 @@ body.pn-float .ctm-table tr > :last-child { padding-right: 62px; }
 #packRankPhoneLine .mini-btn { min-height: 44px; min-width: 44px; }
 :root[data-theme="retro"] #packRankPhoneLine::before { border-radius: 0; }
 
+/* B-2522: a product title opens its Amazon page; underline only while pressed, no link colour. */
+.inv-title-link { cursor: pointer; } /* B-2522 review: keep the iPhone tap highlight - :active alone shows nothing there */
+.inv-title-link:active { text-decoration: underline; }
 [hidden] { display: none !important; }

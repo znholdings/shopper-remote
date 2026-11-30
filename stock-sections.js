@@ -226,7 +226,9 @@
     top.tabIndex = 0;
     // B-2509: the card is filled in the All Orders colour (no word).
     const head = node("span", "s55-prod-head");
-    head.append(node("span", "inv-title", r.title || r.asin));
+    const titleEl = node("span", "inv-title", r.title || r.asin);
+    if (root.ShopperTitleLinks) root.ShopperTitleLinks.mark(titleEl, r.asin); // B-2522: the title opens Amazon; the rest of the head still toggles
+    head.append(titleEl);
     // B-2488: the laptop's Pack Of value as a small bubble, on the shade word's line (one extra line at most).
     const sub = node("span", "s55-prod-sub");
     let subHas = false;

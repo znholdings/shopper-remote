@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.225";
+const APP_BUILD = "v2.0.226";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2638,6 +2638,13 @@ function invNode(tag, cls, text) {
   return n;
 }
 
+// B-2522: a product title that opens the product's Amazon listing when tapped (remote/title-links.js).
+function invTitleNode(tag, cls, r) {
+  const n = invNode(tag, cls, r.title || r.asin);
+  if (self.ShopperTitleLinks) self.ShopperTitleLinks.mark(n, r.asin);
+  return n;
+}
+
 // B-645 (v4.84): partial units as a fraction ("1,060 1/3"). A copy of
 // lib/unit-fraction.js formatUnitsFraction (this page is a classic script);
 // test/v484-build.test.mjs runs both over the same values.
@@ -2702,7 +2709,7 @@ function invArrivalBox(title, box, tone, kind) {
   for (const r of box.rows) {
     const row = invNode("div", "line inv-arrival" + (r.destination === "prep" ? " dest-prep" : r.destination === "house" ? " dest-house" : "")); // B-801 (v2.0.10)
     const top = invNode("div", "inv-row-top");
-    top.appendChild(invNode("span", "inv-title", r.title || r.asin));
+    top.appendChild(invTitleNode("span", "inv-title", r));
     top.appendChild(invNode("b", "inv-units", invUnits(r.units) + "u" + (r.itemsOpen != null && Math.abs(r.units - Math.round(r.units)) > 0.0005 ? " (" + invUnits(r.itemsOpen) + " items)" : ""))); // B-1820
     row.appendChild(top);
     const bits = [r.asin, r.retailer, r.destination === "prep" ? "to Prep" : r.destination === "house" ? "to House" : ""];
@@ -2782,7 +2789,7 @@ function renderInventory(inv) {
     }
     const row = invNode("div", "line inv-product");
     const top = invNode("div", "inv-row-top");
-    top.appendChild(invNode("span", "inv-title", r.title || r.asin));
+    top.appendChild(invTitleNode("span", "inv-title", r));
     row.appendChild(top);
     const nums = invNode("div", "inv-nums");
     nums.appendChild(invNode("span", "inv-n inv-house" + (r.house < 0 ? " inv-neg" : ""), "House " + invUnits(r.house)));
@@ -3250,7 +3257,9 @@ function renderInvBucket(inv) {
   const withReceive = invBucket === "house" && !!self.ShopperReceive;
   for (const r of rows) {
     const tr = invNode("tr");
-    const titleCell = invNode("td", "inv-title", r.title || r.asin);
+    // B-2522: only the title text links - it is its own span, so the chips appended to this cell keep their own taps.
+    const titleCell = invNode("td", "inv-title");
+    titleCell.appendChild(invTitleNode("span", "inv-title-text", r));
     // B-844 (v2.0.22): a count in progress shows as a clear pill on the product's own line.
     // B-1789 (v2.0.134): that pill is now also the Receive button (no separate button under the ASIN).
     if (withReceive) titleCell.appendChild(invReceiveButton(r));
