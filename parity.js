@@ -387,6 +387,8 @@
     // B-1997 (v2.0.151): what the mails and the card charge show for this overdue row (the laptop's own sentence).
     if (r.says) info.append(node("div", "l-meta", r.says));
     if (r.waitingFor) info.append(node("div", "l-meta muted", `Waiting for: ${r.waitingFor}`));
+    // B-2514: a delivered set part waiting for the other part - no Receive button (it would book part 1 a second time).
+    if (kind === "setwait") { rowEl.append(more); if (top) top.append(arrToggle(rowEl, more, null)); return; }
     // B-691 (v4.93): "It arrived" + date on EVERY arrival row (Today,
     // Tomorrow, each later day, No date) - was Overdue only. Same command
     // (orderArrived) and the same orders-to-close the laptop published.

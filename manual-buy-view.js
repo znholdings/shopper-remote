@@ -16,6 +16,7 @@
   var shown = null;
   var storesSig = "";
   var built = false;
+  var setNow = null; // B-2512: the looked-up ASIN's set ({ n, parts, open }) or null
   var extra = []; // B-1879 (v2.0.143): more products on the same order (up to 4)
 
   function today() {
@@ -28,6 +29,8 @@
       retailer: f.retailer.value, orderNumber: f.orderNumber.value, quantity: q, quantityKind: f.quantityKind.value,
       total: f.total.value, orderDate: f.orderDate.value, shipTo: f.shipTo.value, tracking: f.tracking.value, notes: f.notes.value
     };
+    // B-2512 (n1130): which part of a stored set this order is (only when the looked-up ASIN is a set and a part is picked)
+    if (setNow && f.setPart.value) o.setPart = Number(f.setPart.value);
     Object.keys(o).forEach(function (k) { if (typeof o[k] === "string") o[k] = o[k].slice(0, 200); });
     var more = [];
     extra.forEach(function (x) {
@@ -102,6 +105,17 @@
     f.tracking = U.input("text", { placeholder: "Tracking (optional)" });
     f.notes = U.input("text", { placeholder: "Notes (optional)" });
     sec.appendChild(U.field("Store", f.retailer));
+    // B-2512 (n1130): "Which part of the set?" - shown only for a set ASIN; the part gives the store, the pack and the pieces per set.
+    f.setPart = U.select([["", "Pick the part..."]]);
+    f.setPartField = U.field("Which part of the set?", f.setPart);
+    f.setPartField.hidden = true;
+    sec.appendChild(f.setPartField);
+    f.setPart.addEventListener("change", function () {
+      var o = f.setPart.selectedOptions && f.setPart.selectedOptions[0];
+      var store = o && o.dataset ? o.dataset.store : "";
+      if (store) { for (var i = 0; i < f.retailer.options.length; i++) if (f.retailer.options[i].value.toLowerCase() === store.toLowerCase()) f.retailer.value = f.retailer.options[i].value; }
+      clearPlan();
+    });
     sec.appendChild(U.field("Order number", f.orderNumber));
     sec.appendChild(U.field("Quantity", f.quantity));
     sec.appendChild(U.field("Counted as", f.quantityKind));
@@ -114,10 +128,11 @@
     moreWrap.appendChild(U.field("Notes", f.notes));
     if (self.ShopperFold && self.ShopperFold.details) sec.appendChild(self.ShopperFold.details("More details", "manualbuy:more", moreWrap, { forceOpen: !!(f.tracking.value || f.notes.value) }));
     else sec.appendChild(moreWrap);
-    ["asin", "retailer", "orderNumber", "quantity", "quantityKind", "total", "orderDate", "shipTo", "tracking", "notes"].forEach(function (k) {
+    ["asin", "setPart", "retailer", "orderNumber", "quantity", "quantityKind", "total", "orderDate", "shipTo", "tracking", "notes"].forEach(function (k) {
       f[k].addEventListener("input", clearPlan);
       f[k].addEventListener("change", clearPlan);
     });
+    f.asin.addEventListener("input", function () { paintSetPart(null); }); // B-2512: a typed-over ASIN forgets the last one's set (Look up shows the new one)
     f.moreBox = U.el("div", "");
     sec.appendChild(f.moreBox);
     f.addLine = U.btn("Add another product on this order", "secondary-btn", addExtraRow);
@@ -134,6 +149,24 @@
     pane.appendChild(sec);
   }
 
+  function paintSetPart(prod) {
+    var set = prod && prod.set && Array.isArray(prod.set.parts) ? prod.set : null;
+    setNow = set;
+    f.setPartField.hidden = !set;
+    var keep = f.setPart.value;
+    f.setPart.textContent = "";
+    var o0 = doc.createElement("option"); o0.value = ""; o0.textContent = "Pick the part..."; f.setPart.appendChild(o0);
+    if (!set) return;
+    var on = (set.open && set.open.units) || {};
+    set.parts.slice(0, 4).forEach(function (p) {
+      var o = doc.createElement("option");
+      o.value = String(p.k);
+      o.textContent = "Part " + p.k + " of " + p.n + " - " + String(p.retailerLabel || "other store").slice(0, 30) + (p.label ? " (" + String(p.label).slice(0, 30) + ")" : "") + " x" + p.pieces + (p.packOnListing > 1 ? ", pack " + p.packOnListing : "") + " - " + (Number(on[p.k]) || 0) + " on file";
+      o.dataset.store = String(p.retailerLabel || "");
+      f.setPart.appendChild(o);
+    });
+    if (keep) f.setPart.value = keep;
+  }
   async function doLookup() {
     var asin = f.asin.value.trim().toUpperCase();
     if (asin.length !== 10) { U.toast("Type the 10-character ASIN first.", true); return; }
@@ -145,6 +178,7 @@
     var st = res.stock && typeof res.stock === "object" ? res.stock : null;
     f.lookupBox.textContent = (prod ? String(prod.title || prod.name || asin).slice(0, 200) : asin) +
       (st ? " - House " + (st.house == null ? "-" : st.house) + ", Prep " + (st.prep == null ? "-" : st.prep) + ", In transit " + (st.inTransit == null ? "-" : st.inTransit) : "");
+    paintSetPart(prod);
   }
   async function doPlan() {
     clearPlan();

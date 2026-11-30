@@ -1,0 +1,29 @@
+/* B-2512 (n1130) - the phone's "Make an ASIN a set" sheet (remote/set-editor-view.js). Full-height sheet, tokens only (light / dark / retro). */
+.sev-root { position: fixed; inset: 0; z-index: 1100; display: flex; flex-direction: column; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); }
+.sev-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--s-n7) 45%, transparent); }
+.sev-sheet { position: relative; flex: 1 1 auto; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; background: var(--s-surface); color: var(--s-text); font-family: var(--s-font); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sev-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--s-line-soft); }
+.sev-h { flex: 1 1 auto; min-width: 0; font-size: 17px; font-weight: 700; }
+.sev-x { flex: 0 0 auto; width: 44px; height: 44px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); font-size: 20px; cursor: pointer; }
+.sev-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 14px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.sev-asin { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.sev-asin-in, .sev-url, .sev-num input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); font: 15px/1.3 var(--s-font); }
+.sev-asin-in { text-transform: uppercase; }
+.sev-note { margin: 8px 0; font-size: 13px; color: var(--s-text-muted); overflow-wrap: anywhere; }
+.sev-rows { display: grid; gap: 10px; margin-top: 8px; }
+.sev-row { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--s-line-soft); border-radius: var(--s-r-sm); min-width: 0; }
+.sev-row-head { font-size: 13px; font-weight: 700; }
+.sev-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sev-num { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--s-text-muted); min-width: 0; }
+.sev-add { min-height: 44px; margin-top: 8px; }
+.sev-state { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: var(--s-text-muted); overflow-wrap: anywhere; }
+.sev-state.sev-bad { color: var(--s-red-ink); }
+.sev-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
+.sev-list .sev-good { color: var(--s-green-ink); }
+.sev-foot { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--s-line-soft); }
+.sev-foot button { flex: 1 1 auto; min-height: 44px; }
+.sev-foot .sev-remove { flex: 0 1 auto; }
+.sev-edit-set { min-height: 44px; min-width: 44px; }
+:root[data-theme="retro"] .sev-sheet, :root[data-theme="retro"] .sev-row { border-radius: 0; }
+
+[hidden] { display: none !important; }

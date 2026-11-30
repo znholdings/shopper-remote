@@ -157,6 +157,8 @@
     const moreSum = el("summary", "", "More ▾"); // B-2285 item 9: a word, not a stray "…"
     moreSum.setAttribute("aria-label", "More");
     more.appendChild(moreSum);
+    // B-2512 (n1130): the set editor - an ASIN that already has a Source Database link made a set of 2 to 4 listings (remote/set-editor-view.js).
+    more.appendChild(btnOf("Make an ASIN a set", "secondary-btn", () => { if (self.ShopperSetEditorPhone) self.ShopperSetEditorPhone.open(""); else say("The set editor is not loaded.", true); }));
     more.appendChild(btnOf("Forget what Recovery learned", "secondary-btn danger-btn", (b) => act("recoveryClearLearned", {}, { btn: b, confirm: "Forget everything Recovery has learned? It will learn again from the next run." })));
     box.appendChild(more);
     // B-2285 item 9: "Clear finished queue" is destructive and apart - its own row at the END of the box, with a rule above (same command, same confirm).

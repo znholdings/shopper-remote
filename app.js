@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.224";
+const APP_BUILD = "v2.0.225";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -80,8 +80,8 @@ let pollTimer = null;
 let omWhy = null, omFoldWired = false; // B-2085: Old Meat note fold on the phone
 // B-464 (v4.50): when the laptop's row was last written (device_state.updated_at).
 let lastUpdatedAt = null;
-// B-465 (v4.50): which Inventory tile is open - "house" | "prep" | "transit" | null.
-let invBucket = null;
+// B-465 (v4.50): which Inventory tile is open - "house" | "prep" | "transit" | null; default house (B-2510).
+let invBucket = "house"; // B-2510: the Pipeline page opens on House
 
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
@@ -2576,6 +2576,7 @@ function switchTab(which) {
   // B-1074: the Bank view belongs to Home (no tab button of its own).
   const was = currentTab; // B-2285 item 1
   currentTab = which === "bank" ? "dashboard" : which;
+  if (which === "inventory" && was !== "inventory" && !invBucket) { invBucket = "house"; renderInventory(lastPayload && lastPayload.inventory); } // B-2510: entering Pipeline after closing the tile reopens House (and draws it)
   rememberView();
   // B-874 (v2.0.24): the top bar names the tab ("SHOPPER Run").
   if (self.ShopperTopbar) self.ShopperTopbar.tab(which);
@@ -2754,7 +2755,7 @@ function renderInventory(inv) {
   } else {
     const c = a.counts;
     // B-1073 (v2.0.55): the heading shows how many rows (the section folds to it); the "~" note moved under it.
-    els.invArrivalsCount.textContent = String((c.overdue || 0) + (c.today || 0) + (c.tomorrow || 0) + (c.later || 0) + (c.undated || 0));
+    els.invArrivalsCount.textContent = String((c.overdue || 0) + (c.today || 0) + (c.tomorrow || 0) + (c.later || 0) + (c.undated || 0) + (c.setWait || 0));
     if (self.ShopperInfoTip) self.ShopperInfoTip.add(els.invArrivalsCount.parentNode, c.guessed ? "~ = estimated from past lead time" : "", { id: "arr-guess" }); // B-2069 (v2.0.158)
     else if (c.guessed) els.invArrivals.appendChild(invNode("p", "muted small", "~ = estimated from past lead time"));
     if (a.overdue.rowCount) els.invArrivals.appendChild(invArrivalBox("Overdue", a.overdue, "bad", "overdue"));
@@ -2763,6 +2764,7 @@ function renderInventory(inv) {
     for (const b of a.later) els.invArrivals.appendChild(invArrivalBox(invDay(b.day), b));
     if (a.laterDayCount > a.later.length) els.invArrivals.appendChild(invNode("div", "muted", "+" + (a.laterDayCount - a.later.length) + " more day(s) on the laptop"));
     if (a.undated.rowCount) els.invArrivals.appendChild(invArrivalBox("No date yet", a.undated));
+    if (a.setWait && a.setWait.rowCount) els.invArrivals.appendChild(invArrivalBox("Here - waiting for the other set part", a.setWait, null, "setwait")); // B-2514
   }
 
   // B-1309 (v2.0.78): the same words as the Stock tab's search (remote/stock-search.js) - every word, any order.
@@ -3577,7 +3579,7 @@ function dashAgoMs(ms) {
 // Inventory tab - House / Prep / In transit open that tile's product table,
 // On hand the totals, Products the product list.
 function openInventoryView(bucket, anchor) {
-  invBucket = bucket || null;
+  invBucket = bucket || "house"; // B-2510
   switchTab("inventory");
   renderInventory(lastPayload && lastPayload.inventory);
   // B-1073 (v2.0.55): Products may be folded on the Stock tab - open it first.
@@ -3633,6 +3635,7 @@ function glGo(target) {
     buylist: () => switchTab("buylist"),
     buyqueue: () => switchTab("run"),
     pipeline: () => openInventoryView(null),
+    pipelineAll: () => { switchTab("inventory"); invBucket = null; renderInventory(lastPayload && lastPayload.inventory); }, // B-2510: the Stock at cost tile = the whole pipeline (the laptop links it with #all), no tile selected
     arrivals: () => openArrivals(),
     belowmin: () => switchTab("belowmin"),
     listingproblems: () => switchTab("belowmin"), // B-2217 (v2.0.178): the Pricing tab's Listing problems group sits at the top
@@ -3722,7 +3725,7 @@ function glTile(t) {
     });
     n.appendChild(ap);
   }
-  return glTap(n, () => glGo(t.target));
+  return glTap(n, () => glGo(t.id === "stock" ? "pipelineAll" : t.target));
 }
 
 // B-1256 (v2.0.73): Zach - "way too much on the Do Next list": each card is ONE

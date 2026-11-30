@@ -270,6 +270,8 @@
     }
     if (c.remove) acts.appendChild(btnOf("Remove", "mini-btn qpv-btn danger-btn", (b) => remove(l, b)));
     if (c.skipToday) acts.appendChild(btnOf("Skip today", "mini-btn qpv-btn", (b) => skipToday(l, b)));
+    // B-2512 (n1130): a set line (the "N listings" in its meta) opens the set editor sheet with this ASIN's listings (remote/set-editor-view.js).
+    if (l.setParts) acts.appendChild(btnOf("Edit set", "mini-btn qpv-btn sev-edit-set", () => { if (self.ShopperSetEditorPhone) self.ShopperSetEditorPhone.open(l.asin); else say("The set editor is not loaded.", true); }));
     if (acts.children.length) r.appendChild(acts);
     return r;
   }

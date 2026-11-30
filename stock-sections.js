@@ -224,16 +224,12 @@
     const top = node("div", "inv-row-top s55-prod-top");
     top.setAttribute("role", "button");
     top.tabIndex = 0;
-    // B-2332 (10): the All Orders colour in words, under the title (the left edge stays).
+    // B-2509: the card is filled in the All Orders colour (no word).
     const head = node("span", "s55-prod-head");
     head.append(node("span", "inv-title", r.title || r.asin));
     // B-2488: the laptop's Pack Of value as a small bubble, on the shade word's line (one extra line at most).
     const sub = node("span", "s55-prod-sub");
     let subHas = false;
-    if (r.shade && r.shade !== "none" && r.shadeLabel) {
-      sub.append(node("span", "inv-shade-word inv-shade-word-" + r.shade, r.shadeLabel));
-      subHas = true;
-    }
     if (typeof r.packText === "string" && r.packText) {
       const bubble = node("span", "inv-pack-bubble", "Pack " + r.packText);
       bubble.title = r.packText === "?" ? "Pack count unknown - the Amazon title does not say" : "Pack Of " + r.packText + " (same as the laptop Pipeline)";

@@ -110,6 +110,10 @@
 /* B-801 (v2.0.10): destination tokens (rules at the end of this file). */
 :root { --s-dest-prep: #00ffff; --s-dest-house: #ffff00; --s-dest-prep-bg: var(--s-dest-prep); --s-dest-house-bg: var(--s-dest-house); --s-dest-ink: #1a1d2b; --s-dest-ink-2: #3a3f55; }
 :root { --s-ao-pd: #fff9c4; --s-ao-d: #ffff00; --s-ao-ps: #00ff00; --s-ao-s: #34a853; --s-ao-pc: #00ffff; }
+/* B-2509: the All Orders fills - Light = the sheet's exact colours, Dark = tints, Retro = exact colours + dark ink (same tokens as lib/shopper-ui.css). */
+:root { --s-ao-pd-bg: var(--s-ao-pd); --s-ao-d-bg: var(--s-ao-d); --s-ao-ps-bg: var(--s-ao-ps); --s-ao-s-bg: var(--s-ao-s); --s-ao-pc-bg: var(--s-ao-pc); --s-ao-ink: #000000; --s-ao-ink-2: #3a3f55; --s-ao-s-ink: #ffffff; --s-ao-s-ink-2: #ffffff; }
+:root[data-theme="dark"] { --s-ao-pd-bg: color-mix(in srgb, var(--s-ao-pd) 12%, var(--s-surface)); --s-ao-d-bg: color-mix(in srgb, var(--s-ao-d) 20%, var(--s-surface)); --s-ao-ps-bg: color-mix(in srgb, var(--s-ao-ps) 16%, var(--s-surface)); --s-ao-s-bg: color-mix(in srgb, var(--s-ao-s) 34%, var(--s-surface)); --s-ao-pc-bg: color-mix(in srgb, var(--s-ao-pc) 16%, var(--s-surface)); --s-ao-ink: var(--s-text); --s-ao-ink-2: var(--s-text-muted); --s-ao-s-ink: var(--s-text); --s-ao-s-ink-2: var(--s-text-muted); }
+:root[data-theme="retro"] { --s-ao-ink: var(--s-n7); --s-ao-ink-2: var(--s-n7); --s-ao-s-ink: var(--s-n7); --s-ao-s-ink-2: var(--s-n7); }
 :root[data-theme="dark"] { --s-dest-prep-bg: color-mix(in srgb, var(--s-dest-prep) 16%, var(--s-surface)); --s-dest-house-bg: color-mix(in srgb, var(--s-dest-house) 14%, var(--s-surface)); --s-dest-ink: var(--s-text); --s-dest-ink-2: var(--s-text-muted); }
 
 /* B-2132 (v2.0.167): Buylist table tokens (colour-mix of existing tokens; same names on the phone). */
@@ -141,7 +145,7 @@
 @media (prefers-color-scheme: dark) {
   /* B-2166 (v2.0.172): the phone follows the OS dark setting - the light green hex must not show on a dark phone. */
   :root:not([data-theme="light"]):not([data-theme="retro"]) { --s-bl-ok-bg: color-mix(in srgb, var(--s-green) 24%, var(--s-surface)); --s-bl-ok-bar: var(--s-green); }
-  :root:not([data-theme="light"]):not([data-theme="retro"]) { --s-dest-prep-bg: color-mix(in srgb, var(--s-dest-prep) 16%, var(--s-surface)); --s-dest-house-bg: color-mix(in srgb, var(--s-dest-house) 14%, var(--s-surface)); --s-dest-ink: var(--s-text); --s-dest-ink-2: var(--s-text-muted); }
+  :root:not([data-theme="light"]):not([data-theme="retro"]) { --s-dest-prep-bg: color-mix(in srgb, var(--s-dest-prep) 16%, var(--s-surface)); --s-dest-house-bg: color-mix(in srgb, var(--s-dest-house) 14%, var(--s-surface)); --s-dest-ink: var(--s-text); --s-dest-ink-2: var(--s-text-muted); --s-ao-pd-bg: color-mix(in srgb, var(--s-ao-pd) 12%, var(--s-surface)); --s-ao-d-bg: color-mix(in srgb, var(--s-ao-d) 20%, var(--s-surface)); --s-ao-ps-bg: color-mix(in srgb, var(--s-ao-ps) 16%, var(--s-surface)); --s-ao-s-bg: color-mix(in srgb, var(--s-ao-s) 34%, var(--s-surface)); --s-ao-pc-bg: color-mix(in srgb, var(--s-ao-pc) 16%, var(--s-surface)); --s-ao-ink: var(--s-text); --s-ao-ink-2: var(--s-text-muted); --s-ao-s-ink: var(--s-text); --s-ao-s-ink-2: var(--s-text-muted); }
 }
 
 /* Shopper Remote (P-15, v2.92) - phone-first.
@@ -1359,25 +1363,31 @@ body.pn-float .ctm-table tr > :last-child { padding-right: 62px; }
 .ctm-cost-result.ctm-cost-result-bad { color: var(--s-red-ink); }
 .ctm-table td.ctm-cost-td { position: static; width: auto; min-width: 0; max-width: none; padding: 4px 8px; border-right: 0; white-space: normal; }
 .ctm-table td.ctm-cost-td .ctm-cost-strip { position: sticky; left: 8px; width: min(calc(100vw - 48px), 420px); }
-/* B-2281 (v2.0.196): the Pipeline's All Orders colours as a 4 px left edge on each Products card, with the one-line key. */
-.inv-product.inv-shade-partDelivered { border-left: 4px solid var(--s-ao-pd); }
-.inv-product.inv-shade-delivered { border-left: 4px solid var(--s-ao-d); }
-.inv-product.inv-shade-prep { border-left: 4px solid var(--s-ao-pc); }
-.inv-product.inv-shade-partShipped { border-left: 4px solid var(--s-ao-ps); }
-.inv-product.inv-shade-shipped { border-left: 4px solid var(--s-ao-s); }
+/* B-2281 (v2.0.196) + B-2509: the Pipeline's All Orders colours - each Products card is filled, with a 4 px full-colour left edge, and the one-line key. */
+.inv-product.inv-shade-partDelivered { border-left: 4px solid var(--s-ao-pd); background: var(--s-ao-pd-bg); color: var(--s-ao-ink); }
+.inv-product.inv-shade-delivered { border-left: 4px solid var(--s-ao-d); background: var(--s-ao-d-bg); color: var(--s-ao-ink); }
+.inv-product.inv-shade-prep { border-left: 4px solid var(--s-ao-pc); background: var(--s-ao-pc-bg); color: var(--s-ao-ink); }
+.inv-product.inv-shade-partShipped { border-left: 4px solid var(--s-ao-ps); background: var(--s-ao-ps-bg); color: var(--s-ao-ink); }
+.inv-product.inv-shade-shipped { border-left: 4px solid var(--s-ao-s); background: var(--s-ao-s-bg); color: var(--s-ao-s-ink); }
 /* retro draws every card edge with !important - the colour edge has to as well */
-:root[data-theme="retro"] .inv-product.inv-shade-partDelivered { border-left: 4px solid var(--s-ao-pd) !important; }
-:root[data-theme="retro"] .inv-product.inv-shade-delivered { border-left: 4px solid var(--s-ao-d) !important; }
-:root[data-theme="retro"] .inv-product.inv-shade-prep { border-left: 4px solid var(--s-ao-pc) !important; }
-:root[data-theme="retro"] .inv-product.inv-shade-partShipped { border-left: 4px solid var(--s-ao-ps) !important; }
-:root[data-theme="retro"] .inv-product.inv-shade-shipped { border-left: 4px solid var(--s-ao-s) !important; }
+:root[data-theme="retro"] .inv-product.inv-shade-partDelivered { border-left: 4px solid var(--s-ao-pd) !important; background: var(--s-ao-pd-bg) !important; }
+:root[data-theme="retro"] .inv-product.inv-shade-delivered { border-left: 4px solid var(--s-ao-d) !important; background: var(--s-ao-d-bg) !important; }
+:root[data-theme="retro"] .inv-product.inv-shade-prep { border-left: 4px solid var(--s-ao-pc) !important; background: var(--s-ao-pc-bg) !important; }
+:root[data-theme="retro"] .inv-product.inv-shade-partShipped { border-left: 4px solid var(--s-ao-ps) !important; background: var(--s-ao-ps-bg) !important; }
+:root[data-theme="retro"] .inv-product.inv-shade-shipped { border-left: 4px solid var(--s-ao-s) !important; background: var(--s-ao-s-bg) !important; }
+.inv-product[class*="inv-shade-"] .muted { color: var(--s-ao-ink-2, inherit); }
+.inv-product.inv-shade-shipped .muted { color: var(--s-ao-s-ink-2, inherit); }
+.inv-product[class*="inv-shade-"] :is(.inv-pack-bubble, .l-meta) { color: var(--s-ao-ink-2, inherit); }
+.inv-product.inv-shade-shipped :is(.inv-pack-bubble, .l-meta) { color: var(--s-ao-s-ink-2, inherit); }
+.inv-product[class*="inv-shade-"] .inv-n, .inv-product[class*="inv-shade-"] .s55-chev { color: var(--s-ao-ink); }
+.inv-product.inv-shade-shipped .inv-n, .inv-product.inv-shade-shipped .s55-chev { color: var(--s-ao-s-ink); }
 .inv-shade-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 4px 0 8px; }
 .inv-key { display: inline-block; padding-left: 6px; border-left: 4px solid var(--s-line, currentColor); white-space: nowrap; }
-.inv-key.inv-shade-partDelivered { border-left-color: var(--s-ao-pd); }
-.inv-key.inv-shade-delivered { border-left-color: var(--s-ao-d); }
-.inv-key.inv-shade-prep { border-left-color: var(--s-ao-pc); }
-.inv-key.inv-shade-partShipped { border-left-color: var(--s-ao-ps); }
-.inv-key.inv-shade-shipped { border-left-color: var(--s-ao-s); }
+.inv-key.inv-shade-partDelivered { border-left-color: var(--s-ao-pd); background: var(--s-ao-pd-bg); color: var(--s-ao-ink); }
+.inv-key.inv-shade-delivered { border-left-color: var(--s-ao-d); background: var(--s-ao-d-bg); color: var(--s-ao-ink); }
+.inv-key.inv-shade-prep { border-left-color: var(--s-ao-pc); background: var(--s-ao-pc-bg); color: var(--s-ao-ink); }
+.inv-key.inv-shade-partShipped { border-left-color: var(--s-ao-ps); background: var(--s-ao-ps-bg); color: var(--s-ao-ink); }
+.inv-key.inv-shade-shipped { border-left-color: var(--s-ao-s); background: var(--s-ao-s-bg); color: var(--s-ao-s-ink); }
 
 /* B-2283 L6: computers not seen in 24 h fold under one line on the pick screen */
 .device-stale { margin-top: 4px; }
