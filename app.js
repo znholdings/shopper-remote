@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.226";
+const APP_BUILD = "v2.0.228";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -48,6 +48,8 @@ for (const id of [
   "invCountAnyBtn",
   // B-912 (v2.0.29): print the open batch's labels from the phone.
   "invPrintLabelsBtn","invPrintLabelsNote",
+  // B-2526 (v2.0.227): New label roll.
+  "invLabelRollBtn","invLabelRollNote",
   // B-490 (v4.56): the read-only Dashboard tab.
   "tabDashboard","dashboardPane","dashAsOf","dashTiles","dashDoNext","dashDoCount",
   "dashLastRun","dashLastHead","dashLastSub","dashNightly","dashChecks",
@@ -2163,6 +2165,9 @@ function invLabelsText(status, r, res) {
   else if (r && r.reason) text = `Not printed: ${r.reason}`;
   if (res && Number(res.declined) > 0) text += ` Skipped on your answer: ${res.declined}.`;
   if (res && res.held && res.held.length) text += " Held (over the cap - print from the laptop):"; // B-1500: the names are a list under it (invHeldList)
+  // B-2526 (v2.0.227): what the printer reported while printing, and the roll count.
+  if (res && Array.isArray(res.trouble) && res.trouble.length) text += ` \u26a0 The printer reported a problem (${res.trouble.join(" | ")}) - check the last label's number and reprint what is missing.`;
+  if (res && res.roll && labels > 0) text += ` ${res.roll}.`;
   return text;
 }
 async function invPrintLabels(answers = null) {
@@ -2198,6 +2203,32 @@ async function invPrintLabels(answers = null) {
   }
 }
 if (els.invPrintLabelsBtn) els.invPrintLabelsBtn.addEventListener("click", () => invPrintLabels());
+// B-2526 (v2.0.227): New label roll - the printing computer's roll counter starts again at a full roll.
+async function invNewLabelRoll() {
+  const b = els.invLabelRollBtn, note = els.invLabelRollNote;
+  if (!b || b.disabled) return;
+  if (!(await inPageConfirm(b, "Start the label roll count again at a full roll? Press this right after you load a new roll.", { yes: "New roll", no: "Cancel" }))) return;
+  b.disabled = true; note.hidden = false; note.textContent = "Telling the laptop\u2026";
+  try {
+    const id = await sendCommand("labelsNewRoll");
+    const status = await waitFor(id);
+    let text = status === "done" ? "New roll set." : `Not set (${status}).`;
+    if (id) {
+      const row = await sb(`commands?id=eq.${encodeURIComponent(id)}&select=result,reason`);
+      const r = row.ok && Array.isArray(row.json) && row.json[0] ? row.json[0] : null;
+      const res = r && r.result;
+      if (res && res.ok && res.rollWords) text = `New roll set - ${res.rollWords}.`;
+      else if (res && res.error) text = `Not set: ${res.error}`;
+      else if (r && r.reason) text = `Not set: ${r.reason}`;
+    }
+    note.textContent = text;
+  } catch (err) {
+    note.textContent = `Not set: ${err.message}`;
+  } finally {
+    b.disabled = false;
+  }
+}
+if (els.invLabelRollBtn) els.invLabelRollBtn.addEventListener("click", () => invNewLabelRoll());
 // B-1457 / B-1458 (v2.0.96): the statuses a Target line can still be switched / cancelled in.
 const TARGET_DEST_STATUSES_PHONE = new Set(["pending", "pool", "partial", "failed", "out_of_stock", "not_attempted"]);
 // B-2203 (v2.0.176): the values a confirm card acts on, read again after Yes (inPageConfirmStill) - a redraw while the card was open
@@ -3270,7 +3301,7 @@ function renderInvBucket(inv) {
     }
     // B-2491: Claude's answer to an Investigate on this product, newest first - one small chip; tap for the finding.
     if (r.investigation && self.ShopperReceive && self.ShopperReceive.claudeChip) {
-      const claudeChip = self.ShopperReceive.claudeChip(r.investigation);
+      const claudeChip = self.ShopperReceive.claudeChip(r.investigation, { onDismiss: () => { try { if (self.ShopperRemote) self.ShopperRemote.sendCommand("investigationDismiss", { asin: r.asin }); } catch (e) { /* the chip is already hidden here */ } } }); // B-2525
       if (claudeChip) titleCell.appendChild(claudeChip);
     }
     tr.appendChild(titleCell);

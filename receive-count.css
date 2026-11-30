@@ -108,6 +108,7 @@
 .rc-investigate { flex: 1 1 110px; }
 .rc-inv-msg { flex: 1 1 100%; }
 .rc-inv-link { color: var(--s-accent); font-weight: 700; text-decoration: underline; white-space: nowrap; }
+.rc-claude-dismiss { background: none; border: 0; padding: 0; margin-left: 8px; color: var(--s-accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; white-space: nowrap; } /* B-2525 */
 /* B-2491: the "Claude: ..." chip on a product row; tap opens the finding. Tokens only. */
 .rc-claude { display: block; margin-top: 4px; }
 .rc-claude-chip { display: inline-block; max-width: 100%; margin: 0; padding: 1px 8px; font-family: var(--s-font); font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; cursor: pointer; background: var(--s-blue-bg); color: var(--s-blue-ink); border: 1px solid var(--s-blue); border-radius: var(--s-r-pill); }

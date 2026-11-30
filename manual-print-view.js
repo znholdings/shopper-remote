@@ -120,6 +120,7 @@
     let id = null;
     try { id = await (o && o.followPick && typeof R.sendQuietFollow === "function" ? R.sendQuietFollow(name, payload) : R.sendQuiet(name, payload)); } catch (err) { id = null; }
     if (!id) return { status: "not sent" };
+    if (o && typeof o.onSent === "function") { try { o.onSent(); } catch (err) { /* a label only */ } } // B-2529
     const start = timing.now();
     for (;;) {
       await timing.sleep(POLL_EVERY_MS);
@@ -171,7 +172,7 @@
 
   function close() {
     const m = cur;
-    if (!m || m.busy) return;
+    if (!m) return; // B-2529: closes even while a print waits - its outcome comes as a toast
     m.overlay.remove();
     document.removeEventListener("keydown", m.onKey);
     cur = null;
@@ -284,8 +285,6 @@
       paintBatch();
       go.disabled = m.busy || !listing() || !good || (needsDate() && !date.value.trim());
       dateWrap.hidden = !needsDate();
-      cancel.disabled = m.busy;
-      x.disabled = m.busy;
     };
 
     const showFacts = (facts) => {
@@ -340,7 +339,7 @@
       paintGo();
     };
 
-    const showAsk = (prompt, answer) => {
+    const showAsk = (prompt, answer, into) => {
       const picks = {};
       const box = el("div", "rc-ask mp-ask");
       box.appendChild(el("div", "rc-ask-text", (prompt.title || "Over the label cap") + " - " + (prompt.detail || "nothing has printed yet.")));
@@ -367,9 +366,46 @@
         }
         box.appendChild(btns);
       }
-      result.appendChild(box);
+      (into || result).appendChild(box);
     };
 
+    // B-2529: the answer of a print the card was closed on: a toast, and a small card for a cap ask.
+    const finishClosed = (out, payload) => {
+      const R = remote();
+      const shown = printOutcome(out);
+      const res = out && out.result;
+      if (res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length) {
+        const ov = el("div", "rc-overlay mp-overlay mp-ask-overlay");
+        const card2 = el("div", "rc-card mp-card");
+        card2.setAttribute("role", "dialog");
+        card2.setAttribute("aria-label", "Manual Print - over the label cap");
+        card2.appendChild(el("div", "mp-kicker", "Manual Print"));
+        card2.appendChild(el("div", "rc-title mp-title", payload.title || payload.asin));
+        const box = el("div", "mp-ask-box");
+        card2.appendChild(box);
+        const closeAsk = el("button", "rc-btn mp-ask-close", "Close");
+        closeAsk.type = "button";
+        closeAsk.addEventListener("click", () => ov.remove());
+        card2.appendChild(closeAsk);
+        ov.appendChild(card2);
+        showAsk(res.askPrompt, (a) => { ov.remove(); sendPrint({ ...payload, approved: a.approved || [], declined: a.declined || [] }, false); }, box);
+        document.body.appendChild(ov);
+        return;
+      }
+      if (R && typeof R.toast === "function" && shown.text) R.toast(shown.text, shown.tone === "bad");
+    };
+    // One print: the laptop's print line takes it; the outcome lands in this card while open, else as a toast.
+    const sendPrint = async (payload, own) => {
+      const out = await runCommand("manualPrint", payload, { onSent: () => { if (own && cur === m) say(result, "Sent to the laptop's print line", ""); } });
+      if (own) { m.busy = false; if (cur === m) paintGo(); }
+      if (cur !== m || !own) { finishClosed(out, payload); return; }
+      const shown = printOutcome(out);
+      say(result, shown.text, shown.tone);
+      const res = out && out.result;
+      if (res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length) {
+        showAsk(res.askPrompt, (a) => doPrint(a));
+      }
+    };
     const doPrint = async (answers) => {
       if (m.busy) return;
       if (!answers && go.disabled) return;
@@ -388,16 +424,7 @@
       say(result, "Asking the laptop to print…", "");
       const payload = { asin: row.asin, title: (m.facts && m.facts.title) || row.title || "", msku: l.msku, qty: q, expires: iso };
       if (answers) { payload.approved = answers.approved || []; payload.declined = answers.declined || []; }
-      const out = await runCommand("manualPrint", payload);
-      m.busy = false;
-      if (cur !== m) return;
-      paintGo();
-      const shown = printOutcome(out);
-      say(result, shown.text, shown.tone);
-      const res = out && out.result;
-      if (res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length) {
-        showAsk(res.askPrompt, (a) => doPrint(a));
-      }
+      await sendPrint(payload, true);
     };
 
     m.onKey = (e) => {

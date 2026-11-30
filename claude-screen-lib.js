@@ -56,7 +56,8 @@ function claudePanelModel(view, opts = {}) {
     againNote: `${againLeft} of ${caps.againPerScreen} left today`,
     askDisabled: !!(askLeft <= 0 || opts.offline),
     askNote: opts.offline ? CSX_OFFLINE_TEXT : askLeft <= 0 ? `Ask Claude is used up for today (${caps.askTotal} of ${caps.askTotal}) - it starts again at midnight Central.` : `${askLeft} of ${caps.askTotal} questions left today (both screens)`,
-    answers: (Array.isArray(v.answers) ? v.answers : []).map((a) => ({
+    // B-2525: only today's answers (Central day they were asked); a thinking entry always stays.
+    answers: (Array.isArray(v.answers) ? v.answers : []).filter((a) => a && (a.status === "thinking" || (Number(a.at) > 0 && CT_DAY.format(new Date(Number(a.at))) === (opts.today || CT_DAY.format(new Date(now)))))).map((a) => ({
       id: a.id,
       q: String(a.q || ""),
       a: a.status === "done" ? String(a.a || "") : a.status === "thinking" ? "Claude is thinking..." : `Not answered: ${a.error || "no reason given"}`,
@@ -75,7 +76,7 @@ function el(doc, tag, cls, text) {
 
 /**
  * Builds the box once; update(model) redraws its text without touching the
- * question being typed. opts.btnClass = the page's button class. handlers = { onAgain(), onAsk(question) -> Promise<{ok, error}> }.
+ * question being typed. opts.btnClass = the page's button class. handlers = { onAgain(), onClear() (B-2525), onAsk(question) -> Promise<{ok, error}> }.
  * -> { root, update(model), say(text) }
  */
 function createClaudePanel(doc, handlers = {}, { title = "Claude's summary", btnClass = "s-btn" } = {}) {
@@ -151,6 +152,18 @@ function createClaudePanel(doc, handlers = {}, { title = "Claude's summary", btn
     input.disabled = !!m.askDisabled;
     askNote.textContent = m.askNote;
     answers.textContent = "";
+    if (m.answers.length && handlers.onClear) {
+      const clr = el(doc, "button", `csx-clear ${btnClass}`, "\u00d7 Clear");
+      clr.type = "button";
+      clr.title = "Clear Claude's answers";
+      clr.setAttribute("aria-label", "Clear Claude's answers");
+      clr.addEventListener("click", async () => {
+        clr.disabled = true;
+        const r = await Promise.resolve(handlers.onClear()).catch((err) => ({ ok: false, error: err && err.message }));
+        if (r && r.ok === false) { say(r.error || "Not cleared."); clr.disabled = false; }
+      });
+      answers.append(clr);
+    }
     for (const a of m.answers) {
       const box = el(doc, "div", `csx-ans ${a.cls}`);
       box.append(el(doc, "p", "csx-ans-q", a.q), el(doc, "p", "csx-ans-a", a.a), el(doc, "span", "csx-ans-meta", a.meta));

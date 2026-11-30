@@ -312,8 +312,10 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   S({ key: "shopperAmzInvSettings", group: "books", label: "FBA chart settings", kind: "any" }),
   // ---- Labels: the policy is shared, the hardware stays with its computer ---
   S({ key: "shopperLabelSettings", group: "labels", label: "Labels", kind: "object",
-    fields: ["enabled", "labelSource", "fallbackToShopper", "cut", "headerLabel", "copiesCap", "triggers", "schedule", "quiet", "which"], phone: [
+    fields: ["enabled", "labelSource", "fallbackToShopper", "cut", "headerLabel", "numberLabels", "watchPrinter", "copiesCap", "triggers", "schedule", "quiet", "which"], phone: [
       { path: "enabled", label: "Labels on", kind: "bool" },
+      { path: "numberLabels", label: "Number every label (7/12)", kind: "bool" }, // B-2526 (v2.0.227)
+      { path: "watchPrinter", label: "Watch the printer for out-of-labels", kind: "bool" }, // B-2526
       { path: "triggers.onBatchUpdate", label: "Print on a batch update", kind: "bool" },
       { path: "triggers.followBatch", label: "Follow the batch", kind: "bool" },
       { path: "triggers.onArrival", label: "Print on arrival", kind: "bool" },

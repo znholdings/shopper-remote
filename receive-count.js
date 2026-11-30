@@ -1901,7 +1901,7 @@
   // B-2491: the small "Claude: working... / fixed / explained / needs you / failed" chip on a product row (lib/investigate-case.js
   // investigationChip says the same words - a test holds the two together). inv = { status, finding, changed, sessionUrl }.
   // Tap it: the finding, what was changed and "Open session". -> a node, or null when there is nothing to show.
-  function claudeChip(inv) {
+  function claudeChip(inv, opts) {
     if (!inv || typeof inv !== "object" || typeof document === "undefined") return null;
     var s = String(inv.status || "").trim().toLowerCase();
     var text = "Claude: working...";
@@ -1927,6 +1927,18 @@
       a.target = "_blank";
       a.rel = "noopener";
       detail.appendChild(a);
+    }
+    // B-2525: "Dismiss" puts the note away (only where the page passes onDismiss); a newer investigation on the product shows again.
+    if (opts && typeof opts.onDismiss === "function") {
+      var dm = h("button", "rc-claude-dismiss", "Dismiss");
+      dm.type = "button";
+      dm.addEventListener("click", function (e) {
+        e.stopPropagation();
+        wrap.hidden = true;
+        wrap.style.display = "none";
+        try { opts.onDismiss(inv); } catch (err) { /* the note is already gone from the row */ }
+      });
+      detail.appendChild(dm);
     }
     chip.addEventListener("click", function (e) {
       e.stopPropagation();

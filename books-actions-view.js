@@ -165,7 +165,17 @@
     const box = el("div", "ops-ask-answers");
     const draw = () => {
       box.textContent = "";
-      for (const x of arr(answers[sec.value]).slice(-3).reverse()) {
+      // B-2525: only today's answers (Central day they were asked) and a Clear button.
+      const ctDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Number(ms)));
+      const today = a.day || ctDay(Date.now());
+      const shown = arr(answers[sec.value]).filter((x) => x && Number(x.at) > 0 && ctDay(x.at) === today).slice(-3).reverse();
+      if (shown.length) {
+        const clr = btn("\u00d7 Clear", "ops-ask-clear");
+        clr.setAttribute("aria-label", "Clear the answers");
+        clr.addEventListener("click", () => run({ name: "booksAskClear", payload: { section: sec.value }, btn: clr, ok: "Cleared", done: () => { answers[sec.value] = []; draw(); } }));
+        box.appendChild(clr);
+      }
+      for (const x of shown) {
         const line = el("div", "ops-line");
         line.appendChild(el("div", "muted small", clip(x.question || x.q, 200)));
         line.appendChild(el("div", "", clip(x.text || x.answer || (typeof x === "string" ? x : ""), 1500)));

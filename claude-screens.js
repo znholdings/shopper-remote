@@ -70,6 +70,7 @@
         const id = "ph_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
         return run(screen, "screenAsk", { screen, question, id }, "Sent to the laptop - Claude's answer shows below when it is ready...");
       },
+      onClear: () => run(screen, "screenAskClear", { screen }, "Clearing..."), // B-2525
     }, { btnClass: "secondary-btn" });
     host.textContent = "";
     host.append(panel.root);
