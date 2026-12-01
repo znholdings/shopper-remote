@@ -635,7 +635,7 @@
     var nodes = r0.classList && r0.classList.contains("rc-badge") ? [r0] : r0.querySelectorAll(".rc-badge");
     for (var i = 0; i < nodes.length; i++) {
       var t = totalFor(nodes[i].getAttribute("data-asin"));
-      var kl = t == null ? null : keptLooseFor(nodes[i].getAttribute("data-asin"), getChunks(nodes[i].getAttribute("data-asin"))); if (kl) t = t + kl.pcs / kl.pack; // B-2062
+      t = countedTotalFor(nodes[i].getAttribute("data-asin")); // B-2062 kept loose pieces, B-2534 one figure shared with the batch pop-up
       // B-1090 (v2.0.56): Zach 10/12 - "it should just say 'not counted yet' and be in red, just so
       // it's really easy to see which ones I haven't yet received". A product with units at the
       // house (data-house > 0) and NO count in progress shows a solid red "Not counted yet" chip,
@@ -715,6 +715,15 @@
     var t = 0;
     for (var i = 0; i < c.length; i++) t += c[i];
     return t;
+  }
+
+  // B-2534: the figure the Pipeline "Counted N" chip shows (tally + kept loose pieces, B-2062); null with no tally.
+  // The Build ScanPower batch pop-up defaults its Send box to this, so the chip and the batch cannot drift.
+  function countedTotalFor(asin) {
+    var t = totalFor(asin);
+    if (t == null) return null;
+    var kl = keptLooseFor(asin, getChunks(asin));
+    return kl ? t + kl.pcs / kl.pack : t;
   }
 
   function buttonLabel(asin) {
@@ -1991,6 +2000,7 @@
     setChunks: setChunks,
     clearFor: clearFor,
     totalFor: totalFor,
+    countedTotalFor: countedTotalFor,
     buttonLabel: buttonLabel,
     open: open,
     claudeChip: claudeChip,
