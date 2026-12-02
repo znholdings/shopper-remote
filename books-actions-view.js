@@ -1,9 +1,9 @@
 // remote/books-actions-view.js - v2.0.135 (B-1797, chunk P3): the Books buttons the phone could not send.
 //   Ask (booksAsk), audit run + findings + decide, Close a month, COGS confirm / unconfirm, one-off entry, account map,
 //   Rebuild / Check / Put back (each behind a confirm), Drive export. Books rules (add / set / loans): renderRules(host, payload),
-//   exported for the page shell (remote/books-rules-view.js, builder C).
+//   exported for the page shell (remote/books-rules-view.js, builder C). saveRules(btn, br, edits): the rules list's one Save (B-2546).
 // Host (index.html, builder C): #bkmActionsHost; app.js calls ShopperBooksActions.render(payload) with the whole projection
-// (payload.books = months, payload.pages.{booksAsk,booksAudit,booksCogs,booksRules,booksAccountMap,booksRebuild}).
+// (payload.books = months, payload.pages.{booksAsk,booksAudit,booksRules,booksAccountMap,booksRebuild}).
 // Never on the phone: file uploads (learn / fill bench / shadow import / CSV), passwords, keys.
 (function () {
   "use strict";
@@ -93,7 +93,7 @@
     booksAsk: "Ask about Books", booksAuditRun: "Run Books audit", booksAuditDecide: "Decide audit finding", booksClose: "Close month", booksReopen: "Reopen month",
     booksMailFind: "Find the order in Gmail", booksCardProof: "Find the card (Gmail)", booksDupeVoid: "Void duplicate card line", booksCardPayBook: "Book card payment", booksWalmartScReadNow: "Read Walmart Seller Center", booksCardGoneVoid: "Void card line (not on Plaid)", booksCogsConfirm: "Confirm COGS", booksCogsUnconfirm: "Unconfirm COGS", booksEntryPost: "Post entry", booksAccountMapSet: "Map account",
     booksRebuildCheck: "Check rebuild", booksRebuildPreview: "Preview rebuild", booksRebuild: "Clean rebuild", booksRebuildPutBack: "Put Books back", booksExportDrive: "Save tax package to Drive",
-    booksRulesAdd: "Add rule", booksRulesSet: "Save rules", booksLoanSet: "Save loan", booksLoanRemove: "Remove loan",
+    booksRulesAdd: "Add rule", booksRuleSave: "Save rule", booksRulesSet: "Save rules", booksLoanSet: "Save loan", booksLoanRemove: "Remove loan",
   });
 
   const $ = (id) => document.getElementById(id);
@@ -137,7 +137,12 @@
     }
     return s;
   }
-  const accountsOf = (pages) => arr(obj(pages.booksRules).accounts).slice(0, 60).map((a) => (Array.isArray(a) ? [clip(a[0], 20), clip(a[0], 20) + " " + clip(a[1], 40)] : [clip(a.code, 20), clip(a.code, 20) + " " + clip(a.name, 40)]));
+  // B-2548a: the match-field words, the same as the laptop's Books > Rules (books/rules.js MATCH_FIELDS); the ids come from Main (booksRules.fields).
+  const MATCH_WORDS = Object.freeze({ merchant: "Merchant", raw: "Bank text", amount: "Amount", account: "Card / bank", vendor: "Merchant (exact)" });
+  const accountsOf = (pages) => arr(obj(pages.booksRules).accounts).slice(0, 60).map((a) => (Array.isArray(a) ? [clip(a[0], 20), clip(a[0], 20) + " " + clip(a[1], 80)] : [clip(a.code, 20), clip(a.code, 20) + " " + clip(a.name, 80)])); // B-2545: 40 -> 80
+  // B-2540: "Dec 2026" for a month key (the Audit and Close pickers, their messages).
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const mlabel = (m) => { const x = /^(\d{4})-(\d{2})$/.exec(String(m || "")); return x && Number(x[2]) >= 1 && Number(x[2]) <= 12 ? MON[Number(x[2]) - 1] + " " + x[1] : String(m || ""); };
   const monthsOf = (books, pages) => {
     const b = obj(books);
     const set = new Set([...arr(b.monthsOpen), ...arr(b.monthsClosed).slice(-2), ...Object.keys(obj(pages.booksAudit))]);
@@ -149,8 +154,11 @@
     const a = obj(ba);
     const c = card("Ask about the books", "ops-ask");
     const answers = obj(a.answers);
-    const sections = Array.isArray(a.sections) && a.sections.length ? a.sections.map((s) => clip(s, 40)) : Object.keys(answers).length ? Object.keys(answers).slice(0, 12) : ["books"];
+    // B-2542: [id, title] pairs from Main (lib/remote-pages.js booksAsk), default "books-overview"; never a made-up "books" section.
+    const sections = (Array.isArray(a.sections) ? a.sections : []).filter((x) => Array.isArray(x) && x[0]).map((x) => [clip(x[0], 60), clip(x[1] || x[0], 80)]);
+    if (!sections.length) sections.push(["books-overview", "Books - this month at a glance"]);
     const sec = select(sections, "Section");
+    if (sections.some((x) => x[0] === "books-overview")) sec.value = "books-overview";
     const q = el("textarea", "ops-in ops-ask-q");
     q.rows = 2; q.maxLength = 500; q.placeholder = "Ask a question about this month's books";
     q.setAttribute("aria-label", "Question");
@@ -178,7 +186,9 @@
       for (const x of shown) {
         const line = el("div", "ops-line");
         line.appendChild(el("div", "muted small", clip(x.question || x.q, 200)));
-        line.appendChild(el("div", "", clip(x.text || x.answer || (typeof x === "string" ? x : ""), 1500)));
+        // B-2542: same words as the laptop (lib/books-ask-view.js): looking / not answered / the text.
+        const word = x && x.status === "thinking" ? "Claude is looking..." : x && x.status === "failed" ? "Not answered: " + clip(x.error || "no reason given", 200) : clip((x && (x.text || x.answer)) || (typeof x === "string" ? x : ""), 1500);
+        line.appendChild(el("div", "", word));
         box.appendChild(line);
       }
     };
@@ -192,18 +202,22 @@
   function auditCard(books, pages) {
     const months = monthsOf(books, pages);
     const c = card("Books audit", "ops-audit");
+    c.id = "bkmAuditCard"; // B-2543: the Audit tile scrolls here
     if (!months.length) { c.appendChild(el("p", "muted small", "No month to audit yet.")); return c; }
-    const sel = select(months, "Month");
-    const runB = btn("Run the audit", "ops-audit-run");
-    runB.addEventListener("click", () => run({ name: "booksAuditRun", payload: { month: sel.value }, confirm: "Run the audit of " + sel.value + "? It calls the audit models.", btn: runB, ok: "Audit started on the computer" }));
+    const sel = select(months.map((m) => [m, mlabel(m)]), "Month"); // B-2540: "Dec 2026", value "2026-12"
+    const runB = btn("Run audit", "ops-audit-run");
+    runB.addEventListener("click", () => run({ name: "booksAuditRun", payload: { month: sel.value }, confirm: "Run the audit of " + mlabel(sel.value) + "? It calls the audit models.", btn: runB, ok: "Audit started on the computer" }));
     const top = el("div", "ops-row");
     // v2.0.144 (B-1893): send only the models whose last run failed (nothing is billed for a try that got no reply).
     const retryB = btn("Retry failed", "ops-audit-retry");
     retryB.hidden = true;
     retryB.addEventListener("click", () => {
       const failed = arr(obj(obj(pages.booksAudit)[sel.value]).failed).filter((m) => typeof m === "string").slice(0, 3);
-      if (failed.length) run({ name: "booksAuditRun", payload: { month: sel.value, models: failed }, confirm: "Send " + failed.join(", ") + " again for " + sel.value + "? It calls the audit models.", btn: retryB, ok: "Retry started on the computer" });
+      if (failed.length) run({ name: "booksAuditRun", payload: { month: sel.value, models: failed }, confirm: "Send " + failed.join(", ") + " again for " + mlabel(sel.value) + "? It calls the audit models.", btn: retryB, ok: "Retry started on the computer" });
     });
+    // B-2543: open on the newest month that has an undecided finding (the newest month alone is often empty while older months hold them).
+    const openMonth = months.find((m) => Number(obj(obj(pages.booksAudit)[m]).open) > 0);
+    if (openMonth) sel.value = openMonth;
     top.append(sel, runB, retryB);
     c.appendChild(top);
     const box = el("div", "ops-audit-findings");
@@ -211,20 +225,29 @@
       box.textContent = "";
       const st = obj(obj(pages.booksAudit)[sel.value]);
       retryB.hidden = !arr(st.failed).length || !!st.running;
+      runB.textContent = st.at || arr(st.findings).length ? "Run audit again" : "Run audit"; // B-2543 (B-2539 section 5)
       if (st.running) box.appendChild(el("p", "muted small", "Audit running on the computer..."));
       const fs = arr(st.findings).slice(0, 30);
-      if (!fs.length) { box.appendChild(el("p", "muted small", "No findings for " + sel.value + ".")); return; }
+      if (!fs.length) { box.appendChild(el("p", "muted small", "No findings for " + mlabel(sel.value) + ".")); return; }
       for (const f of fs) {
         const line = el("div", "ops-line ops-finding");
         line.dataset.finding = clip(f.findingId, 120);
-        line.appendChild(el("div", "", "[" + clip(f.severity, 20) + "] " + clip(f.title, 120)));
-        line.appendChild(el("div", "muted small", clip(f.detail, 300)));
+        // B-2543: kind - severity, the finding, what it proposes (the projection's fields; text = the model's finding).
+        line.appendChild(el("div", "", clip(f.kind, 30) + (f.kind && f.severity ? " \u00b7 " : "") + clip(f.severity, 20)));
+        line.appendChild(el("div", "", clip(f.text || f.title || f.detail, 400)));
+        if (f.proposed) line.appendChild(el("div", "muted small", "Proposed: " + clip(f.proposed, 300)));
         const row = el("div", "ops-row");
         for (const d of DECISIONS) {
           const b = btn(d === "needs-you" ? "Needs me" : d[0].toUpperCase() + d.slice(1), "ops-decide" + (f.decision === d ? " is-on" : ""));
           b.dataset.decision = d;
           b.setAttribute("aria-pressed", f.decision === d ? "true" : "false");
-          b.addEventListener("click", () => run({ name: "booksAuditDecide", payload: { findingId: clip(f.findingId, 120), decision: d }, btn: b, ok: "Saved: " + d }));
+          b.addEventListener("click", () => run({ name: "booksAuditDecide", payload: { findingId: clip(f.findingId, 120), decision: d }, btn: b, ok: "Saved: " + d,
+            // B-2543: Accept on a categorisation that names an account also moves the line (as books/audit.js decide(): the reply's lineSet -> booksLineSet).
+            done: (res) => {
+              f.decision = d; draw();
+              const ls = obj(obj(res).lineSet);
+              if (d === "accepted" && ls.lineId && /^\d{3,5}$/.test(String(ls.account || ""))) run({ name: "booksLineSet", payload: { lineId: clip(ls.lineId, 120), account: String(ls.account) }, ok: "Line " + clip(ls.lineId, 40) + " moved to " + ls.account, fail: "The line was NOT moved - set it on the Books page" });
+            } }));
           row.appendChild(b);
         }
         line.appendChild(row);
@@ -251,14 +274,14 @@
     const open = arr(obj(books).monthsOpen).filter((m) => /^\d{4}-\d{2}$/.test(m));
     if (!open.length) return null;
     const c = card("Close a month", "ops-close");
-    const sel = select(open, "Month to close");
+    const sel = select(open.map((m) => [m, mlabel(m)]), "Month to close"); // B-2540
     if (closeAnyway && open.includes(closeAnyway.month)) sel.value = closeAnyway.month;
     const b = btn("Close this month", "ops-close-go");
     // B-2180 (v2.0.175): the B-2175 in-page confirm is now the shared inPageConfirm (remote/confirm-inline.js) - one copy of the markup.
     sel.addEventListener("change", () => { redrawNow(); }); // a month change redraws (the "Close anyway?" box belongs to one month)
     b.addEventListener("click", async () => {
       const month = sel.value;
-      if (!(await inPageConfirm(b, "Close " + month + "? The audit and Reconcile run first; a closed month only takes correcting entries.", { yes: "Yes, close it", no: "Not now" }))) return;
+      if (!(await inPageConfirm(b, "Close " + mlabel(month) + "? The audit and Reconcile run first; a closed month only takes correcting entries.", { yes: "Yes, close it", no: "Not now" }))) return;
       const out = await run({ name: "booksClose", payload: { month }, btn: b, ok: "Closing on the computer" });
       const res = obj(out && out.result);
       if (out && !out.ok && (Array.isArray(res.findings) || Array.isArray(res.auditFindings))) {
@@ -273,7 +296,7 @@
     if (closeAnyway && sel.value === closeAnyway.month) {
       const box = el("div", "ops-line ops-close-gate");
       box.setAttribute("role", "status");
-      box.appendChild(el("div", "", closeAnyway.from && !closeAnyway.count ? "The newest audit of " + closeAnyway.month + " is from " + closeAnyway.from + " - today's audit could not start (the audit cap is used up)." : "The audit found " + closeAnyway.count + " issue" + (closeAnyway.count === 1 ? "" : "s") + " in " + closeAnyway.month + "."));
+      box.appendChild(el("div", "", closeAnyway.from && !closeAnyway.count ? "The newest audit of " + mlabel(closeAnyway.month) + " is from " + closeAnyway.from + " - today's audit could not start (the audit cap is used up)." : "The audit found " + closeAnyway.count + " issue" + (closeAnyway.count === 1 ? "" : "s") + " in " + mlabel(closeAnyway.month) + "."));
       for (const t of closeAnyway.texts) box.appendChild(el("div", "muted small", t));
       const row = el("div", "ops-row");
       const go = btn("Close anyway?", "ops-close-anyway");
@@ -290,37 +313,47 @@
     return c;
   }
 
-  // ---- COGS confirm ----
-  function cogsCard(rows0) {
-    const rows = arr(Array.isArray(rows0) ? rows0 : obj(rows0).rows).slice(0, 50);
-    if (!rows.length) return null;
-    const c = card("COGS to confirm", "ops-bcogs");
-    for (const r of rows) {
-      const id = clip(r.entryId, 120);
-      if (!ID_RE.test(id)) continue;
-      const line = el("div", "ops-line ops-bcogs-row");
-      line.appendChild(el("div", "", clip(r.title || r.memo || id, 100) + (r.amount != null ? " - " + clip(r.amount, 20) : "")));
-      const on = !!r.confirmed;
-      const b = btn(on ? "Unconfirm" : "Confirm", on ? "ops-bcogs-un" : "ops-bcogs-do");
-      b.addEventListener("click", () => run({ name: on ? "booksCogsUnconfirm" : "booksCogsConfirm", payload: { lines: [id] }, btn: b, ok: on ? "Unconfirmed" : "Confirmed" }));
-      line.appendChild(b);
-      c.appendChild(line);
-    }
-    return c;
-  }
-
   // ---- B-1839 (v2.0.139): find the missing order in Gmail ----
   // Up to 10 no-order COGS charges; sends their ids only. Reads Gmail on the laptop, writes nothing.
   const money = (c) => (Number(c) < 0 ? "-" : "") + "$" + (Math.abs(Number(c) || 0) / 100).toFixed(2);
-  function findCard(rows0) {
-    const rows = arr(rows0).filter((r) => r && ID_RE.test(clip(r.lineId, 120))).slice(0, 10);
+  // B-2544: ONE "COGS - no order found" card (replaces the dead confirm card and the ids-only "Find the order in Gmail" card).
+  // books.cogsNoOrder = lib/books-phone.js projectCogsNoOrder (every open month, oldest first, at most 50, bank sign); books.cogsNoOrderTotal = { count, cents }.
+  // Each row: an account picker (booksLineSet, sourceTab "Bank Lines" - as the laptop's COGS card), Confirm (booksCogsConfirm { lines: [{ entryId, lineId }] }
+  // - the shape background/books-cogs-handlers.js bccItems reads) and, for the whole list, Find in Gmail (booksMailFind, ids only - reads Gmail, books nothing).
+  function cogsCard(books, pages) {
+    const onlyM = self.ShopperBooksMonth && self.ShopperBooksMonth.onlyMonth ? self.ShopperBooksMonth.onlyMonth() : ""; // B-2547: the month picker's "Only <month>"
+    const all = arr(obj(books).cogsNoOrder).filter((r) => r && ID_RE.test(clip(r.lineId, 120)) && ID_RE.test(clip(r.entryId, 120))).slice(0, 50);
+    const rows = onlyM ? all.filter((r) => String(r.month || r.date || "").slice(0, 7) === onlyM) : all;
     if (!rows.length) return null;
-    const c = card("Find the order in Gmail", "ops-bfind");
-    c.appendChild(el("div", "muted small", "Charges with no order found. Looks in Gmail only - nothing is booked."));
+    const tot = onlyM ? { count: rows.length, cents: rows.reduce((t, r) => t + (Number(r.cents) || 0), 0) } : obj(obj(books).cogsNoOrderTotal);
+    const accts = accountsOf(pages);
+    const c = card("COGS - no order found", "ops-bcogs");
+    const count = Number(tot.count) || rows.length;
+    const cents = tot.cents != null ? Number(tot.cents) : rows.reduce((t, r) => t + (Number(r.cents) || 0), 0);
+    c.appendChild(el("div", "muted small", count + " charge" + (count === 1 ? "" : "s") + " \u00b7 " + money(cents) + (count > rows.length ? " \u00b7 showing the oldest " + rows.length : "") + ". Move one to its account, or Confirm it when it is right as booked."));
+    for (const r of rows) {
+      const line = el("div", "ops-line ops-bcogs-row");
+      line.dataset.entry = clip(r.entryId, 120);
+      line.appendChild(el("div", "", clip(r.date, 10) + " \u00b7 " + money(r.cents) + " \u00b7 " + clip(r.text, 90)));
+      line.appendChild(el("div", "muted small", clip(r.reason || "No Shopper order matched this charge.", 200)));
+      const row = el("div", "ops-row");
+      const pick = select([["", "Move to account..."], ...accts], "Account for " + clip(r.text, 40));
+      pick.classList.add("ops-bcogs-pick");
+      pick.addEventListener("change", () => {
+        if (!pick.value) return;
+        const month = /^\d{4}-\d{2}$/.test(String(r.month || r.date || "").slice(0, 7)) ? String(r.month || r.date).slice(0, 7) : undefined;
+        run({ name: "booksLineSet", payload: Object.assign({ lineId: clip(r.lineId, 120), entryId: clip(r.entryId, 120), sourceTab: "Bank Lines", account: pick.value }, month ? { month } : {}), ok: "Moved to " + pick.value, fail: "Not moved" });
+      });
+      const ok = btn("Confirm", "ops-bcogs-do");
+      ok.addEventListener("click", () => run({ name: "booksCogsConfirm", payload: { lines: [{ entryId: clip(r.entryId, 120), lineId: clip(r.lineId, 120) }] }, btn: ok, ok: "Confirmed", done: () => { line.remove(); } }));
+      row.append(pick, ok);
+      line.appendChild(row);
+      c.appendChild(line);
+    }
     const out = el("div", "ops-bfind-out");
-    const b = btn("Find for all shown (" + rows.length + ")", "ops-bfind-do");
+    const b = btn("Find in Gmail (first " + Math.min(rows.length, 10) + ")", "ops-bfind-do");
     b.addEventListener("click", () => run({
-      name: "booksMailFind", payload: { lineIds: rows.map((r) => clip(r.lineId, 120)) }, btn: b, ok: "Searched Gmail",
+      name: "booksMailFind", payload: { lineIds: rows.slice(0, 10).map((r) => clip(r.lineId, 120)) }, btn: b, ok: "Searched Gmail",
       done: (res) => {
         out.textContent = "";
         const list = arr(obj(res).results);
@@ -451,6 +484,41 @@
     return c;
   }
 
+  // B-2546: the ONE "Save rule changes" (the button sits under the search box in books-rules-view.js, which keeps `edits` = { ruleId: { account, active, matchField, pattern, priority, note } }; B-2548a).
+  // Opus review (v2.0.135): SHOPPER_BOOKS_RULES_SET switches off every rule missing from its list and needs each rule's own columns -
+  // so every rule is sent whole (a switched-off one as active:false), and never from a cut / column-less list.
+  function saveRules(btn, br, edits) {
+    br = obj(br);
+    edits = obj(edits);
+    const rules = arr(br.rules).slice(0, 200);
+    if (Number(br.total) > rules.length || rules.some((r) => !r.ruleId || !r.matchField || !r.pattern)) { toast("Change the whole rules list on the computer (Books > Rules) - the phone's copy is not complete.", true); return Promise.resolve({ ok: false }); }
+    if (!Object.keys(edits).length) { toast("Nothing changed yet.", true); return Promise.resolve({ ok: false }); }
+    const fields = arr(br.fields).map(String);
+    const bad = [];
+    const out = rules.map((r) => {
+      const e = edits[r.ruleId];
+      const pick = (k, d) => (e && e[k] !== undefined ? e[k] : d);
+      const rule = { ruleId: clip(r.ruleId, 80), matchField: clip(pick("matchField", r.matchField), 40), pattern: String(pick("pattern", r.pattern)).slice(0, 500), account: clip((e && e.account) || r.account, 120), priority: r.priority === "" || r.priority == null ? "" : Number(r.priority), active: e && e.active !== undefined ? e.active !== false : r.active !== false, note: String(pick("note", r.note == null ? "" : r.note)).slice(0, 200) };
+      if (e) {
+        // B-2548a: an edited rule is checked here the way Main checks it, because Main writes rule by rule and a refusal half way would leave the list half saved.
+        rule.pattern = rule.pattern.trim();
+        const pr = pick("priority", rule.priority);
+        rule.priority = pr === "" || pr == null || String(pr).trim() === "" ? "" : Number(pr);
+        const rx = /^\/(.+)\/([a-z]*)$/.exec(rule.pattern);
+        let rxBad = false;
+        if (rx) { try { new RegExp(rx[1], rx[2]); } catch (err) { rxBad = true; } }
+        if (!rule.pattern) bad.push("a rule needs a pattern");
+        else if (rxBad) bad.push("\"" + clip(rule.pattern, 40) + "\" is not a valid /regular expression/");
+        if (fields.length && !fields.includes(rule.matchField)) bad.push("pick what to match on for \"" + clip(rule.pattern, 40) + "\"");
+        if (rule.priority !== "" && !Number.isFinite(rule.priority)) bad.push("priority must be a number for \"" + clip(rule.pattern, 40) + "\"");
+      }
+      return rule;
+    });
+    if (bad.length) { toast("Not saved: " + bad[0] + ".", true); return Promise.resolve({ ok: false }); }
+    if (!out.some((o) => o.active)) { toast("That would switch every rule off.", true); return Promise.resolve({ ok: false }); }
+    return run({ name: "booksRulesSet", payload: { rules: out.slice(0, 200) }, confirm: "Replace the Rules tab with these " + out.length + " rule(s)? Rules you switched off go inactive.", btn, ok: "Rules saved" });
+  }
+
   // ---- Books rules page (shell: books-rules-view.js) ----
   function renderRules(host, payload) {
     if (!host) return;
@@ -461,49 +529,44 @@
     host.dataset.sig = s;
     host.textContent = "";
     const accts = accountsOf({ booksRules: br });
-    const rules = arr(br.rules).slice(0, 200);
     const add = card("Add a rule", "ops-rule-add");
     const key = input("text", "Vendor / match text", "Rule match text", { maxlength: "120" });
     const acct = accts.length ? select(accts, "Rule account") : input("text", "Account code", "Rule account", { maxlength: "120" });
     const addB = btn("Add rule", "ops-rule-add-go");
     addB.addEventListener("click", () => {
       if (!key.value.trim() || !acct.value.trim()) { toast("Fill the match text and the account.", true); return; }
-      run({ name: "booksRulesAdd", payload: { rules: [{ key: key.value.trim().toUpperCase().slice(0, 120), account: acct.value.trim().slice(0, 120), count: 1 }] }, btn: addB, ok: "Rule added", done: () => { key.value = ""; } });
+      const k = key.value.trim().toUpperCase().slice(0, 120), a = acct.value.trim().slice(0, 120);
+      run({ name: "booksRulesAdd", payload: { rules: [{ key: k, account: a, count: 1 }] }, confirm: "Add a rule: always book \"" + k + "\" to account " + a + "? It is written to the Rules tab.", btn: addB, ok: "Rule added", done: () => { key.value = ""; } }); // B-2546: the confirm the dead doAdd carried
     });
     add.append(field("Match", key), field("Account", acct), addB);
     host.appendChild(add);
-    if (rules.length) {
-      const set = card("Rules (" + rules.length + ")", "ops-rules");
-      const edits = rules.map((r) => ({ r, acct: clip(r.account, 120), off: false }));
-      edits.forEach((e) => {
-        const line = el("div", "ops-line ops-rule-row");
-        line.appendChild(el("div", "", clip(e.r.key, 80) + (e.r.count ? " (" + Number(e.r.count) + ")" : "")));
-        const sel = accts.length ? select(accts, "Account for " + clip(e.r.key, 40)) : input("text", "Account", "Account for " + clip(e.r.key, 40));
-        sel.value = e.acct;
-        sel.addEventListener("change", () => { e.acct = sel.value; });
-        const cb = el("input"); cb.type = "checkbox"; cb.setAttribute("aria-label", "Switch off " + clip(e.r.key, 40));
-        cb.addEventListener("change", () => { e.off = cb.checked; });
-        const r2 = el("div", "ops-row");
-        r2.append(sel, cb, el("span", "muted small", "off"));
-        line.appendChild(r2);
-        set.appendChild(line);
-      });
-      const save = btn("Save rule changes", "ops-rules-save");
-      save.addEventListener("click", () => {
-        // Opus review (v2.0.135): SHOPPER_BOOKS_RULES_SET switches off every rule missing from its list and needs each rule's own
-        // columns - so every rule is sent whole (a switched-off one as active:false), and never from a cut / column-less list.
-        if (Number(br.total) > rules.length || rules.some((r) => !r.ruleId || !r.matchField || !r.pattern)) { toast("Change the whole rules list on the computer (Books > Rules) - the phone's copy is not complete.", true); return; }
-        const out = edits.map((e) => ({ ruleId: clip(e.r.ruleId, 80), matchField: clip(e.r.matchField, 40), pattern: String(e.r.pattern).slice(0, 500), account: clip(e.acct || e.r.account, 120), priority: e.r.priority === "" || e.r.priority == null ? "" : Number(e.r.priority), active: e.r.active !== false && !e.off, note: String(e.r.note == null ? "" : e.r.note).slice(0, 200) }));
-        if (!out.some((o) => o.active)) { toast("That would switch every rule off.", true); return; }
-        run({ name: "booksRulesSet", payload: { rules: out.slice(0, 200) }, confirm: "Replace the Rules tab with these " + out.length + " rule(s)? Rules you switched off go inactive.", btn: save, ok: "Rules saved" });
-      });
-      set.appendChild(save);
-      host.appendChild(set);
-    }
+    // B-2548a: the full "Add a rule" - the desktop's own fields (match on, pattern, account, priority, note), one rule, behind a confirm (booksRuleSave).
+    // The quick Add above stays (a merchant text + an account, booked as a vendor rule).
+    const full = card("Add a rule with all fields", "ops-rule-full");
+    const ids = arr(br.fields).length ? arr(br.fields).map(String) : Object.keys(MATCH_WORDS);
+    const fMatch = select(ids.map((f) => [f, MATCH_WORDS[f] || f]), "Match on");
+    const fPat = input("text", "Text, or /regular expression/", "Pattern", { maxlength: "500" });
+    const fAcct = accts.length ? select(accts, "New rule account") : input("text", "Account code", "New rule account", { maxlength: "20" });
+    const fPri = input("text", "100", "Priority", { inputmode: "numeric" });
+    fPri.value = "100";
+    const fNote = input("text", "Note (optional)", "New rule note", { maxlength: "200" });
+    const fB = btn("Add this rule", "ops-rule-full-go");
+    fB.addEventListener("click", () => {
+      const pattern = fPat.value.trim().slice(0, 500), code = fAcct.value.trim().slice(0, 20), pr = fPri.value.trim();
+      if (!pattern) { toast("Type the text to match.", true); return; }
+      if (!code) { toast("Pick the account.", true); return; }
+      const rx = /^\/(.+)\/([a-z]*)$/.exec(pattern);
+      if (rx) { try { new RegExp(rx[1], rx[2]); } catch (e) { toast("That is not a valid /regular expression/.", true); return; } }
+      if (pr !== "" && !Number.isFinite(Number(pr))) { toast("Priority must be a number (lower runs first).", true); return; }
+      const rule = { matchField: fMatch.value, pattern, accountCode: code, priority: pr === "" ? "" : Number(pr), active: true, note: fNote.value.trim().slice(0, 200) };
+      run({ name: "booksRuleSave", payload: { rule }, confirm: "Add a rule: when " + (MATCH_WORDS[rule.matchField] || rule.matchField) + " matches \"" + clip(pattern, 60) + "\", book it to account " + code + "? It is written to the Rules tab.", btn: fB, ok: "Rule added", done: () => { fPat.value = ""; fNote.value = ""; } });
+    });
+    full.append(field("Match on", fMatch), field("Pattern", fPat), field("Account", fAcct), field("Priority", fPri), field("Note", fNote), fB);
+    host.appendChild(full);
     // loans
     const loans = arr(br.loans).slice(0, 20);
     const lc = card("Loans", "ops-loans");
-    const form = { id: "" };
+    const form = { id: "", tableRows: 0 }; // B-2548a: tableRows = how many payments the loan being edited has on file (the table stays on Main)
     const lender = input("text", "Lender", "Lender", { maxlength: "60" });
     const start = input("text", "MM/DD/YYYY", "Loan start date");
     if (self.ShopperDateInput && self.ShopperDateInput.attach) self.ShopperDateInput.attach(start);
@@ -514,9 +577,18 @@
     const term = input("text", "Term (payments)", "Term", { inputmode: "numeric" });
     const account = accts.length ? select(accts, "Loan account") : input("text", "Loan account", "Loan account");
     const note = input("text", "Note", "Note", { maxlength: "200" });
+    const match = input("text", "Bank text to match (default: the lender)", "Loan match text", { maxlength: "120" }); // B-2548a
+    const table = el("textarea", "ops-in ops-loan-table"); // B-2548a: "date, payment, interest, principal, balance" per line - Main parses it (lib/book-loans.js parseScheduleTable)
+    table.rows = 4;
+    table.setAttribute("aria-label", "Loan schedule table (paste)");
+    table.setAttribute("spellcheck", "false");
+    table.placeholder = "date, payment, interest, principal, balance - one payment per line";
+    const tableNote = el("div", "muted small ops-loan-table-note", "");
+    if (!loans.length) lc.appendChild(el("p", "muted small", "No loans."));
     for (const loan of loans) {
       const line = el("div", "ops-line ops-loan-row");
-      line.appendChild(el("div", "", clip(loan.name || loan.lender || loan.id, 80) + " · " + clip(loan.account, 20)));
+      line.appendChild(el("div", "", loan.label ? clip(loan.label, 160) : clip(loan.name || loan.lender || loan.id, 80) + " · " + clip(loan.account, 20))); // B-2546: "Kapitus from 01/01/2026 · balance $30,082.00 · 2100" (built on Main)
+      if (Number(loan.tableRows) > 0) line.appendChild(el("div", "muted small", Number(loan.tableRows) + "-payment schedule on file"));
       const row = el("div", "ops-row");
       const edit = btn("Edit", "ops-loan-edit");
       edit.addEventListener("click", () => {
@@ -531,22 +603,28 @@
         term.value = loan.term != null ? String(loan.term) : "";
         if (loan.account) account.value = clip(loan.account, 20);
         note.value = clip(loan.note, 200);
+        match.value = clip(loan.match, 120);
+        table.value = "";
+        form.tableRows = Math.max(0, Math.floor(Number(loan.tableRows) || 0));
+        tableNote.textContent = form.tableRows ? form.tableRows + "-payment schedule on file - leave the box empty to keep it, or paste a new one to replace it." : "";
         lender.focus();
       });
       const rm = btn("Remove", "danger-btn ops-loan-rm");
-      rm.addEventListener("click", () => run({ name: "booksLoanRemove", payload: { id: clip(loan.id, 120) }, confirm: "Remove this loan from Books?", btn: rm, ok: "Loan removed" }));
+      rm.addEventListener("click", () => run({ name: "booksLoanRemove", payload: { id: clip(loan.id, 120) }, confirm: loan.removeText ? clip(loan.removeText, 200) : "Remove this loan from Books?", btn: rm, ok: "Loan removed" }));
       row.append(edit, rm);
       line.appendChild(row);
       lc.appendChild(line);
     }
-    lc.append(field("Lender", lender), field("Start", start), field("Principal", principal), field("Rate %", rate), field("Payment", pay), field("Frequency", freq), field("Term", term), field("Account", account), field("Note", note));
+    lc.append(field("Lender", lender), field("Start", start), field("Principal", principal), field("Rate %", rate), field("Payment", pay), field("Frequency", freq), field("Term", term), field("Account", account), field("Note", note), field("Match", match), field("Schedule table (paste)", table), tableNote);
     const saveL = btn("Save loan", "ops-loan-save");
     saveL.addEventListener("click", () => {
       const D = self.ShopperDateInput;
       const iso = D && D.readValue ? D.readValue(start.value) : "";
       if (!iso) { toast("Type the start date as MM/DD/YYYY.", true); return; }
       if (!(Number(principal.value) > 0)) { toast("Type the starting balance.", true); return; }
-      const loan = { lender: lender.value.trim() || "Kapitus", start: iso, principal: principal.value.trim(), ratePct: rate.value.trim(), payment: pay.value.trim(), frequency: freq.value, term: term.value.trim(), account: account.value.trim(), note: note.value.trim() };
+      const loan = { lender: lender.value.trim() || "Kapitus", start: iso, principal: principal.value.trim(), ratePct: rate.value.trim(), payment: pay.value.trim(), frequency: freq.value, term: term.value.trim(), account: account.value.trim(), note: note.value.trim(), match: match.value.trim() };
+      if (table.value.trim()) loan.tableText = table.value;
+      else if (form.id) loan.keepTable = true; // B-2548a: Main copies the stored table back, and only when the same loan has one (background/books-handlers.js) - sent for every Edit, since this copy may be minutes old and a table pasted on the laptop since would show tableRows 0
       if (form.id) loan.id = form.id;
       run({ name: "booksLoanSet", payload: { loan }, btn: saveL, ok: "Loan saved" });
     });
@@ -554,6 +632,7 @@
     host.appendChild(lc);
   }
 
+  function redraw() { sig = ""; if (lastPayload) render(lastPayload); } // B-2547: the month picker changed what the COGS card lists
   function render(p) {
     lastPayload = p;
     const payload = obj(p), pages = obj(payload.pages), books = obj(payload.books);
@@ -561,13 +640,13 @@
     if (rulesHost) renderRules(rulesHost, payload);
     const host = $("bkmActionsHost");
     if (!host) return;
-    const s = JSON.stringify([books.monthsOpen, books.monthsClosed, pages.booksAsk, pages.booksAudit, pages.booksCogs, books.cogsNoOrder, pages.booksAccountMap, pages.booksRebuild, accountsOf(pages), closeAnyway]);
+    const s = JSON.stringify([self.ShopperBooksMonth && self.ShopperBooksMonth.onlyMonth ? self.ShopperBooksMonth.onlyMonth() : "", books.monthsOpen, books.monthsClosed, pages.booksAsk, pages.booksAudit, books.cogsNoOrder, books.cogsNoOrderTotal, pages.booksAccountMap, pages.booksRebuild, accountsOf(pages), closeAnyway]);
     if (s === sig && host.childNodes.length) return;
     if (editing(host)) return;
     sig = s;
     host.textContent = "";
-    for (const c of [askCard(pages.booksAsk), auditCard(books, pages), closeCard(books), cogsCard(pages.booksCogs), findCard(books.cogsNoOrder), entryCard(pages), mapCard(pages.booksAccountMap), rebuildCard(pages.booksRebuild), exportCard()]) if (c) host.appendChild(c);
+    for (const c of [askCard(pages.booksAsk), auditCard(books, pages), closeCard(books), cogsCard(books, pages), entryCard(pages), mapCard(pages.booksAccountMap), rebuildCard(pages.booksRebuild), exportCard()]) if (c) host.appendChild(c);
   }
 
-  self.ShopperBooksActions = Object.freeze({ render, renderRules, askCard, auditCard, closeCard, cogsCard, findCard, entryCard, mapCard, rebuildCard, exportCard });
+  self.ShopperBooksActions = Object.freeze({ render, redraw, renderRules, saveRules, matchWords: MATCH_WORDS, askCard, auditCard, closeCard, cogsCard, entryCard, mapCard, rebuildCard, exportCard });
 })();

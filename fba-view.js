@@ -116,14 +116,69 @@
     const u = F.barSegments(p, "units", s.splitInboundInBars);
     const v = F.barSegments(p, "value", s.splitInboundInBars);
     bars.append(
-      F.drawStackedBar(document, { title: "Units", segments: u.segments, total: u.total, measure: "units", amazonTotal: u.allInventory ? u.amazonTotal : null }),
-      F.drawStackedBar(document, { title: "$ at cost", segments: v.segments, total: v.total, measure: "value", amazonTotal: v.allInventory ? v.amazonTotal : null }),
+      F.drawStackedBar(document, { title: "Units", segments: u.segments, total: u.total, measure: "units", amazonTotal: u.allInventory ? u.amazonTotal : null, researchingOutside: u.researchingOutside }),
+      F.drawStackedBar(document, { title: "$ at cost", segments: v.segments, total: v.total, measure: "value", amazonTotal: v.allInventory ? v.amazonTotal : null, researchingOutside: v.researchingOutside }),
       nowTable(u, v)
     );
     const ord = F.orderedNote(data.ordered);
     $("fbaNowNote").textContent = "Amazon's own count at " + F.fmtCT(p.t) + ", valued at the cost in effect then." +
-      (p.unpricedUnits ? " " + p.unpricedUnits + " unit(s) have no cost on file and are in Units but not in $." : "") +
       (ord ? " " + ord : "");
+    // B-2562: no-cost units / old costs are a warning, shown with Details off too.
+    const warn = F.nowWarnText({ unpricedUnits: p.unpricedUnits, costsAsOf: data.costsAsOf, now: Date.now(), fmtCT: F.fmtCT });
+    $("fbaNowWarn").textContent = warn;
+    $("fbaNowWarn").hidden = !warn;
+  }
+
+  // B-2555: the sections the desktop had and the phone lacked (selling vs slow,
+  // stranded, lead time, FC ranking). Text nodes only; every figure comes from the payload.
+  const daysTxt = (d) => (d == null ? "not measured" : (Math.round(d * 10) / 10) + " d");
+  function row(a, b, cls) {
+    const r = node("div", "fba-row" + (cls ? " " + cls : ""));
+    r.append(node("span", null, a), node("span", null, b));
+    return r;
+  }
+  function renderSections() {
+    const sv = F.availableSplitView(data.availableSplit || null);
+    const splitSec = $("fbaSplitSec");
+    if (splitSec) {
+      splitSec.hidden = false;
+      const host = $("fbaSplit"); host.textContent = "";
+      for (const t of sv.tiles) { const b = node("div", "fba-split-tile"); b.append(node("b", null, t.label + ": " + t.value), node("span", null, t.sub)); host.append(b); }
+      $("fbaSplitNote").textContent = sv.note;
+    }
+    const g = data.stranded || null, items = Array.isArray(data.strandedItems) ? data.strandedItems : [];
+    const stSec = $("fbaStrandedSec");
+    if (stSec) {
+      stSec.hidden = !(g && g.known);
+      const list = $("fbaStrandedList"); list.textContent = "";
+      if (g && g.known) {
+        $("fbaStrandedNote").textContent = F.fmt(Number(g.units) || 0, "units") + " unit(s) on " + (Number(g.skus) || items.length) + " SKU(s) Amazon holds but cannot sell - as of " + F.fmtCT(g.at) + "." + (g.error ? " Last read failed: " + g.error : "");
+        for (const it of items) list.append(row(it.title || it.asin || it.sku || "", String(it.units), ""), ...(it.reason ? [node("div", "fba-row-sub", (it.asin || it.sku || "") + " · " + it.reason)] : []));
+      }
+    }
+    const L = data.lead || null, fc = data.fcTop || null;
+    const leadSec = $("fbaLeadSec");
+    if (leadSec) {
+      leadSec.hidden = !(L || fc || data.fcWarn); // B-2562
+      const body = $("fbaLeadBody"); body.textContent = "";
+      if (L) {
+        for (const [name, gr] of [["House", L.house], ["Prep center", L.prep], ["Both", L.overall]]) {
+          if (!gr) continue;
+          body.append(row(name + " (" + (gr.n || 0) + " orders)", daysTxt(gr.days)));
+          const lg = gr.legs || {};
+          const legs = [["Placed → delivered", lg.placedToDelivered], ["Delivered → shipped", lg.deliveredToShipped], ["Shipped → received", lg.shippedToAvailable], ["FC transfer", lg.receivedToAvailable]].filter((x) => x[1]);
+          if (legs.length) body.append(node("div", "fba-row-sub", legs.map((x) => x[0] + " " + daysTxt(x[1].days) + (x[1].measured ? "" : " (default)")).join(" · ")));
+        }
+      }
+      const fl = $("fbaFcList"); fl.textContent = "";
+      if (fc && fc.rows && fc.rows.length) {
+        fl.append(node("div", "fba-row-sub", "Fulfillment centers, best score first"));
+        for (const r of fc.rows) fl.append(row(r.fc, (r.score == null ? "no score" : "score " + r.score) + " · " + r.shipments + " ship."));
+      }
+      $("fbaFcNote").textContent = fc ? fc.scored + " of " + fc.total + " FC(s) scored" + (fc.rows.length < fc.total ? "; the top " + fc.rows.length + " are listed." : ".") : "";
+      $("fbaFcWarn").textContent = data.fcWarn || ""; // B-2562
+      $("fbaFcWarn").hidden = !data.fcWarn;
+    }
   }
 
   // B-603 (v4.78): one small table (status · units · $ · share) in place of
@@ -131,7 +186,7 @@
   function nowTable(u, v) {
     const t = node("table", "fba-now-table");
     const hr = node("tr");
-    for (const h of ["", "Units", "$", "%"]) hr.append(node("th", h ? "ai-num" : null, h));
+    for (const h of ["", "Units", "$", "% of $"]) hr.append(node("th", h ? "ai-num" : null, h));
     const thead = node("thead"); thead.append(hr);
     const tbody = node("tbody");
     for (const s of u.segments) {
@@ -146,7 +201,7 @@
       tbody.append(tr);
     }
     const tot = node("tr", "fba-now-total");
-    tot.append(node("td", null, u.allInventory ? "All inventory" : "Amazon Total"), node("td", "ai-num", F.fmt(u.total, "units")), node("td", "ai-num", F.fmt(v.total, "value")), node("td", "ai-num", ""));
+    tot.append(node("td", null, u.totalLabel || (u.allInventory ? "All inventory" : "Amazon Total")), node("td", "ai-num", F.fmt(u.total, "units")), node("td", "ai-num", F.fmt(v.total, "value")), node("td", "ai-num", ""));
     tbody.append(tot);
     t.append(thead, tbody);
     return t;
@@ -267,7 +322,7 @@
     const sl = currentSlice();
     const s = settings();
     const m = measure(), st = style();
-    const compare = s.showCompare ? F.previousPeriod(points, sl) : null;
+    const compare = s.showCompare ? F.previousPeriod(points, Number.isFinite(sl.hi) ? sl : { ...sl, hi: Date.now() }) : null; // B-2556 7
     const markers = s.showMarkers
       ? F.shipmentMarkers((data && data.batches) || [], { lo: Number.isFinite(sl.lo) ? sl.lo : -Infinity, hi: Number.isFinite(sl.hi) ? sl.hi : Infinity })
       : [];
@@ -288,7 +343,7 @@
         compare, markers, bands, hourly: sl.hourly, lo: sl.lo, hi, width, height, showLines: trendlines(),
       }));
     }
-    if (s.showCompare && !compare && st !== "columns") trend.append(node("p", "ai-note", "Previous period: history does not reach back that far yet."));
+    if (s.showCompare && !compare && st === "lines") trend.append(node("p", "ai-note", "Previous period: history does not reach back that far yet."));
     if (view.custom && sl.hourly && sl.points.length && sl.points[sl.points.length - 1].t < points[points.length - 1].t - 3 * 86400000) {
       trend.append(node("p", "ai-note", "The phone keeps hourly rows for the last 3 days only - older days show one point each. The laptop page has every hour."));
     }
@@ -334,6 +389,7 @@
     renderBanners();
     if (!has) return;
     renderNow();
+    renderSections(); // B-2555
     renderControls();
     renderChips();
     renderTrend();

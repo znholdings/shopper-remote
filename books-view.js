@@ -113,10 +113,17 @@
         if (waiting.length) {
           box.append(el("div", "bkm-auto-line bkm-auto-head", "Not closed yet:"));
           for (const w of waiting) {
-            const why = (Array.isArray(w.why) ? w.why : []).slice(0, 4).join("; ");
-            const li = el("div", "bkm-auto-why", `${monthLabel(w.month)} - ${why || "not ready yet"}`);
+            // B-2545: the first reason, the rest behind "+N more" (they repeat the audit's findings)
+            const whys = (Array.isArray(w.why) ? w.why : []).filter(Boolean).slice(0, 4);
+            const li = el("div", "bkm-auto-why", `${monthLabel(w.month)} - ${whys[0] || "not ready yet"}`);
             li.dataset.month = w.month;
             box.append(li);
+            if (whys.length > 1) {
+              const rest = el("div", "bkm-auto-rest");
+              for (const x of whys.slice(1)) rest.append(el("div", "dash-money gl-sub", x));
+              if (self.ShopperFold && self.ShopperFold.details) box.append(self.ShopperFold.details(`+${whys.length - 1} more`, "books:why:" + w.month, rest));
+              else box.append(rest);
+            }
           }
         }
         if (ac.nextDue && ac.nextDue.month) box.append(el("div", "dash-money gl-sub", `${monthLabel(ac.nextDue.month).split(" ")[0]} closes on its own${dayShort(ac.nextDue.from) ? " from " + dayShort(ac.nextDue.from) : ""} if it is ready.`));
@@ -191,9 +198,12 @@
   }
   function drawTiles(host) {
     host.textContent = "";
-    const cash = tile("cash", "Cash and cards", null, "", true);
+    // B-2547: the month picker (remote/books-month-view.js) - the figures of the picked month (the current month is this row itself).
+    const MV = self.ShopperBooksMonth;
+    const shown = MV && MV.effective ? MV.effective(data) : { month: data.month, other: false, loading: false, pl: data.pl, cash: data.cash };
+    const cash = tile("cash", "Cash and cards" + (shown.other ? " - end of " + monthLabel(shown.month) : ""), null, "", true);
     const rows = el("div", "gl-bank-rows");
-    for (const c of data.cash || []) {
+    for (const c of shown.cash || []) {
       const row = el("div", "gl-bank-row");
       row.dataset.code = c.code;
       // A card's balance is a credit (owed): shown as owed, positive.
@@ -201,11 +211,11 @@
       row.append(el("span", "gl-bank-label", `${c.code} ${c.name}`), el("span", "gl-bank-value", value));
       rows.append(row);
     }
-    if (!(data.cash || []).length) rows.append(el("span", "dash-money gl-sub", "No balances in the reply."));
+    if (!(shown.cash || []).length) rows.append(el("span", "dash-money gl-sub", shown.loading ? "Reading " + monthLabel(shown.month) + "..." : "No balances in the reply."));
     cash.append(rows);
     host.append(cash);
-    const pl = data.pl;
-    const p = tile("pl", `${monthLabel(data.month)} P&L`, pl ? money(pl.netIncome) : "-", pl ? "net income" : "", true);
+    const pl = shown.pl;
+    const p = tile("pl", `${monthLabel(shown.month)} P&L`, pl ? money(pl.netIncome) : "-", pl ? "net income" : shown.loading ? "reading..." : "", true);
     if (pl) {
       const split = el("div", "gl-split");
       for (const [l, v] of [["Revenue", pl.revenue], ["COGS", pl.cogs], ["Expenses", pl.expenses]]) {
@@ -216,6 +226,8 @@
       p.append(split);
     }
     host.append(p);
+    // B-2547: Debits / credits balance + Journal lines (the picked month's).
+    if (MV && MV.tiles) for (const t of MV.tiles(data)) { const n = tile(t.id, t.label, t.value, t.sub); if (t.cls) n.querySelector(".gl-num").classList.add(t.cls); host.append(n); }
     const needs = tile("needs", "Needs you", String(data.needsCount || 0), data.gustoWaiting ? `${data.gustoWaiting} waiting on Gusto (not counted)` : "lines to categorise");
     needs.classList.add("dash-tap");
     needs.setAttribute("role", "button");
@@ -243,15 +255,16 @@
         row.append(el("span", "gl-tie-label", `${r.state === "ok" ? "OK" : r.state === "off" ? "OFF" : "?"} ${r.label}`));
         if (r.detail) row.append(el("span", "dash-money gl-sub", r.detail));
         // B-1853: the card lines' own detail (duplicates voided, payments from ··0034) under an OFF row.
-        if (r.state === "off" && Array.isArray(r.more) && r.more[0]) row.append(el("span", "dash-money gl-sub gl-tie-more", r.more[0]));
+        if (r.state === "off" && Array.isArray(r.more)) for (const m of r.more) if (m) row.append(el("span", "dash-money gl-sub gl-tie-more", m)); // B-2545: every line
         // v2.0.143 (B-1875): the unmatched orders of an OFF purchases row (first 5) and the Gmail card proof.
         if (r.state === "off" && Array.isArray(r.unmatched) && r.unmatched.length) {
           const box = el("div", "gl-tie-unmatched");
           const ordersBox = el("div", "gl-tie-orders");
-          for (const u of r.unmatched.slice(0, 5)) ordersBox.append(el("span", "dash-money gl-sub", `${u.r || "?"} ${u.n} ${u.d} ${money(u.gap)}`));
-          if (r.unmatched.length > 5) ordersBox.append(el("span", "dash-money gl-sub", `+${r.unmatched.length - 5} more`));
+          for (const u of r.unmatched.slice(0, 5)) ordersBox.append(el("span", "dash-money gl-sub", `${u.r || "?"} ${u.n} ${u.d} - ${money(u.gap)} not matched`));
+          const unTotal = Math.max(Number(r.unmatchedTotal) || 0, r.unmatched.length); // B-2545
+          if (unTotal > 5) ordersBox.append(el("span", "dash-money gl-sub", `+${unTotal - 5} more`));
           // B-2070: the order list folds (the Gmail button and its note stay visible).
-          if (self.ShopperFold && self.ShopperFold.details) box.append(self.ShopperFold.details(`+${r.unmatched.length} orders`, "books:tieOrders", ordersBox));
+          if (self.ShopperFold && self.ShopperFold.details) box.append(self.ShopperFold.details(`+${unTotal} orders`, "books:tieOrders", ordersBox));
           else box.append(ordersBox);
           const pb = el("button", "primary-btn bkm-book", "Find the card (Gmail)");
           pb.type = "button";
@@ -271,7 +284,16 @@
       t.append(list);
       host.append(t);
     }
-    host.append(tile("audit", "Audit findings open", String(data.auditOpen || 0), data.auditOpen ? "decide them on the laptop's Audit page" : "none waiting"));
+    const auditT = tile("audit", "Audit findings open", String(data.auditOpen || 0), data.auditOpen ? "decide them below" : "none waiting"); // B-2543
+    if (data.auditOpen) {
+      auditT.classList.add("dash-tap");
+      auditT.setAttribute("role", "button");
+      auditT.tabIndex = 0;
+      const goA = () => { const c = $("bkmAuditCard"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" }); };
+      auditT.addEventListener("click", goA);
+      auditT.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goA(); } });
+    }
+    host.append(auditT);
   }
 
   // ---- Needs you ----
@@ -299,7 +321,11 @@
     li.dataset.key = r.key;
     if (r.kind) li.dataset.kind = r.kind;
     const top = el("div", "bkm-top");
-    top.append(el("span", "bkm-amt" + (r.cents < 0 ? " bkm-out" : " bkm-in"), money(r.cents)), el("span", "bkm-date", r.date));
+    // B-2540: a check row (a tie-out, a reconcile, a sign-in ...) is a gap or nothing, not a bank movement: neutral, "apart", no $0.00.
+    const isCheck = !r.pick && /^[wc]:/.test(String(r.key || ""));
+    if (!isCheck) top.append(el("span", "bkm-amt" + (r.cents < 0 ? " bkm-out" : " bkm-in"), money(r.cents)));
+    else if (Math.round(Number(r.cents) || 0) !== 0) top.append(el("span", "bkm-amt bkm-gap", money(Math.abs(r.cents)) + " apart"));
+    top.append(el("span", "bkm-date", r.date));
     if (r.month && r.month !== data.month) top.append(el("span", "bkm-month", monthLabel(r.month)));
     li.append(top, el("div", "bkm-what", r.text));
     if (r.reason) li.append(el("div", "bkm-why muted small", r.reason));
@@ -390,12 +416,13 @@
     const card = $("bkmNeedsCard");
     const ul = $("bkmNeeds");
     const more = $("bkmNeedsMore");
-    const rows = data.needs || [];
+    const onlyM = self.ShopperBooksMonth && self.ShopperBooksMonth.onlyMonth ? self.ShopperBooksMonth.onlyMonth() : ""; // B-2547: "Only <month>"
+    const rows = (data.needs || []).filter((r) => !onlyM || r.month === onlyM);
     $("bkmNeedsCount").textContent = String(data.needsCount || 0);
     ul.textContent = "";
     for (const r of rows) ul.append(rowEl(r));
     if (!rows.length) ul.append(el("li", "bkm-empty muted", "Nothing needs you."));
-    const total = Number(data.needsTotal) || rows.length;
+    const total = onlyM ? rows.length : Number(data.needsTotal) || rows.length;
     more.hidden = total <= rows.length;
     more.textContent = total > rows.length ? `Showing the oldest ${rows.length} of ${total}. The rest are on the laptop's Books page.` : "";
     card.hidden = false;
@@ -432,14 +459,23 @@
     const banner = $("bkmBanner");
     const body = $("bkmBody");
     statusLine();
-    if (!data) { body.hidden = true; banner.hidden = true; return; }
+    if (!data) { body.hidden = true; banner.hidden = true; drawSheetLink(); return; }
     if (data.error) { banner.textContent = `The laptop could not read the Books: ${data.error}`; banner.hidden = false; }
     else if (!data.workbook) { banner.textContent = data.note || "No Books workbook on the laptop yet."; banner.hidden = false; }
     else banner.hidden = true;
     body.hidden = !!data.error || !data.workbook;
-    if (body.hidden) return;
+    if (body.hidden) { drawSheetLink(); return; }
     drawTiles($("bkmTiles"));
+    drawSheetLink();
     drawNeeds();
+  }
+  // B-2548c: "Open the workbook" - Main sends the Google Sheets address (books.workbookUrl, https://docs.google.com/spreadsheets/ only); nothing is written.
+  function drawSheetLink() {
+    const a = $("bkmSheetLink");
+    if (!a) return;
+    const u = data && !data.error && data.workbook && typeof data.workbookUrl === "string" && /^https:\/\/docs\.google\.com\/spreadsheets\//.test(data.workbookUrl) ? data.workbookUrl : "";
+    if (u) a.href = u; else a.removeAttribute("href");
+    a.hidden = !u;
   }
 
   function render(books, pull) {
@@ -452,7 +488,7 @@
     drawnKey = key;
     draw();
   }
-  function redraw() { drawnKey = ""; render(data); }
+  function redraw() { drawnKey = ""; render(data, pullData); } // B-2541: keep the pull progress across a redraw
 
   async function pick(r, code) {
     const R = self.ShopperRemote;
@@ -656,6 +692,15 @@
     if (!id) { pullSentAt = 0; say("Not sent - the phone could not reach the laptop's relay. Try again.", "failed"); pullState(); return; }
     say("Started on the Main computer - progress below.", "sending");
     pullState();
+    // B-2541: wait for the command - a refusal ("a pull is already running", "not on the Main computer") shows its reason.
+    let status = "done";
+    try { if (R.waitFor) status = await R.waitFor(id); } catch (e) { status = "done"; }
+    let row = null;
+    try { if (R.readCommand) row = await R.readCommand(id); } catch (e) { row = null; }
+    const res = row && row.result && typeof row.result === "object" ? row.result : null;
+    if (status === "timeout") say("No answer from the Main computer in 5 minutes - check the laptop's Books page.", "failed");
+    else if (status !== "done" || (res && res.ok === false)) { pullSentAt = 0; say(`Not started: ${String((res && res.error) || (row && row.reason) || status).slice(0, 200)}`, "failed"); }
+    pullState();
   }
 
   function wire() {
@@ -670,5 +715,5 @@
     }
   }
 
-  self.ShopperBooksView = Object.freeze({ render, wire, shown: statusLine });
+  self.ShopperBooksView = Object.freeze({ render, wire, shown: statusLine, redraw }); // B-2547: redraw for the month picker
 })();

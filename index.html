@@ -451,8 +451,9 @@
            (cashflow-lib.js is built from lib/s-chart.js). -->
       <div id="cashFlowPane" hidden data-cfm-mode="cash">
         <!-- B-2397 (v2.0.210): Cash | Margin (remote/margin-view.js fills #cfmMarginHost). -->
-        <div class="cfm-tabs" role="group" aria-label="Cash or Margin" id="cfmMode"><button type="button" class="cfm-tab" data-mode="cash" aria-pressed="true">Cash</button><button type="button" class="cfm-tab" data-mode="margin" aria-pressed="false">Margin</button></div>
+        <div class="cfm-tabs" role="group" aria-label="Cash, Margin or Goal" id="cfmMode"><button type="button" class="cfm-tab" data-mode="cash" aria-pressed="true">Cash</button><button type="button" class="cfm-tab" data-mode="margin" aria-pressed="false">Margin</button><button type="button" class="cfm-tab" data-mode="goal" aria-pressed="false">Goal</button></div>
         <div id="cfmMarginHost" class="mgm-host"></div>
+        <div id="cfmGoalHost" class="mgm-host"></div><!-- B-2560 (v2.0.232): remote/goal-view.js -->
         <div class="cfm-head"><button type="button" class="secondary-btn" id="cfmReload">Reload</button><button type="button" class="primary-btn" id="cfmPull" title="Read Sellerboard now">Read Sellerboard</button><button type="button" class="fba-notes-btn c55-info" id="cfmNotesToggle" aria-expanded="false" aria-label="About the Cash Flow figures">&#9432;</button></div>
         <!-- B-1058 / B-1059 (v2.0.53): Claude's summary + Ask Claude (remote/claude-screens.js). -->
         <div id="cfmClaude" class="csx-host cfm-card"></div>
@@ -484,10 +485,11 @@
            page picker's own message (remote/books-view.js draws it). -->
       <div id="booksPane" hidden>
         <!-- B-1277 (v2.0.74): Reload = the laptop reads the Books again now (once a minute). -->
-        <div class="bkm-head"><span id="bkmReloadNote" class="bkm-reload-note small" role="status"></span><button type="button" class="secondary-btn" id="bkmPullNow">Pull and categorise now</button> <button type="button" class="secondary-btn" id="bkmReload">Reload</button></div>
+        <div class="bkm-head"><span id="bkmReloadNote" class="bkm-reload-note small" role="status"></span><button type="button" class="secondary-btn" id="bkmPullNow">Pull and categorise now</button> <button type="button" class="secondary-btn" id="bkmReload">Reload</button> <a id="bkmSheetLink" class="secondary-btn" target="_blank" rel="noopener" hidden>Open the workbook</a></div>
         <p id="bkmStatus" class="muted small"></p>
         <div id="bkmBanner" class="ai-banner ai-banner-warn" hidden></div>
         <div id="bkmBody" hidden>
+          <div id="bkmMonthBar" class="bkm-month-bar"></div><!-- B-2547: remote/books-month-view.js -->
           <div id="bkmTiles" class="gl-tiles bkm-tiles"></div>
           <div id="bkmDone" class="bkm-done" role="status" hidden></div>
           <section id="bkmNeedsCard" class="section bkm-card" hidden>
@@ -497,6 +499,9 @@
             <p id="bkmNeedsMore" class="muted small" hidden></p>
           </section>
           <section id="bkmForClaudeCard" class="section bkm-card" hidden><h3 class="section-head">For Claude <span class="count" id="bkmForClaudeCount"></span></h3><p class="muted small bkm-intro">Checks the Claude seat works - not counted against you.</p><ul id="bkmForClaude" class="bkm-needs"></ul></section>
+          <div id="bkmMonthHost"></div><!-- B-2547: Waiting on Gusto + Booked by Claude (remote/books-month-view.js) -->
+          <div id="bkmJournalHost"></div><!-- B-2547: the Journal + posted one-off entries (remote/books-journal-view.js) -->
+          <div id="bkmCloseHost"></div><!-- B-2547: Check again + the Close switches (remote/books-close-view.js) -->
           <div id="bkmActionsHost"></div><!-- B-1797: remote/books-actions-view.js -->
         </div>
       </div>
@@ -542,7 +547,26 @@
             <!-- B-603 (v4.78): notes behind one Details toggle. -->
             <div class="fba-head-row"><h3 class="ai-h2">Right now</h3><button type="button" class="fba-notes-btn c55-info" id="fbaNotesToggle" aria-expanded="false" aria-label="About the Right now figures">&#9432;</button></div>
             <p class="ai-note" id="fbaNowNote"></p>
+            <p class="ai-note ai-warn" id="fbaNowWarn" hidden></p>
             <div id="fbaBars"></div>
+          </section>
+          <!-- B-2555: the desktop's selling-vs-slow, stranded and lead-time / FC sections (read-only, from the same payload). -->
+          <section class="fba-sec" id="fbaSplitSec" hidden>
+            <h3 class="ai-h2">Available: selling vs slow</h3>
+            <div class="fba-split" id="fbaSplit"></div>
+            <p class="ai-note" id="fbaSplitNote"></p>
+          </section>
+          <section class="fba-sec" id="fbaStrandedSec" hidden>
+            <h3 class="ai-h2">Stranded at Amazon</h3>
+            <p class="ai-note fba-keep" id="fbaStrandedNote"></p>
+            <div class="fba-list" id="fbaStrandedList"></div>
+          </section>
+          <section class="fba-sec" id="fbaLeadSec" hidden>
+            <h3 class="ai-h2">Lead time &amp; FC ranking</h3>
+            <div class="fba-list" id="fbaLeadBody"></div>
+            <div class="fba-list" id="fbaFcList"></div>
+            <p class="ai-note fba-keep" id="fbaFcNote"></p>
+            <p class="ai-note ai-warn" id="fbaFcWarn" hidden></p>
           </section>
           <section class="fba-sec">
             <h3 class="ai-h2" id="fbaOverTimeH">Over time</h3>
@@ -633,6 +657,7 @@
   <script src="cashflow-lib.js"></script>
   <script src="cashflow-view.js"></script>
   <script src="margin-view.js"></script><!-- B-2397 (v2.0.210): the Margin view in the Cash tab -->
+  <script src="goal-view.js"></script><!-- B-2560 (v2.0.232): the Goal view in the Cash tab -->
   <!-- B-1058 / B-1059 (v2.0.53): claude-screen-lib.js is GENERATED from lib/claude-screen-view.js (test/_claude-screen-bundle.mjs). -->
   <script src="claude-screen-lib.js"></script>
   <script src="claude-screens.js"></script>
@@ -732,6 +757,10 @@
   <script src="fba-stock-view.js"></script>
   <script src="pricing-actions-view.js"></script>
   <script src="books-actions-view.js"></script>
+  <script src="books-call.js"></script><!-- B-2547 -->
+  <script src="books-month-view.js"></script>
+  <script src="books-journal-view.js"></script>
+  <script src="books-close-view.js"></script>
   <script src="settings-actions-view.js"></script>
   <script src="fold-targets.js"></script><!-- B-2057/B-2070 -->
   <script>

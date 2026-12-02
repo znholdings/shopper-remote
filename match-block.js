@@ -16,7 +16,7 @@
     if (!c || (c.buyUnits === 1 && c.sellUnits === 1)) return "";
     return c.sellUnits === 1 ? "buy " + c.buyUnits + ", sell as 1" : c.buyUnits === 1 ? "buy 1, sell as " + c.sellUnits : "buy " + c.buyUnits + ", sell as " + c.sellUnits;
   }
-  var REASONS = [["different_product", "Different product"], ["wrong_size", "Wrong size / count"], ["wrong_variant", "Wrong flavor / scent / variant"], ["packaging", "Packaging too different"], ["third_party", "Not sold by the store (3rd party)"], ["price_wrong", "Price wrong"], ["out_of_stock", "Out of stock / limited"], ["other", "Other"]];
+  var REASONS = [["different_product", "Different product"], ["different_brand", "Different brand"], ["wrong_size", "Wrong size / count"], ["wrong_variant", "Wrong flavor / scent / variant"], ["packaging", "Packaging too different"], ["third_party", "Not sold by the store (3rd party)"], ["price_wrong", "Price wrong"], ["out_of_stock", "Out of stock / limited"], ["other", "Other"]];
   // B-2225: the laptop handler's answer is in res.result (pages-view send() -> { ok, started, reason, result }) - one reader for every toast
   function said(res, dflt) { return (res && res.result && res.result.text) || dflt; }
   // B-2238: the size check in plain words (the same words as sourcing/source-match-block.js; c.size undefined = an old row, drawn as before; null = not checked yet)
@@ -102,6 +102,7 @@
     var head = U.el("div", "small");
     head.appendChild(U.el("b", "", (SHOP[c.retailer] || c.retailer || "Store") + " "));
     if (c.confirmed) head.appendChild(U.el("b", "pg-cp-kind pg-sm-confirmed", "Confirmed")); // B-2240
+    if (c.brand === "different") head.appendChild(U.el("b", "pg-cp-kind pg-sm-diffbrand", "\u26A0 Different brand")); // B-2571
     if (!c.notSource) head.appendChild(U.el("b", "pg-cp-kind pg-cp-kind-" + (c.matchKind === "upc" ? "upc" : "close"), c.matchKind === "upc" ? "UPC match" : "Close match")); // B-2221
     var a = U.el("a", "", c.title || "the listing"); a.href = c.url; a.target = "_blank"; a.rel = "noopener"; head.appendChild(a);
     box.appendChild(head);

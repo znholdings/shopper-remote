@@ -19,6 +19,7 @@
 #booksPane .bkm-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 #booksPane .bkm-amt { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--s-text); }
 #booksPane .bkm-amt.bkm-out { color: var(--s-red-ink); }
+#booksPane .bkm-amt.bkm-gap { color: var(--s-text); } /* B-2540 */
 #booksPane .bkm-amt.bkm-in { color: var(--s-green-ink); }
 #booksPane .bkm-date { font-size: 12px; color: var(--s-text-muted); font-variant-numeric: tabular-nums; }
 #booksPane .bkm-month { font-size: 11px; font-weight: 700; color: var(--s-text); background: var(--s-n2); border-radius: var(--s-r-sm); padding: 1px 6px; }
@@ -38,11 +39,12 @@
 :root[data-theme="retro"] #booksPane .bkm-month { font-family: var(--s-pixel) !important; font-weight: 400 !important; font-size: 9px !important; line-height: 1.6 !important; border-radius: 0; }
 :root[data-theme="retro"] #booksPane .bkm-pick .bkm-select { border-radius: 0; border: 2px solid var(--s-line); }
 /* B-1277 (v2.0.74): Reload, top right; what it is doing to its left. */
-#booksPane .bkm-head { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 6px 0; min-width: 0; }
+#booksPane .bkm-head { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin: 6px 0; min-width: 0; }
 #booksPane .bkm-head .bkm-reload-note { flex: 1 1 auto; min-width: 0; color: var(--s-text-muted); overflow-wrap: anywhere; }
 #booksPane .bkm-head .bkm-reload-note[data-phase="done"] { color: var(--s-green-ink); }
 #booksPane .bkm-head .bkm-reload-note[data-phase="failed"] { color: var(--s-red-ink); }
 #booksPane .bkm-head #bkmReload { flex: 0 0 auto; white-space: nowrap; }
+#booksPane .bkm-head #bkmSheetLink { flex: 0 0 auto; white-space: nowrap; display: inline-flex; align-items: center; min-height: 36px; text-decoration: none; } /* B-2548c */
 /* B-1278 (v2.0.74): a wrong-way-round pick says what it does before it is sent. */
 #booksPane .bkm-pick .bkm-cancel { flex: 0 0 auto; white-space: nowrap; }
 #booksPane .bkm-sign-preview { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--s-text); overflow-wrap: anywhere; }
@@ -58,3 +60,50 @@
 #booksPane .bkm-reopen-ask .bkm-pick { flex-wrap: wrap; }
 :root[data-theme="retro"] #booksPane .bkm-reopen .bkm-select { border-radius: 0; border: 2px solid var(--s-line); }
 [hidden] { display: none !important; }
+/* B-2542: the action cards' fields use the page font and the picker look (not the browser's monospace / plain style) */
+#bkmActionsHost .ops-in, #booksRulesActionsHost .ops-in { font: inherit; padding: 8px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); }
+/* B-2547 (phone Books parity, part 1): the month picker, Gusto / Claude lists, the Journal, one-off entries, Close check + switches.
+   Tap targets 32 px or more; everything wraps (no sideways scroll at 360 / 390). */
+#booksPane .bkm-month-bar { display: grid; gap: 4px; margin: 6px 0 4px; min-width: 0; }
+#booksPane .bkm-month-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#booksPane .bkm-month-lab { flex: 0 0 auto; font-size: 13px; font-weight: 700; color: var(--s-text); }
+#booksPane .bkm-month-sel, #booksPane .bkm-pick .bkm-select, #booksPane .bkm-jsearch { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 36px; padding: 8px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); font: inherit; }
+#booksPane .bkm-month-note[data-phase="failed"] { color: var(--s-red-ink); }
+#booksPane .bkm-month-only { display: flex; gap: 8px; align-items: center; min-height: 32px; font-size: 13px; color: var(--s-text-muted); }
+#booksPane .bkm-month-only input, #booksPane .bkm-jvoided input { width: 20px; height: 20px; flex: 0 0 auto; }
+#booksPane .bkm-btn { min-height: 36px; padding: 6px 12px; white-space: nowrap; }
+#booksPane .bkm-jbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; min-width: 0; }
+#booksPane .bkm-jvoided { display: flex; gap: 8px; align-items: center; min-height: 32px; font-size: 13px; color: var(--s-text); }
+#booksPane .bkm-jstatus { margin: 4px 0; overflow-wrap: anywhere; }
+#booksPane .bkm-jstatus[data-phase="failed"] { color: var(--s-red-ink); }
+#booksPane .bkm-jpager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-width: 0; }
+#booksPane .bkm-jpage { flex: 1 1 auto; text-align: center; }
+#booksPane .bkm-jrow .bkm-amt { white-space: nowrap; }
+#booksPane .bkm-src { margin-top: 3px; overflow-wrap: anywhere; }
+#booksPane .bkm-voided .bkm-what, #booksPane .bkm-voided .bkm-amt { text-decoration: line-through; color: var(--s-text-muted); }
+#booksPane .bkm-void { margin-top: 8px; }
+#booksPane .bkm-ready { margin: 8px 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#booksPane .bkm-ready-good { color: var(--s-green-ink); }
+#booksPane .bkm-ready-warn { color: var(--s-text); border-left: 3px solid var(--s-orange-ink, var(--s-line)); padding-left: 8px; }
+#booksPane .bkm-recon { display: grid; gap: 0; }
+#booksPane .bkm-recon-row { border-top: 1px solid var(--s-line-soft); padding: 8px 0; min-width: 0; }
+#booksPane .bkm-recon-row:first-child { border-top: 0; }
+#booksPane .bkm-recon-nums { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; }
+#booksPane .bkm-recon-num b { color: var(--s-text); font-variant-numeric: tabular-nums; }
+#booksPane .bkm-recon-pill { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: var(--s-r-sm); background: var(--s-n2); color: var(--s-text); }
+#booksPane .bkm-pill-tied { color: var(--s-green-ink); }
+#booksPane .bkm-pill-off { color: var(--s-red-ink); }
+#booksPane .bkm-switch { padding: 8px 0; border-top: 1px solid var(--s-line-soft); min-width: 0; }
+#booksPane .bkm-switch-lab { display: flex; gap: 10px; align-items: center; min-height: 36px; font-size: 14px; font-weight: 600; color: var(--s-text); }
+#booksPane .bkm-switch-lab input { flex: 0 0 auto; }
+#booksPane .bkm-switch-hint { margin-left: 2px; overflow-wrap: anywhere; }
+/* B-2548c: Coming up (read-only list) */
+#booksPane .bkm-comingup { min-width: 0; }
+#booksPane .bkm-comingup .bkm-owner-draw { margin: 4px 0; font-weight: 600; overflow-wrap: anywhere; }
+#booksPane .bkm-comingup .bkm-next { margin: 4px 0; padding-left: 18px; overflow-wrap: anywhere; }
+#booksPane .bkm-comingup .bkm-next li { margin: 4px 0; }
+#booksPane .ops-card .ops-in, #booksPane .bkm-card .ops-in { max-width: 100%; }
+:root[data-theme="retro"] #booksPane .bkm-month-sel, :root[data-theme="retro"] #booksPane .bkm-jsearch, :root[data-theme="retro"] #booksPane .bkm-pick .bkm-select { border-radius: 0; border: 2px solid var(--s-line); }
+:root[data-theme="retro"] #booksPane .bkm-recon-pill { border-radius: 0; font-family: var(--s-pixel) !important; font-weight: 400 !important; font-size: 9px !important; }
+#booksPane .gl-num.bk-ok { color: var(--s-green-ink); }
+#booksPane .gl-num.bk-bad { color: var(--s-red-ink); }

@@ -148,7 +148,7 @@ function drawStacked(container, { days, series, height = 220, yFormat }) {
   const ticks = Math.min(6, n, Math.max(2, Math.floor((W - pad.l - pad.r) / 64)));
   for (let k = 0; k < ticks; k++) {
     const i = Math.round((k * (n - 1)) / Math.max(1, ticks - 1));
-    const t = el("text", { class: "label", x: x(i), y: H - 8, "text-anchor": "middle" }, svg);
+    const t = el("text", { class: "label", x: x(i), y: H - 8, "text-anchor": k === 0 ? "start" : k === ticks - 1 ? "end" : "middle" }, svg); // B-2552 §9: last label no longer cut
     t.textContent = shortDay(days[i]);
   }
   const base = days.map(() => 0);

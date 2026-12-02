@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.229";
+const APP_BUILD = "v2.0.232";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -806,6 +806,7 @@ function renderPayload() {
   // B-765 (v2.0.8): the Cash tab.
   if (self.ShopperCashFlowView) self.ShopperCashFlowView.render(p.cashFlow);
   if (self.ShopperMarginView) self.ShopperMarginView.render(p.cashFlow); // B-2397 (v2.0.210)
+  if (self.ShopperGoalView) self.ShopperGoalView.render(p); // B-2560 (v2.0.232)
   // B-1058 / B-1059 (v2.0.53): Claude's box on the FBA and Cash tabs (remote/claude-screens.js).
   if (self.ShopperClaudeScreens) self.ShopperClaudeScreens.render(p, { offline: !!laptopStaleness(lastUpdatedAt, Date.now()) || !!(p.liveness && p.liveness.status === "offline") });
   // B-1023 (v2.0.49): the Catalog tab.
@@ -817,7 +818,7 @@ function renderPayload() {
   // B-1792 / B-1791 (v2.0.135): the new pages read p.pages; the drawer's group badges read the Needs-you counts.
   if (self.ShopperPhonePages) self.ShopperPhonePages.render(p);
   // B-1793..B-1798 (v2.0.135): the action views that take the whole projection (the buy ones read lastPayload on their own timer).
-  for (const a of ["ShopperPipelineActions", "ShopperPricingActions", "ShopperBooksActions", "ShopperSettingsActions"]) {
+  for (const a of ["ShopperPipelineActions", "ShopperPricingActions", "ShopperBooksActions", "ShopperBooksMonth", "ShopperBooksJournal", "ShopperBooksClose", "ShopperSettingsActions"]) { // B-2547: the Books month picker, Journal and Close views
     if (self[a] && typeof self[a].render === "function") { try { self[a].render(p); } catch (e) { /* one view must not blank the poll */ } }
   }
   if (self.ShopperPhoneNavList) self.ShopperPhoneNavList.badges(p.dashboard && p.dashboard.extra && p.dashboard.extra.needsYou && p.dashboard.extra.needsYou.counts ? p.dashboard.extra.needsYou.counts.byGroup : null);
@@ -2624,6 +2625,7 @@ function switchTab(which) {
   els.tabCashFlow.classList.toggle("active", which === "cashflow");
   if (which === "cashflow" && self.ShopperCashFlowView) self.ShopperCashFlowView.shown();
   if (which === "cashflow" && self.ShopperMarginView) self.ShopperMarginView.shown(); // B-2397 (v2.0.210)
+  if (which === "cashflow" && self.ShopperGoalView) self.ShopperGoalView.shown(); // B-2560 (v2.0.232)
   // B-1023 (v2.0.49): the Catalog tab.
   els.catalogPane.hidden = which !== "catalog";
   els.tabCatalog.classList.toggle("active", which === "catalog");

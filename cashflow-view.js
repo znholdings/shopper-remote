@@ -109,6 +109,7 @@
         sub.append(el("b", t.change.cls, t.change.pct), el("span", "cfm-tile-note", t.change.rest));
       } else sub.textContent = t.empty || "";
       d.append(sub);
+      if (t.level) d.append(el("div", "cfm-stat-sub cfm-stat-raw", t.level)); // B-2549: where sales are now vs what spend brings
       if (t.raw) { // B-2469: the raw change, second and smaller (its words follow with Details)
         const rw = el("div", "cfm-stat-sub cfm-stat-raw");
         rw.append(el("span", "cfm-raw-pct", t.raw.pct + " raw"), el("span", "cfm-tile-note", t.raw.rest.replace(/^ raw/, "")));
@@ -143,6 +144,7 @@
       grid.append(d);
     }
     c.append(grid);
+    if (p.stockNote) c.append(el("p", "cfm-note cfm-keep", p.stockNote)); // B-2558
     const nullsH = p.histDays.map(() => null);
     return {
       c,

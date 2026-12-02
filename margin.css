@@ -1,5 +1,7 @@
 /* remote/margin.css - B-2397 (v2.0.210): the phone's Cash | Margin switch. Theme variables only. */
-#cashFlowPane[data-cfm-mode="cash"] #cfmMarginHost { display: none; }
+#cashFlowPane:not([data-cfm-mode="margin"]) #cfmMarginHost { display: none; } /* B-2560: Cash and Goal both hide it */
+#cashFlowPane:not([data-cfm-mode="goal"]) #cfmGoalHost { display: none; }
+#cashFlowPane[data-cfm-mode="goal"] :is(#cfmBody, #cfmRange, #cfmStatus, #cfmBanner, #cfmClaude, #cashFlowPane > .cfm-head) { display: none; }
 #cashFlowPane[data-cfm-mode="margin"] :is(#cfmBody, #cfmRange, #cfmStatus, #cfmBanner, #cfmClaude, #cashFlowPane > .cfm-head) { display: none; }
 .mgm-answer .cfm-stat-value { font-size: 18px; }
 .mgm-head { display: flex; gap: 8px; margin: 10px 0 6px; }
@@ -11,7 +13,8 @@
 .mgm-trends { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
 .mgm-trends th { text-align: left; color: var(--s-text-muted); font-weight: 700; padding: 4px 4px; border-bottom: 1px solid var(--s-line); }
 .mgm-trends td { padding: 6px 4px; border-bottom: 1px solid var(--s-line-soft); }
-.mgm-trends .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mgm-trends .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } /* B-2552 §11 */
+.mgm-trends .num.mgm-trend-text { white-space: normal; }
 .mgm-up { color: var(--s-green-ink); } .mgm-down { color: var(--s-red-ink); }
 .s-chart .s-line.thin { stroke-width: 1.2; }
 .s-chart .s-dots circle { fill: color-mix(in srgb, var(--s-text-muted) 38%, transparent); }
@@ -71,3 +74,27 @@
 .mgm-panel-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 12px; border-bottom: 1px solid var(--s-line-soft); padding: 2px 0; }
 .mgm-panel-v { text-align: right; font-variant-numeric: tabular-nums; }
 .mgm-panel-v.mgm-early { flex-basis: 100%; color: var(--s-text-muted); font-style: italic; }
+/* B-2560 (v2.0.232): the phone's Goal view (remote/goal-view.js). Theme variables only; nothing wider than the pane. */
+.gvm-head { display: flex; gap: 8px; margin: 10px 0 6px; }
+.gvm-head .ai-banner { margin: 0; font-weight: 700; }
+.gvm-headline { margin: 0 0 6px; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--s-text); overflow-wrap: anywhere; }
+.gvm-lead { padding: 6px 0 2px; }
+.gvm-lead .cfm-stat-value { font-size: 26px; }
+.gvm-lead-good .cfm-stat-value { color: var(--s-green-ink); } .gvm-lead-bad .cfm-stat-value { color: var(--s-red-ink); }
+.gvm-others { margin-top: 6px; }
+.gvm-others td { vertical-align: top; }
+.gvm-others td.num { white-space: nowrap; }
+.gvm-fig { font-weight: 600; color: var(--s-text); overflow-wrap: anywhere; }
+.gvm-fig-note { margin-top: 2px; font-size: 11px; color: var(--s-text-muted); line-height: 1.4; overflow-wrap: anywhere; }
+.gvm-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.gvm-goal { padding: 8px 0; border-bottom: 1px solid var(--s-line-soft); }
+.gvm-goal:last-of-type { border-bottom: 0; }
+.gvm-goal-name { font-weight: 600; font-size: 14px; color: var(--s-text); overflow-wrap: anywhere; }
+.gvm-goal-nums { margin-top: 2px; font-size: 12px; color: var(--s-text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gvm-apply-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.gvm-apply { max-width: 100%; white-space: normal; }
+.gvm-answer { margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--s-text); overflow-wrap: anywhere; }
+.gvm-good .gvm-answer { color: var(--s-green-ink); } .gvm-bad .gvm-answer { color: var(--s-red-ink); }
+.gvm-walk { margin-top: 8px; }
+.gvm-walk-table td, .gvm-walk-table th { white-space: nowrap; }
+.gvm-min td { font-weight: 700; }

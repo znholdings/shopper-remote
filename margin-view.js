@@ -112,7 +112,7 @@
         tr.dataset.row = r.id;
         tr.insertCell().textContent = r.label;
         const v = (x, w) => (x == null ? (r[w + "Text"] || "-") : r.unit === "$" ? "$" + Math.round(x) : Number(x).toFixed(1) + "%");
-        const c1 = tr.insertCell(); c1.className = "num"; c1.textContent = v(r.last30, "last30");
+        const c1 = tr.insertCell(); c1.className = r.last30 == null ? "num mgm-trend-text" : "num"; c1.textContent = v(r.last30, "last30"); // B-2552 §11: a words cell ("too early ...") may wrap, figures may not
         const c2 = tr.insertCell(); c2.className = "num " + (r.change > 0 ? "mgm-up" : r.change < 0 ? "mgm-down" : ""); c2.textContent = r.change == null ? "-" : (r.change > 0 ? "+" : r.change < 0 ? "-" : "") + (r.unit === "$" ? "$" + Math.abs(Math.round(r.change)) : Math.abs(r.change).toFixed(1) + " pts");
         const c3 = tr.insertCell(); c3.className = r.trend === "rising" ? "mgm-up" : r.trend === "falling" ? "mgm-down" : ""; c3.textContent = r.word || "";
       }
@@ -228,7 +228,7 @@
   function shown() { draw(true); }
   function wire() {
     for (const b of document.querySelectorAll("#cfmMode button")) b.addEventListener("click", () => {
-      view.mode = b.dataset.mode === "margin" ? "margin" : "cash";
+      view.mode = b.dataset.mode === "margin" || b.dataset.mode === "goal" ? b.dataset.mode : "cash"; // B-2560: + the Goal view (remote/goal-view.js)
       try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* fine */ }
       draw(true);
     });

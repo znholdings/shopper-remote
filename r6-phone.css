@@ -31,4 +31,13 @@ details.sfold-more[open] > summary { margin-bottom: 8px; }
 .pg-rule { cursor: pointer; padding: 8px 10px; overflow-wrap: anywhere; }
 .pg-rule.pg-rule-miss, .pg-rule-note.pg-rule-miss { display: none; }
 .pg-rule-note { margin: -4px 0 6px; padding: 0 10px; }
+/* B-2546: a tap on a rule line opens its editor (account picker + On / Off); the search hides it with its line. */
+.pg-rule-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -4px 0 8px; padding: 6px 10px; }
+.pg-rule-edit.pg-rule-miss { display: none; }
+.pg-rule-edit select, .pg-rule-edit input { min-height: 40px; max-width: 100%; box-sizing: border-box; flex: 1 1 140px; }
+.pg-rule-edit .pg-rule-fld { display: flex; flex-direction: column; gap: 2px; flex: 1 1 100%; min-width: 0; }
+.pg-rule-edit .pg-rule-fld select, .pg-rule-edit .pg-rule-fld input { flex: none; width: 100%; }
+button.pg-rule-onoff { min-height: 40px; min-width: 64px; flex: none; }
+button.pg-rule-onoff[aria-pressed="false"] { opacity: .7; }
+button.pg-rules-save { min-height: 40px; margin: 4px 0 8px; }
 input.pg-rule-search { width: 100%; box-sizing: border-box; min-height: 40px; margin: 6px 0; }
