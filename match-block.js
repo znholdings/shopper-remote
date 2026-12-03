@@ -10,7 +10,7 @@
   var U = P.ui;
   var doc = root.document;
   if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { matchConfirm: "Source: confirm", matchReject: "Source: reject", matchUndo: "Source: undo confirm", matchFindAgain: "Source: find again" });
-  var SHOP = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", homedepot: "Home Depot" };
+  var SHOP = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", walgreens: "Walgreens", homedepot: "Home Depot" };
   function money(v) { return v == null ? "-" : "$" + Number(v).toFixed(2); }
   function packWords(c) {
     if (!c || (c.buyUnits === 1 && c.sellUnits === 1)) return "";

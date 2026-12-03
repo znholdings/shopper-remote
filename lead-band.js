@@ -6,7 +6,7 @@
   if (!P || !P.ui) return;
   var U = P.ui;
   var MARGIN_SCALE = 100, ROI_SCALE = 200;
-  var SHOPS = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", homedepot: "Home Depot" };
+  var SHOPS = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", walgreens: "Walgreens", homedepot: "Home Depot" };
   function money(v) { return v == null ? "-" : "$" + Number(v).toFixed(2); }
   function barFill(v, scale) {
     if (v == null || v === "" || !isFinite(Number(v)) || !(scale > 0)) return null;

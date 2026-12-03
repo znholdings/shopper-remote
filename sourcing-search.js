@@ -61,7 +61,7 @@
 
   // ---- the "also in" hint: which other Competitor ASINs tabs hold a hit (same fields as lib/sourcing-search.js compSearchTabs) ----
   var TAB_NAMES = [["leads", "Leads"], ["waiting", "Waiting for a source"], ["watching", "Watching"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new ASINs"]];
-  var SHOPS = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", homedepot: "Home Depot" };
+  var SHOPS = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", walgreens: "Walgreens", homedepot: "Home Depot" };
   function leadPasses(info, b) { return !!info && isFinite(info.roi) && isFinite(info.profit) && info.roi >= b.minRoi && info.profit >= b.minProfit; }
   function tabsWithHits(data, bar, toks, pick) { // B-2296: counts, and the All tab cut to the storefront pick
     var d = data || {};

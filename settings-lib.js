@@ -338,6 +338,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   S({ key: "shopperLeadIntakeShowPerDay", group: "sourcing", label: "New-source leads shown a day (the rest are held)", kind: "number", min: 0, max: 50, step: 1, def: 10 }),
   S({ key: "shopperLeadIntakeSearchesPerDay", group: "sourcing", label: "Auto-find searches a day for new-source leads (of 150)", kind: "number", min: 0, max: 150, step: 5, def: 40 }),
   S({ key: "shopperLeadTestDays", group: "sourcing", label: "First buy: days of sales for a new lead", kind: "number", min: 7, max: 30, step: 1 }), // B-2289
+  S({ key: "shopperLeadCatDaysOn", group: "sourcing", label: "First buy: use the learned days per category", kind: "bool", def: false, phone: true, note: "Off: every lead uses the days above. On: a category with 6+ first buys on file uses its own learned days." }), // B-2613 (ships off)
   // B-2413 (v2.0.214): the suggested Desired Sale Price (lib/sale-price-suggest.js) - three shared values, shown on the phone too
   S({ key: "shopperDspPercentile", group: "sourcing", label: "Suggested sale price: Buy Box percentile", kind: "number", min: 50, max: 95, step: 5, def: 90, phone: true, note: "Which point of the last 90 days' Buy Box (in-stock days) to aim at - 90 = the higher end." }),
   S({ key: "shopperDspBumpPct", group: "sourcing", label: "Suggested sale price: bump %", kind: "number", min: 0, max: 25, step: 0.5, def: 5, phone: true, unit: "%", note: "Added on top of that price, spikes included." }),

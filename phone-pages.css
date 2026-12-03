@@ -28,6 +28,10 @@
 .pg-cp-seen { opacity: .6; }
 .pg-ld-off { opacity: .55; }
 .pg-cp-score { color: var(--s-accent); }
+/* B-2604: the outcome tag (a learned guess, neutral - never green / red) */
+.oc-tag { display: inline-block; max-width: 100%; border: 1px solid var(--s-line); border-radius: var(--s-r-pill); padding: 0 6px; margin-right: 4px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--s-text-2); white-space: normal; overflow-wrap: anywhere; vertical-align: baseline; }
+.oc-tag.is-thin { font-weight: 500; color: var(--s-text-muted); }
+.oc-tag.is-untested { border-style: dashed; color: var(--s-text-muted); }
 .pg-cp-why { color: var(--s-red-ink); }
 .pg-cp-intake { color: var(--s-orange-ink); font-weight: 600; } /* B-2609 */
 .pg-cp-links { display: flex; gap: 14px; }
@@ -153,4 +157,8 @@
 /* B-2596: the phone Funnel cards */
 .pg-cp-funnel { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .pg-cp-faint { opacity: .75; }
+/* B-2613: the First-buy sizing panel on Tracked Leads (collapsed) */
+.pg-ld-sizing { margin: 6px 0; padding: 6px 8px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm, 6px); overflow-wrap: anywhere; }
+.pg-ld-sizing > summary { cursor: pointer; }
+.pg-ld-sizing-lot { padding-left: 10px; }
 [hidden] { display: none !important; }

@@ -24,7 +24,7 @@
   var SB = root.ShopperSourcingSearch; // B-2288
   var sbar = SB ? SB.bar(pane, { units: "#leadsPane .pg-ld-row", placeholder: "ASIN, brand, product, store", cut: function () { return !!(data && (split() ? (arch() ? data.counts.archived > (data.archived || []).length : data.counts.active > (data.rows || []).length) : data.total > (data.rows || []).length)); } }) : null;
 
-  var SHOPNAME = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", homedepot: "Home Depot" };
+  var SHOPNAME = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", walgreens: "Walgreens", homedepot: "Home Depot" };
   // B-2290: the words of lib/lead-blank-words.js - a pinned copy (the phone cannot import a module); test/v20196-b2290-*.test.mjs keeps the two equal
   var W = {
     NOT_READ: "not read yet", NO_COST: "cost not read yet", NO_FEES: "Amazon fees not read yet", NO_PRICE: "no price to work from - add a Desired sale price",
@@ -249,6 +249,7 @@
     if ((r.tags || []).indexOf("Generic brand") >= 0) band.appendChild(U.el("div", "pg-brandwarn", "⚠ Generic brand on Amazon")); // B-2410: loud, first on the card
     var t = U.el("div", "pg-ld-title");
     if (r.score != null) t.appendChild(U.el("b", "pg-cp-score", r.score + " "));
+    if (r.outcome && r.outcome.text) { var oc = U.el("span", "oc-tag" + (r.outcome.thin ? " is-thin" : "") + (r.outcome.tested ? "" : " is-untested"), r.outcome.text); oc.title = r.outcome.hover || ""; oc.setAttribute("data-nosearch", "1"); t.appendChild(oc); t.appendChild(doc.createTextNode(" ")); } // B-2604: the learned-guess tag, shown beside the score
     t.appendChild(doc.createTextNode(String(r.title || r.asin)));
     band.appendChild(t);
     var links = U.el("div", "pg-cp-links small");
@@ -395,6 +396,26 @@
     return s;
   }
 
+  // B-2613: First-buy sizing - the laptop panel, short (a pinned copy of the words in sourcing/first-buy-sizing-card.js; the setting is shown read-only, it is changed in Settings)
+  var sizingOpen = false;
+  function sizingCard() {
+    var z = data && data.sizing;
+    if (!z) return null;
+    var rows = Array.isArray(z.rows) ? z.rows : [];
+    var det = U.el("details", "pg-ld-sizing");
+    if (sizingOpen) det.open = true;
+    det.addEventListener("toggle", function () { sizingOpen = !!det.open; });
+    det.appendChild(U.el("summary", "pg-ld-h", "First-buy sizing (" + rows.length + ")"));
+    det.appendChild(U.el("p", "muted small", z.on ? "Using the learned days where a category has 6+ first buys (otherwise " + (z.testDays || 21) + " days)." : "Using " + (z.testDays || 21) + " days for every lead."));
+    if (!rows.length) det.appendChild(U.el("p", "muted small", "No first buy has sold for 30 days yet - nothing to learn from."));
+    rows.forEach(function (r) {
+      var line = r.n < 3 ? r.category + ": " + r.n + " first " + (r.n === 1 ? "buy" : "buys") + " - not enough yet" : r.category + ": " + r.n + " first buys sold at " + r.ratio + "x the estimate - would suggest " + r.days + " days" + (r.thin ? " (thin)" : "");
+      det.appendChild(U.el("div", "small", line));
+      (Array.isArray(r.lots) ? r.lots : []).slice(0, 3).forEach(function (w) { det.appendChild(U.el("div", "muted small pg-ld-sizing-lot", String(w))); });
+    });
+    return det;
+  }
+
   function draw() {
     if (sbar) sbar.remember(); // B-2288: the search box keeps its focus across the wipe
     pane.textContent = "";
@@ -410,6 +431,7 @@
     head.appendChild(rb);
     { var oc = oosCard(); if (oc) pane.appendChild(oc); } // B-2499: at the top, above the header
     pane.appendChild(head);
+    { var zc = sizingCard(); if (zc) pane.appendChild(zc); } // B-2613
     pane.appendChild(addBox());
     var chipsNode = chips();
     pane.appendChild(chipsNode);

@@ -16,7 +16,7 @@
   var bar = null; // the sliders' local value until it is saved (null = the saved one from the laptop)
   var barTimer = null;
   var KIND = { upc: "UPC match", close: "Close match" };
-  var SHOPS = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", homedepot: "Home Depot" };
+  var SHOPS = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", walgreens: "Walgreens", homedepot: "Home Depot" };
   var pick = "";
   var sig = "";
   var f = {};
@@ -61,12 +61,13 @@
     var main = U.el("div", "pg-cp-main");
     var t = U.el("div", "");
     if (it.score != null) t.appendChild(U.el("b", "pg-cp-score", it.score + " "));
+    if (it.outcome && it.outcome.text) { var oc = U.el("span", "oc-tag" + (it.outcome.thin ? " is-thin" : "") + (it.outcome.tested ? "" : " is-untested"), it.outcome.text); oc.title = it.outcome.hover || ""; oc.setAttribute("data-nosearch", "1"); t.appendChild(oc); t.appendChild(doc.createTextNode(" ")); } // B-2604: the learned-guess tag (Leads rows only), shown beside the score
     var stores = Math.max(Number(it.stores) || 0, (it.sellers || []).length);
     if (stores >= 2) t.appendChild(U.el("b", "pg-cp-multi", "In " + stores + " storefronts "));
     t.appendChild(doc.createTextNode(String(it.title || it.asin)));
     main.appendChild(t);
-    var fromTxt = "from " + (it.sellers || []).map(label).join(", ");
-    main.appendChild(U.el("div", "muted small", [it.asin, "rank " + nz(it.rank), money(it.price), "sold/mo " + nz(it.sold), "offers " + nz(it.offers), it.amazon ? "Amazon on listing" : "", it.origin === "standing" ? "standing catalog: " + (it.carry ? it.carry.n : 1) + " tracked sellers carry it" : "", "first seen " + it.firstSeen, it.origin === "standing" ? fromTxt : it.origin ? (ORIGIN_WORD[it.origin] || it.origin) : fromTxt].filter(Boolean).join(" · ")));
+    var fromTxt = (it.sellers || []).length ? "from " + (it.sellers || []).map(label).join(", ") : ""; // B-2606: a Keepa-search row has no seller yet - no empty "from "
+    main.appendChild(U.el("div", "muted small", [it.asin, "rank " + nz(it.rank), money(it.price), "sold/mo " + nz(it.sold), "offers " + nz(it.offers), it.amazon ? "Amazon on listing" : "", it.origin === "standing" ? "standing catalog: " + (it.carry ? it.carry.n : 1) + " tracked sellers carry it" : "", it.originLabel || "", "first seen " + it.firstSeen, it.origin === "standing" ? fromTxt : it.origin ? (ORIGIN_WORD[it.origin] || (it.originLabel ? fromTxt : it.origin)) : fromTxt].filter(Boolean).join(" · ")));
     if (it.verdict === "filtered") main.appendChild(U.el("div", "small pg-cp-why", "Filtered: " + it.reason));
     if (it.tags && it.tags.length) main.appendChild(U.el("div", "muted small", it.tags.join(" \u00b7 ")));
     if (it.intake && it.intake.length) main.appendChild(U.el("div", "small pg-cp-intake", it.intake.map(function (x) { return typeof x === "string" ? x : x.t; }).join(" \u00b7 "))); // B-2609
@@ -342,6 +343,28 @@
   }
 
   // B-2596: the Funnel tab - a card per week, newest first (read-only; the numbers come from the laptop's compPageData funnel)
+  // ---- B-2611: Restock sources (the monthly cheaper-source pass; report only - the same words as the desktop, at most 30 rows) ----
+  function restockTab() {
+    var R = data && data.restock;
+    var s = U.section("Restock sources" + (R && R.ready ? " (" + (R.cheaper || 0) + ")" : ""));
+    if (!R || !R.ready) { s.appendChild(U.el("p", "muted small", (R && R.first) || "The first pass starts at 3 AM on the 1st (or the next Auto-find morning).")); return s; }
+    s.appendChild(U.el("p", "muted small", R.head));
+    if (R.note) s.appendChild(U.el("p", "muted small", R.note));
+    if (!(R.rows || []).length) s.appendChild(U.el("p", "muted small", R.empty || "No cheaper whole-package source found yet this month."));
+    (R.rows || []).forEach(function (r) {
+      var box = U.el("div", "line");
+      var t = U.el("div", "", r.title + " ");
+      var a = U.el("a", "", r.asin); a.setAttribute("href", r.asinUrl); a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener noreferrer"); t.appendChild(a);
+      box.appendChild(t);
+      var l = U.el("div", "muted small", r.line + " \u00b7 ");
+      if (/^https?:\/\//i.test(String(r.url || ""))) { var b = U.el("a", "", "open the store page"); b.setAttribute("href", r.url); b.setAttribute("target", "_blank"); b.setAttribute("rel", "noopener noreferrer"); l.appendChild(b); }
+      box.appendChild(l);
+      s.appendChild(box);
+    });
+    if (R.hidden) s.appendChild(U.el("p", "muted small", R.hidden + " more on the laptop."));
+    return s;
+  }
+
   function funnelTab() {
     var out = doc.createDocumentFragment();
     var f = data && data.funnel;
@@ -391,8 +414,14 @@
       head.appendChild(box);
     }
     head.appendChild(U.el("p", "muted small", "Last read " + (st.lastRunAt ? new Date(st.lastRunAt).toLocaleString() : "never") + " · " + (st.tokensToday || 0) + " of " + (st.cap || 0) + " Keepa tokens used today"));
-    var fr = st.finder && st.finder.runs && st.finder.runs[0]; // B-2600: the last weekly Product Finder run (same words as the desktop)
+    var fr = null; if (st.finder && st.finder.runs) { for (var fi = 0; fi < st.finder.runs.length; fi++) if (st.finder.runs[fi] && st.finder.runs[fi].id === "standing") { fr = st.finder.runs[fi]; break; } } // B-2600: the last weekly Product Finder run (same words as the desktop)
     if (fr) { var fm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(st.finder.day || "")), MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]; head.appendChild(U.el("p", "muted small", "Last Keepa search: " + (fm ? (MO[Number(fm[2]) - 1] || fm[2]) + " " + Number(fm[3]) + " - " : "") + (fr.why ? "standing catalog - Keepa refused it (" + fr.why + ")" : "standing catalog " + (fr.total != null ? fr.total : fr.got) + " listings, " + (fr.tokens || 0) + " tokens, " + (fr.added || 0) + " added"))); }
+    var ks = st.finder && st.finder.runs ? st.finder.runs.filter(function (x) { return x && x.id !== "standing" && x.label; }) : []; // B-2606: the saved Keepa searches (same words as the desktop)
+    if (ks.length) {
+      var km = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(st.finder.day || "")), KMO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      head.appendChild(U.el("p", "muted small", "Last Keepa searches" + (km ? ": " + (KMO[Number(km[2]) - 1] || km[2]) + " " + Number(km[3]) : "")));
+      ks.forEach(function (x) { head.appendChild(U.el("p", "muted small", x.why ? x.label + ": Keepa refused it (" + x.why + ")" : x.label + ": " + (x.got || 0) + (x.total != null ? " of " + x.total : "") + " back" + (x.brands ? " (brands " + x.brands + (x.brandsOf ? " of " + x.brandsOf : "") + ")" : "") + ", " + (x.tokens || 0) + " tokens, " + (x.added || 0) + " added")); });
+    }
     head.appendChild(U.el("p", "muted small", readyWords(data.matchJob, data.waiting && data.waiting.count))); // B-2312: same words as the desktop
     if (data.handover && data.handover.text) head.appendChild(U.el("p", "small", data.handover.text)); // B-2060
     var runRow = U.el("div", "pg-row"); // B-2060: on a Viewer these are handed to the main computer
@@ -402,8 +431,8 @@
     runRow.appendChild(rb); runRow.appendChild(rr); head.appendChild(runRow);
     if (st.role403) head.appendChild(U.el("p", "small pg-cp-why", "Amazon refused the daily offer read - the SP-API app needs the Pricing role."));
     var tabs = U.el("div", "pg-row");
-    [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel
-      var n = t[0] === "leads" ? visibleLeads().length : t[0] === "waiting" ? (data.waiting ? data.waiting.count : 0) : t[0] === "watching" ? (data.watching ? data.watching.count : 0) : data.counts ? (t[0] === "candidates" ? data.counts.candidates : t[0] === "all" ? data.counts.all : 0) : 0;
+    [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["restock", "Restock"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel
+      var n = t[0] === "leads" ? visibleLeads().length : t[0] === "waiting" ? (data.waiting ? data.waiting.count : 0) : t[0] === "watching" ? (data.watching ? data.watching.count : 0) : t[0] === "restock" ? (data.restock ? data.restock.cheaper || 0 : 0) /* B-2611 */ : data.counts ? (t[0] === "candidates" ? data.counts.candidates : t[0] === "all" ? data.counts.all : 0) : 0;
       var imp = t[0] === "watching" && data.watching ? data.watching.improved || 0 : 0; // B-2461
       var b = U.btn(t[1] + (n > 0 ? " (" + n + (imp ? " \u00b7 " + imp + " improved" : "") + ")" : ""), tab === t[0] ? "primary-btn" : "mini-btn", function () { tab = t[0]; draw(); });
       if (t[0] === "leads") b.setAttribute("data-leads-tab", "1");
@@ -415,6 +444,7 @@
     if (tab === "leads") pane.appendChild(leadsTab());
     else if (tab === "waiting") pane.appendChild(waitingTab());
     else if (tab === "watching") pane.appendChild(watchingTab());
+    else if (tab === "restock") pane.appendChild(restockTab()); // B-2611
     else if (tab === "sellers") pane.appendChild(sellersTab());
     else if (tab === "all") pane.appendChild(allTab());
     else if (tab === "funnel") pane.appendChild(funnelTab()); // B-2596
