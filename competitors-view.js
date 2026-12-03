@@ -365,6 +365,34 @@
     return s;
   }
 
+  // ---- B-2601: Gated brands (read only - the same groups and words as the desktop, at most 30 rows a group; a plain link Zach opens himself) ----
+  function gatedTab() {
+    var G = data && data.gatedBrands;
+    var s = U.section("Gated brands");
+    if (!G || !G.ready) { s.appendChild(U.el("p", "muted small", (G && G.first) || "The first board is built on Main after the morning's Auto-find list is done.")); return s; }
+    if (G.status) s.appendChild(U.el("p", G.stop ? "small" : "muted small", G.status));
+    if (G.note) s.appendChild(U.el("p", "muted small", G.note));
+    var a = function (href, text) { var x = U.el("a", "", text); if (/^https:\/\//i.test(String(href || ""))) { x.setAttribute("href", href); x.setAttribute("target", "_blank"); x.setAttribute("rel", "noopener noreferrer"); } return x; };
+    [["Approved", G.approved, "None yet."], ["Needs documents", G.documents, "None yet."], ["Couldn't tell / error", G.unclear, "None."], ["Next up", G.next, "No gated brand is waiting."]].forEach(function (g) {
+      var rows = (g[1] || []).slice(0, 30);
+      s.appendChild(U.el("p", "small", g[0] + " (" + rows.length + ")"));
+      if (!rows.length) s.appendChild(U.el("p", "muted small", g[2]));
+      rows.forEach(function (r) {
+        var box = U.el("div", "line");
+        var t = U.el("div", "", r.name + " ");
+        if (r.asinUrl) t.appendChild(a(r.asinUrl, r.asin));
+        (r.asins || []).forEach(function (x) { t.appendChild(doc.createTextNode(" ")); t.appendChild(a("https://www.amazon.com/dp/" + x, x)); });
+        box.appendChild(t);
+        var l = U.el("div", "muted small", r.line);
+        if (r.url) { l.appendChild(doc.createTextNode(" \u00b7 ")); l.appendChild(a(r.url, "open the approval page")); }
+        box.appendChild(l);
+        if (r.snippet) box.appendChild(U.el("div", "muted small", "\"" + r.snippet + "\""));
+        s.appendChild(box);
+      });
+    });
+    return s;
+  }
+
   function funnelTab() {
     var out = doc.createDocumentFragment();
     var f = data && data.funnel;
@@ -431,7 +459,7 @@
     runRow.appendChild(rb); runRow.appendChild(rr); head.appendChild(runRow);
     if (st.role403) head.appendChild(U.el("p", "small pg-cp-why", "Amazon refused the daily offer read - the SP-API app needs the Pricing role."));
     var tabs = U.el("div", "pg-row");
-    [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["restock", "Restock"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel
+    [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["restock", "Restock"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["gated", "Gated"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel; B-2601: Gated
       var n = t[0] === "leads" ? visibleLeads().length : t[0] === "waiting" ? (data.waiting ? data.waiting.count : 0) : t[0] === "watching" ? (data.watching ? data.watching.count : 0) : t[0] === "restock" ? (data.restock ? data.restock.cheaper || 0 : 0) /* B-2611 */ : data.counts ? (t[0] === "candidates" ? data.counts.candidates : t[0] === "all" ? data.counts.all : 0) : 0;
       var imp = t[0] === "watching" && data.watching ? data.watching.improved || 0 : 0; // B-2461
       var b = U.btn(t[1] + (n > 0 ? " (" + n + (imp ? " \u00b7 " + imp + " improved" : "") + ")" : ""), tab === t[0] ? "primary-btn" : "mini-btn", function () { tab = t[0]; draw(); });
@@ -445,6 +473,7 @@
     else if (tab === "waiting") pane.appendChild(waitingTab());
     else if (tab === "watching") pane.appendChild(watchingTab());
     else if (tab === "restock") pane.appendChild(restockTab()); // B-2611
+    else if (tab === "gated") pane.appendChild(gatedTab()); // B-2601
     else if (tab === "sellers") pane.appendChild(sellersTab());
     else if (tab === "all") pane.appendChild(allTab());
     else if (tab === "funnel") pane.appendChild(funnelTab()); // B-2596

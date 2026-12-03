@@ -255,7 +255,7 @@
         row.append(el("span", "gl-tie-label", `${r.state === "ok" ? "OK" : r.state === "off" ? "OFF" : "?"} ${r.label}`));
         if (r.detail) row.append(el("span", "dash-money gl-sub", r.detail));
         // B-1853: the card lines' own detail (duplicates voided, payments from ··0034) under an OFF row.
-        if (r.state === "off" && Array.isArray(r.more)) for (const m of r.more) if (m) row.append(el("span", "dash-money gl-sub gl-tie-more", m)); // B-2545: every line
+        if ((r.state === "off" || r.lag) && Array.isArray(r.more)) for (const m of r.more) if (m) row.append(el("span", "dash-money gl-sub gl-tie-more", m)); // B-2545: every line; B-2614: and the lines of a month that passed on the order-day lag
         // v2.0.143 (B-1875): the unmatched orders of an OFF purchases row (first 5) and the Gmail card proof.
         if (r.state === "off" && Array.isArray(r.unmatched) && r.unmatched.length) {
           const box = el("div", "gl-tie-unmatched");

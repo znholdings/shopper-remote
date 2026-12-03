@@ -241,6 +241,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
     { path: "slowCoverExtraDays", label: "Slow sellers: buy the minimum when cover is under lead + (days)", kind: "number", min: 0, max: 60, step: 1, placeholder: "0" },
     { path: "slowMinPer30", label: "Slow sellers: only when they sell at least (per 30 in-stock days)", kind: "number", min: 0, max: 60, step: 1, placeholder: "4" },
     { path: "shortWindowMinDays", label: "3- and 7-day sales: count a window only with at least (in-stock days)", kind: "number", min: 0, max: 7, step: 1, placeholder: "2" }, // B-2399
+    { path: "exitGap", label: "A line from last night's list stays until its gap is under (units; 0 = off)", kind: "number", min: 0, max: 144, step: 1, placeholder: "6" }, // B-2579
   ] }),
   // B-1740 / B-1741 (v2.0.127): Ranking v3 numbers and the adjusted list's multiple (3x today's goal).
   S({ key: "shopperRankV3Params", group: "buying", label: "Ranking v3", kind: "object" }),
