@@ -92,7 +92,7 @@
   Object.assign(typeof REMOTE_LABELS !== "undefined" ? REMOTE_LABELS : {}, {
     booksAsk: "Ask about Books", booksAuditRun: "Run Books audit", booksAuditDecide: "Decide audit finding", booksClose: "Close month", booksReopen: "Reopen month",
     booksMailFind: "Find the order in Gmail", booksCardProof: "Find the card (Gmail)", booksDupeVoid: "Void duplicate card line", booksCardPayBook: "Book card payment", booksWalmartScReadNow: "Read Walmart Seller Center", booksCardGoneVoid: "Void card line (not on Plaid)", booksCogsConfirm: "Confirm COGS", booksCogsUnconfirm: "Unconfirm COGS", booksEntryPost: "Post entry", booksAccountMapSet: "Map account",
-    booksRebuildCheck: "Check rebuild", booksRebuildPreview: "Preview rebuild", booksRebuild: "Clean rebuild", booksRebuildPutBack: "Put Books back", booksExportDrive: "Save tax package to Drive",
+    booksRebuildCheck: "Check rebuild", booksRebuildPreview: "Preview rebuild", booksRebuild: "Clean rebuild", booksRebuildPutBack: "Put Books back", booksExportDrive: "Save tax package to Drive", booksExportMonthDrive: "Save month files to Drive",
     booksRulesAdd: "Add rule", booksRuleSave: "Save rule", booksRulesSet: "Save rules", booksLoanSet: "Save loan", booksLoanRemove: "Remove loan",
   });
 
@@ -615,7 +615,9 @@
   }
 
   // ---- export ----
-  function exportCard() {
+  // B-2548d: the four month files (nothing saves until a button is pressed, behind a confirm). They land in the year's "months" folder on Drive, with no tax README.
+  const MONTH_FILES = Object.freeze([["gl", "General ledger"], ["tb", "Trial balance"], ["pl", "Profit & loss"], ["bs", "Balance sheet"]]);
+  function exportCard(books) {
     const c = card("Year-end tax package", "ops-export");
     const y = new Date().getFullYear();
     const sel = select([String(y), String(y - 1)], "Year");
@@ -624,6 +626,36 @@
     const r = el("div", "ops-row");
     r.append(sel, b);
     c.append(r, el("p", "muted small", "The CSV download is on the computer."));
+    const bk = obj(books);
+    const months = [...new Set([...arr(bk.monthsOpen), ...arr(bk.monthsClosed)])].filter((m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m)).sort().reverse().slice(0, 24);
+    if (months.length) {
+      const head = el("h4", "ops-export-month-head", "One month's files");
+      head.style.cssText = "margin:10px 0 4px;font-size:14px";
+      const msel = select(months.map((m) => [m, mlabel(m)]), "Month to save");
+      msel.classList.add("ops-export-month");
+      const mr = el("div", "ops-row");
+      mr.append(msel);
+      const status = el("p", "muted small ops-export-month-status", "");
+      status.setAttribute("role", "status");
+      const br = el("div", "ops-row");
+      for (const [kind, word] of MONTH_FILES) {
+        const mb = btn(word, "ops-export-month-go ops-export-" + kind);
+        mb.addEventListener("click", () => run({
+          name: "booksExportMonthDrive", payload: { month: msel.value, kinds: [kind] },
+          confirm: "Save the " + word.toLowerCase() + " for " + mlabel(msel.value) + " to Drive (folder 'Shopper Books " + msel.value.slice(0, 4) + " \u2014 months')?", btn: mb, ok: "Saving " + word.toLowerCase() + " to Drive on the computer",
+          // the closed-month check (the Journal changed after the close) used to ride in the year-end README; a month has no README, so it shows here, loudly
+          done: (res) => {
+            const r = obj(res);
+            const warn = clip(r.hashWarning, 400);
+            status.textContent = (warn ? warn + " " : "") + "Saved " + word.toLowerCase() + " for " + mlabel(r.from ? String(r.from).slice(0, 7) : msel.value) + " to Drive.";
+            status.classList.toggle("ops-export-warn", !!warn);
+            if (warn) toast(warn, true);
+          },
+        }));
+        br.append(mb);
+      }
+      c.append(head, mr, br, status, el("p", "muted small", "Saved in a separate months folder, no tax notes."));
+    }
     return c;
   }
 
@@ -788,7 +820,7 @@
     if (editing(host)) return;
     sig = s;
     host.textContent = "";
-    for (const c of [askCard(pages.booksAsk), auditCard(books, pages), closeCard(books), cogsCard(books, pages), entryCard(pages), mapCard(pages.booksAccountMap), rebuildCard(pages.booksRebuild), exportCard()]) if (c) host.appendChild(c);
+    for (const c of [askCard(pages.booksAsk), auditCard(books, pages), closeCard(books), cogsCard(books, pages), entryCard(pages), mapCard(pages.booksAccountMap), rebuildCard(pages.booksRebuild), exportCard(books)]) if (c) host.appendChild(c);
   }
 
   self.ShopperBooksActions = Object.freeze({ render, redraw, renderRules, saveRules, matchWords: MATCH_WORDS, askCard, auditCard, closeCard, cogsCard, entryCard, mapCard, rebuildCard, exportCard });
