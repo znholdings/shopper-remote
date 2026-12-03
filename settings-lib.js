@@ -326,12 +326,17 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
     ] }),
   // ---- Sourcing (B-2043, v2.0.154): the competitor tracker. Changed on the desktop only; the phone shows them read-only (Zach 11/11). ----
   S({ key: "shopperCompTrackN", group: "sourcing", label: "Competitors tracked (top N)", kind: "number", min: 1, max: 30, step: 1 }), // B-2221 (v2.0.179): 25 by default (was 7, max 20)
+  S({ key: "shopperCompProtectN", group: "sourcing", label: "Competitors: closest sellers protected (never swapped out)", kind: "number", min: 0, max: 30, step: 1, def: 10 }), // B-2607
   S({ key: "shopperCompFilterOverrides", group: "sourcing", label: "Competitor ASIN filters (your numbers)", kind: "object" }),
   S({ key: "shopperCompKeepaDailyCap", group: "sourcing", label: "Keepa tokens a day for competitors", kind: "number", min: 20, max: 2000, step: 10 }),
   S({ key: "shopperCompLeadBar", group: "sourcing", label: "Competitor leads: the profit bar (ROI % / $ profit)", kind: "object" }), // B-2221 (v2.0.179): { minRoi: 20, minProfit: 0 } - the sliders on the Leads view (page + phone)
   S({ key: "shopperCompWatchMinSales", group: "sourcing", label: "Watching: improved needs this many sales a month (estimated)", kind: "number", min: 0, max: 10000, step: 1, def: 10, note: "A watched lead counts as improved when it clears the Leads profit bar AND sells at least this many a month (Keepa's monthly sold, else the rank drops in 30 days). Changed on the Watching tab, desktop or phone." }), // B-2461 (v2.0.220)
   S({ key: "shopperCompLimitsMove", group: "sourcing", label: "Competitors: the 7 to 25 sellers / 300 to 500 tokens move (marker)", kind: "object" }), // B-2221 review: shared, so a role switch or a not-yet-updated computer cannot re-run or hide it
   S({ key: "shopperLeadKeepaDailyCap", group: "sourcing", label: "Keepa tokens a day for Tracked Leads", kind: "number", min: 50, max: 3000, step: 10 }), // B-2103 (v2.0.162)
+  // B-2597 (v2.0.236): new-source leads (sibling / brand / history) - which sources run, how many the Leads view shows a day, how many of Auto-find's 150 daily searches they may use
+  S({ key: "shopperLeadIntakeOn", group: "sourcing", label: "New-source leads: which sources are on (sibling / brand / history)", kind: "object" }), // { sibling:false, brand:false, history:true } when absent (lib/lead-intake.js liOn)
+  S({ key: "shopperLeadIntakeShowPerDay", group: "sourcing", label: "New-source leads shown a day (the rest are held)", kind: "number", min: 0, max: 50, step: 1, def: 10 }),
+  S({ key: "shopperLeadIntakeSearchesPerDay", group: "sourcing", label: "Auto-find searches a day for new-source leads (of 150)", kind: "number", min: 0, max: 150, step: 5, def: 40 }),
   S({ key: "shopperLeadTestDays", group: "sourcing", label: "First buy: days of sales for a new lead", kind: "number", min: 7, max: 30, step: 1 }), // B-2289
   // B-2413 (v2.0.214): the suggested Desired Sale Price (lib/sale-price-suggest.js) - three shared values, shown on the phone too
   S({ key: "shopperDspPercentile", group: "sourcing", label: "Suggested sale price: Buy Box percentile", kind: "number", min: 50, max: 95, step: 5, def: 90, phone: true, note: "Which point of the last 90 days' Buy Box (in-stock days) to aim at - 90 = the higher end." }),

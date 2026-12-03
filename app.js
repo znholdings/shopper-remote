@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.235";
+const APP_BUILD = "v2.0.236";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -1861,6 +1861,12 @@ function buylistCard(i) {
     statCell("30d mgn", fmtPct(i.sb30MarginPct)) + // B-2106 (v2.0.164): Sellerboard's last 30 days (net profit / sales)
     statCell("30d ROI", fmtPct(i.sb30RoiPct)) +
     statCell("RP mgn", fmtPct(i.rpMarginPct));
+  if (i.usualText) { // B-2610: expected vs what this listing usually lands at (never a quantity)
+    const usualEl = document.createElement("div");
+    usualEl.className = i.usualUnder ? "bl-usual muted bl-loss" : "bl-usual muted";
+    usualEl.textContent = i.usualText;
+    row.appendChild(usualEl);
+  }
   row.appendChild(stats);
   let ownEl = null; // B-2072 (v2.0.158): the Owned formula sits under More, not on the card
   if (i.v3Owned) { ownEl = document.createElement("div"); ownEl.className = "bl-owned muted"; ownEl.textContent = i.v3Owned; }

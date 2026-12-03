@@ -29,6 +29,7 @@
 .pg-ld-off { opacity: .55; }
 .pg-cp-score { color: var(--s-accent); }
 .pg-cp-why { color: var(--s-red-ink); }
+.pg-cp-intake { color: var(--s-orange-ink); font-weight: 600; } /* B-2609 */
 .pg-cp-links { display: flex; gap: 14px; }
 .pg-cp-links a { color: var(--s-accent); font-weight: 700; min-height: 32px; display: inline-flex; align-items: center; }
 .pg-cp-multi { color: var(--s-accent); }
@@ -149,4 +150,7 @@
 .pg-cp-wcell { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .pg-cp-badge { background: var(--s-accent); color: var(--s-on-accent, var(--s-surface)); border-radius: 999px; padding: 1px 8px; font-size: 11px; }
 .pg-cp-wrow.pg-cp-improved { border-left: 3px solid var(--s-accent); padding-left: 6px; }
+/* B-2596: the phone Funnel cards */
+.pg-cp-funnel { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pg-cp-faint { opacity: .75; }
 [hidden] { display: none !important; }

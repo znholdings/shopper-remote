@@ -8,6 +8,7 @@
   var pane = doc.getElementById("competitorsPane");
   if (!P || !pane) return;
   var U = P.ui;
+  var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (this file is a plain script, no imports)
   if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
 
   var data = null;
@@ -64,9 +65,11 @@
     if (stores >= 2) t.appendChild(U.el("b", "pg-cp-multi", "In " + stores + " storefronts "));
     t.appendChild(doc.createTextNode(String(it.title || it.asin)));
     main.appendChild(t);
-    main.appendChild(U.el("div", "muted small", [it.asin, "rank " + nz(it.rank), money(it.price), "sold/mo " + nz(it.sold), "offers " + nz(it.offers), it.amazon ? "Amazon on listing" : "", "first seen " + it.firstSeen, "from " + (it.sellers || []).map(label).join(", ")].filter(Boolean).join(" · ")));
+    var fromTxt = "from " + (it.sellers || []).map(label).join(", ");
+    main.appendChild(U.el("div", "muted small", [it.asin, "rank " + nz(it.rank), money(it.price), "sold/mo " + nz(it.sold), "offers " + nz(it.offers), it.amazon ? "Amazon on listing" : "", it.origin === "standing" ? "standing catalog: " + (it.carry ? it.carry.n : 1) + " tracked sellers carry it" : "", "first seen " + it.firstSeen, it.origin === "standing" ? fromTxt : it.origin ? (ORIGIN_WORD[it.origin] || it.origin) : fromTxt].filter(Boolean).join(" · ")));
     if (it.verdict === "filtered") main.appendChild(U.el("div", "small pg-cp-why", "Filtered: " + it.reason));
     if (it.tags && it.tags.length) main.appendChild(U.el("div", "muted small", it.tags.join(" \u00b7 ")));
+    if (it.intake && it.intake.length) main.appendChild(U.el("div", "small pg-cp-intake", it.intake.map(function (x) { return typeof x === "string" ? x : x.t; }).join(" \u00b7 "))); // B-2609
     if (it.leadInfo) { // B-2221 / B-2242: the Leads band (Source, cost, profit, Margin % and ROI bars, sold/mo) - the lower of Buy Box / lowest FBA
       var li = U.el("div", "small pg-cp-leadline");
       li.appendChild(U.el("b", "pg-cp-kind pg-cp-kind-" + (it.leadInfo.matchKind === "upc" ? "upc" : "close"), KIND[it.leadInfo.matchKind === "upc" ? "upc" : "close"]));
@@ -162,6 +165,7 @@
     s.appendChild(slider("Minimum profit per item", 0, 10, 0.5, cur.minProfit, function (v) { return "$" + Number(v).toFixed(2); }, function (v) { cur.minProfit = v; bar = { minRoi: cur.minRoi, minProfit: cur.minProfit }; fill(); saveBar(); }));
     s.appendChild(count);
     if (L.sizeWaiting) s.appendChild(U.el("p", "muted small", L.sizeWaiting + " waiting for a size check.")); // B-2238
+    if (L.intakeHeld) s.appendChild(U.el("p", "muted small", L.intakeHeld + " more new-source leads are held for later days.")); // B-2597
     if (L.hiddenGating) s.appendChild(U.el("p", "muted small", L.hiddenGating + " more are hidden: Amazon would not say whether you are gated. Shopper asks Amazon again each morning (up to 100 a day)."));
     s.appendChild(holder);
     tabBtn = pane.querySelector("[data-leads-tab]");
@@ -272,9 +276,10 @@
     var s = U.section("Sellers (" + (data.sellers || []).length + ")");
     (data.sellers || []).forEach(function (r) {
       var c = U.el("div", "pg-card pg-cp-seller");
-      var tracked = r.state === "dropped" ? "dropped" : r.tracked === "pinned" ? "pinned" : r.tracked === "added" ? "added by you" : r.tracked === "auto" ? "tracked (auto)" : "not tracked";
+      var tracked = r.state === "dropped" ? "dropped" : r.tracked === "pinned" ? "pinned" : r.tracked === "added" ? "added by you" : r.tracked === "auto" ? (r.protected ? "tracked (auto, protected)" : "tracked (auto)") : "not tracked"; // B-2607
       c.appendChild(U.el("b", "", r.name || r.id));
       c.appendChild(U.el("div", "muted small", [r.name ? r.id : "", r.overlapPct + "% overlap", r.asins + " ASINs shared", r.fbaAsins + " FBA / " + r.fbmAsins + " FBM", r.bbDays + " Buy Box days", tracked, (r.unseenCandidates || 0) + " new to look at", (r.unseen != null ? r.unseen : r.unseenCandidates || 0) + " not rejected"].filter(Boolean).join(" · ")));
+      if (r.res) c.appendChild(U.el("div", "muted small", "$" + r.res.p + " profit / " + r.res.l + " leads in 90 days")); // B-2607
       var acts = U.el("div", "pg-row");
       if ((r.unseen != null ? r.unseen : r.unseenCandidates) > 0) { var m = U.btn("Reject all", "mini-btn", function () { U.confirmSend("Reject all " + (r.unseen != null ? r.unseen : r.unseenCandidates) + " not-rejected ASINs from " + (r.name || r.id) + "?", "compSeenAll", { seller: r.id }, m, "Rejected"); }); acts.appendChild(m); } // B-2461: asks first
       if (r.state !== "pinned") { var p = U.btn("Pin", "mini-btn", function () { U.send("compTrack", { seller: r.id, action: "pin" }, p).then(function (res) { U.say(res, "Pinned"); }); }); acts.appendChild(p); }
@@ -284,7 +289,21 @@
       s.appendChild(c);
     });
     if (!(data.sellers || []).length) s.appendChild(U.el("p", "muted small", "No sellers ranked yet - the first read has to finish on the computer."));
+    // B-2607: who went in / out at the re-ranks, and why (the protect number is set on the desktop)
+    var sw = (data.status && data.status.swaps) || [];
+    var swBox = U.section("Changes at the re-ranks");
+    if (data.status && data.status.over) swBox.appendChild(U.el("p", "muted small", "Tracking " + (data.status.trackN + data.status.over) + " of " + data.status.trackN + " - " + data.status.over + " over until a seller goes 90 days with nothing useful."));
+    if (!sw.length) swBox.appendChild(U.el("p", "muted small", "No seller has been swapped in or out yet - the first swap can happen 90 days after this release."));
+    sw.forEach(function (w) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(w.day || ""));
+      var day = m ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(m[2]) - 1] + " " + Number(m[3]) : String(w.day || "");
+      var sc = U.el("div", "pg-card");
+      sc.appendChild(U.el("b", "", (w.dir === "in" ? "In" : "Out") + " - " + (w.name || w.id)));
+      sc.appendChild(U.el("div", "muted small", day + " - " + w.why));
+      swBox.appendChild(sc);
+    });
     out.appendChild(s);
+    out.appendChild(swBox);
     var add = U.section("Add a seller");
     f.add = U.input("text", { placeholder: "Seller id (starts with A) or storefront link", autocapitalize: "characters" });
     add.appendChild(U.field("Seller", f.add));
@@ -322,6 +341,39 @@
     return out;
   }
 
+  // B-2596: the Funnel tab - a card per week, newest first (read-only; the numbers come from the laptop's compPageData funnel)
+  function funnelTab() {
+    var out = doc.createDocumentFragment();
+    var f = data && data.funnel;
+    var s = U.section("Funnel");
+    if (!f || !f.weeks) { s.appendChild(U.el("p", "muted small", "The funnel could not be worked out - the other tabs are fine.")); out.appendChild(s); return out; }
+    var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var fn = function (v) { return Number(v || 0).toLocaleString("en-US"); };
+    var wk = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? MON[Number(m[2]) - 1] + " " + Number(m[3]) : String(iso || ""); };
+    var STEP = { candidate: "candidate", searched: "searched", found: "found", priced: "priced", shown: "shown", confirmed: "confirmed", bought: "bought" };
+    (f.noteLines || []).forEach(function (t) { s.appendChild(U.el("p", "muted small", t)); });
+    if (!f.haveBought) s.appendChild(U.el("p", "muted small", "Bought and margin show - until the order history has been read."));
+    var card = function (title, row) {
+      var c = row.counts || {};
+      var line = fn(c.in) + " in \u00b7 " + fn(c.gated) + " gated \u00b7 " + fn(c.candidate) + (c.candidate === 1 ? " candidate" : " candidates") + " \u00b7 " + fn(c.searched) + " searched \u00b7 " + fn(c.found) + " found \u00b7 " + fn(c.priced) + " priced \u00b7 " + fn(c.shown) + " shown \u00b7 " + fn(c.confirmed) + " confirmed \u00b7 " + (c.bought == null ? "-" : fn(c.bought)) + " bought";
+      var box = U.el("div", "line pg-cp-funnel" + (row.trimmed ? " pg-cp-faint" : ""));
+      box.appendChild(U.el("div", "", title));
+      box.appendChild(U.el("div", "small", line));
+      if (row.lostMost) box.appendChild(U.el("div", "muted small", "Lost most before " + (STEP[row.lostStage] || row.lostStage) + ": " + row.lostMost));
+      var bits = [];
+      [30, 60, 90].forEach(function (k) { if (row["m" + k] != null) bits.push(k + " days " + row["m" + k] + "% (" + row["n" + k] + ")"); });
+      if (bits.length) box.appendChild(U.el("div", "muted small", "Margin on sale: " + bits.join(" \u00b7 ")));
+      return box;
+    };
+    if (f.total) s.appendChild(card("All weeks", f.total));
+    f.weeks.forEach(function (w) {
+      if (!(w.counts && w.counts.in) && !w.partial) return; // an empty past week is not a card
+      s.appendChild(card("Week of " + wk(w.week) + (w.partial ? " (so far)" : "") + (w.trimmed ? " (search results trimmed)" : ""), w));
+    });
+    out.appendChild(s);
+    return out;
+  }
+
   function draw() {
     if (sbar) sbar.remember(); // B-2288: the search box keeps its focus across the wipe
     pane.textContent = "";
@@ -339,6 +391,8 @@
       head.appendChild(box);
     }
     head.appendChild(U.el("p", "muted small", "Last read " + (st.lastRunAt ? new Date(st.lastRunAt).toLocaleString() : "never") + " · " + (st.tokensToday || 0) + " of " + (st.cap || 0) + " Keepa tokens used today"));
+    var fr = st.finder && st.finder.runs && st.finder.runs[0]; // B-2600: the last weekly Product Finder run (same words as the desktop)
+    if (fr) { var fm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(st.finder.day || "")), MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]; head.appendChild(U.el("p", "muted small", "Last Keepa search: " + (fm ? (MO[Number(fm[2]) - 1] || fm[2]) + " " + Number(fm[3]) + " - " : "") + (fr.why ? "standing catalog - Keepa refused it (" + fr.why + ")" : "standing catalog " + (fr.total != null ? fr.total : fr.got) + " listings, " + (fr.tokens || 0) + " tokens, " + (fr.added || 0) + " added"))); }
     head.appendChild(U.el("p", "muted small", readyWords(data.matchJob, data.waiting && data.waiting.count))); // B-2312: same words as the desktop
     if (data.handover && data.handover.text) head.appendChild(U.el("p", "small", data.handover.text)); // B-2060
     var runRow = U.el("div", "pg-row"); // B-2060: on a Viewer these are handed to the main computer
@@ -348,7 +402,7 @@
     runRow.appendChild(rb); runRow.appendChild(rr); head.appendChild(runRow);
     if (st.role403) head.appendChild(U.el("p", "small pg-cp-why", "Amazon refused the daily offer read - the SP-API app needs the Pricing role."));
     var tabs = U.el("div", "pg-row");
-    [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"]].forEach(function (t) {
+    [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel
       var n = t[0] === "leads" ? visibleLeads().length : t[0] === "waiting" ? (data.waiting ? data.waiting.count : 0) : t[0] === "watching" ? (data.watching ? data.watching.count : 0) : data.counts ? (t[0] === "candidates" ? data.counts.candidates : t[0] === "all" ? data.counts.all : 0) : 0;
       var imp = t[0] === "watching" && data.watching ? data.watching.improved || 0 : 0; // B-2461
       var b = U.btn(t[1] + (n > 0 ? " (" + n + (imp ? " \u00b7 " + imp + " improved" : "") + ")" : ""), tab === t[0] ? "primary-btn" : "mini-btn", function () { tab = t[0]; draw(); });
@@ -363,6 +417,7 @@
     else if (tab === "watching") pane.appendChild(watchingTab());
     else if (tab === "sellers") pane.appendChild(sellersTab());
     else if (tab === "all") pane.appendChild(allTab());
+    else if (tab === "funnel") pane.appendChild(funnelTab()); // B-2596
     else {
       var c = data.candidates || { today: [], older: [] };
       if (data.matchStats && data.matchStats.length) pane.appendChild(U.el("p", "muted small", "Auto-found sources you rejected, last 60 days: " + data.matchStats.join(" · "))); // B-2222 (informational)

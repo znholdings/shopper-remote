@@ -309,6 +309,8 @@ button { font: inherit; cursor: pointer; }
   gap: 6px; margin: 10px 0 4px;
 }
 .bl-more { grid-template-columns: repeat(3, 1fr); margin-top: 10px; }
+.bl-usual { margin-top: 8px; font-size: 13px; } /* B-2610: expected vs what this listing usually lands at */
+.bl-usual.bl-loss { color: var(--s-red); }
 .bl-stat {
   display: flex; flex-direction: column; gap: 2px;
   padding: 6px 4px; background: var(--s-n0); border-radius: 6px; text-align: center;
