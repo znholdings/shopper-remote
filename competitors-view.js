@@ -1,5 +1,5 @@
 // remote/competitors-view.js - B-2043 (v2.0.154): Competitor ASINs (Sourcing) on the phone. Rows come from payload.pages.competitors (the laptop page's own
-// SHOPPER_COMP_GET, thinned: 100 rows a list). Writes (each one laptop handler): compSeen {asins} (Reject), compSeenAll {seller | all:true} (Reject all), compUnseen {asins} (Un-reject), compTrack {seller, action}, compWatch {asin}, compUnwatch {asins}, compWatchRecheck, compWatchMinSales {value} (B-2461).
+// SHOPPER_COMP_GET, thinned: 100 rows a list). Writes (each one laptop handler): compSeen {asins} (Reject), compSeenAll {seller | all:true} (Reject all), compUnseen {asins} (Un-reject), compTrack {seller, action}, compWatch {asin}, compUnwatch {asins}, compWatchRecheck, compWalmartRetry (B-2620), compWatchMinSales {value} (B-2461).
 // The filter numbers are read-only here - "change on the desktop" (Zach 11/11). DOM API, textContent only.
 (function (root) {
   "use strict";
@@ -9,7 +9,7 @@
   if (!P || !pane) return;
   var U = P.ui;
   var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (this file is a plain script, no imports)
-  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
+  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWalmartRetry: "Competitors: try Walmart again", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
 
   var data = null;
   var tab = "leads"; // B-2221 (v2.0.179): Leads is the default
@@ -38,10 +38,11 @@
     return false;
   }
 
+  function todayCt() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now()); } // B-2620
   // B-2312: the Auto-find ready line (same words as lib/ready-line.js)
   function readyWords(job, left) {
     var f = function (ms, o) { return new Intl.DateTimeFormat("en-US", Object.assign({ timeZone: "America/Chicago" }, o)).format(ms); };
-    var now = Date.now(), p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+    var now = Date.now(), p = todayCt();
     var j = job && job.day === p ? job : null;
     if (j && j.finished) return "Auto-find done" + (j.finishedAt > 0 ? " " + f(j.finishedAt, { hour: "numeric", minute: "2-digit" }) : "") + " (" + (j.searches || 0) + " searched)";
     if (j && j.stop && j.stop.final) return "Auto-find stopped " + f(j.stop.at, { hour: "numeric", minute: "2-digit" }) + " - could not reach Walmart (" + j.stop.why + "); " + (Number(j.searches) || 0) + " searched, the rest wait for tomorrow"; // B-2583
@@ -456,7 +457,14 @@
     var sentText = function (res, fallback) { var r = res && res.result; return r && r.handedOver ? "Sent to the " + r.handedTo : fallback; };
     var rb = U.btn("Run today's read", "mini-btn", function () { U.send("compRunNow", {}, rb).then(function (res) { U.say(res, sentText(res, "Started")); }); });
     var rr = U.btn("Re-rank sellers", "mini-btn", function () { U.send("compRerank", {}, rr).then(function (res) { U.say(res, sentText(res, "Re-ranked")); }); });
-    runRow.appendChild(rb); runRow.appendChild(rr); head.appendChild(runRow);
+    runRow.appendChild(rb); runRow.appendChild(rr);
+    var wmStop = !!(data.matchJob && data.matchJob.stop && data.matchJob.day === todayCt()); // B-2620: Try Walmart again - only while today's Auto-find waits on Walmart
+    if (wmStop) {
+      var wb = U.btn("Try Walmart again", "mini-btn", function () { U.send("compWalmartRetry", {}, wb).then(function (res) { var r = res && res.result; U.say(res, r && r.handedOver ? "Sent to the " + r.handedTo : (r && r.text) || "Walmart is back in"); }); });
+      runRow.appendChild(wb);
+    }
+    head.appendChild(runRow);
+    if (wmStop) head.appendChild(U.el("p", "small pg-cp-why", "Auto-find could not reach Walmart (" + data.matchJob.stop.why + "). On the main computer open Walmart Business, pass the check (sign in if it asks), then press Try Walmart again.")); // B-2620
     if (st.role403) head.appendChild(U.el("p", "small pg-cp-why", "Amazon refused the daily offer read - the SP-API app needs the Pricing role."));
     var tabs = U.el("div", "pg-row");
     [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["restock", "Restock"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["gated", "Gated"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel; B-2601: Gated
