@@ -107,3 +107,14 @@
 :root[data-theme="retro"] #booksPane .bkm-recon-pill { border-radius: 0; font-family: var(--s-pixel) !important; font-weight: 400 !important; font-size: 9px !important; }
 #booksPane .gl-num.bk-ok { color: var(--s-green-ink); }
 #booksPane .gl-num.bk-bad { color: var(--s-red-ink); }
+/* B-2548b: the one-off entry card - N lines, Templates, the bank-line picker */
+#bkmActionsHost .ops-entry-lines { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; min-width: 0; }
+#bkmActionsHost .ops-entry-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; padding: 6px 0; border-top: 1px solid var(--s-line); }
+#bkmActionsHost .ops-entry-line .ops-entry-acct { flex: 1 1 100%; min-width: 0; }
+#bkmActionsHost .ops-entry-line .ops-entry-side { flex: 0 1 7.5rem; min-width: 0; }
+#bkmActionsHost .ops-entry-line .ops-entry-amt { flex: 1 1 6rem; min-width: 0; }
+#bkmActionsHost .ops-entry .ops-entry-bank { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+#bkmActionsHost .ops-entry .ops-entry-totals { margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+#bkmActionsHost .ops-entry .ops-entry-errs { margin: 4px 0; padding-left: 18px; overflow-wrap: anywhere; }
+#bkmActionsHost .ops-entry .ops-entry-err { color: var(--s-red-ink, #b3261e); }
+#bkmActionsHost .ops-entry .ops-entry-bank-note { overflow-wrap: anywhere; }

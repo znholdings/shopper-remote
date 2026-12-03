@@ -43,6 +43,8 @@
     var now = Date.now(), p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
     var j = job && job.day === p ? job : null;
     if (j && j.finished) return "Auto-find done" + (j.finishedAt > 0 ? " " + f(j.finishedAt, { hour: "numeric", minute: "2-digit" }) : "") + " (" + (j.searches || 0) + " searched)";
+    if (j && j.stop && j.stop.final) return "Auto-find stopped " + f(j.stop.at, { hour: "numeric", minute: "2-digit" }) + " - could not reach Walmart (" + j.stop.why + "); " + (Number(j.searches) || 0) + " searched, the rest wait for tomorrow"; // B-2583
+    if (j && j.stop) return "Auto-find waiting - could not reach Walmart (" + j.stop.why + "); trying again " + f(j.stop.retryAt, { hour: "numeric", minute: "2-digit" }); // B-2583
     if (j && j.started) return "Auto-find searching - " + Math.max(0, Number(left) || 0) + " left";
     return Number(f(now, { hour: "numeric", hour12: false })) % 24 >= 9 ? "Auto-find did not start today" : "Auto-find starts 3 AM"; // B-2442 (lib/ready-line.js builds it from MATCH_WINDOW_CT)
   }
@@ -171,7 +173,13 @@
     var s = U.section("Waiting for a source (" + W.count + ")");
     s.appendChild(U.el("p", "muted small", W.count + " waiting for a source match. Shopper looks 3 - 9 AM Central (and finishes the day's list if it runs over), best score first, up to 150 a day."));
     if (!(W.rows || []).length) s.appendChild(U.el("p", "muted small", "Nothing is waiting for a source match."));
-    (W.rows || []).forEach(function (it) { s.appendChild(row(it, true, true)); });
+    if (data.matchReach && data.matchReach.length) s.appendChild(U.el("p", "muted small", "Store reach, last 7 days: " + data.matchReach.join(" \u00b7 "))); // B-2584
+    if (W.noOffer) s.appendChild(U.el("p", "muted small", W.noOffer + " have no offer on Amazon right now (shown last).")); // B-2588
+    (W.rows || []).forEach(function (it) { // B-2588
+      var r = row(it, true, true);
+      if (it.waitWhy) r.appendChild(U.el("div", "muted small", it.waitWhy === "no offer on Amazon" ? "No offer on Amazon right now - checked again every 3 days." : /^Amazon gave no fee estimate/.test(it.waitWhy) ? it.waitWhy + "." : "Amazon fees not read yet."));
+      s.appendChild(r);
+    });
     return s;
   }
 
@@ -367,6 +375,7 @@
         var fs = U.section("Filtered (" + (data.filteredTotal || 0) + ")");
         (data.filtered || []).slice(0, 30).forEach(function (it) { fs.appendChild(row(it, true)); });
         if (!(data.filtered || []).length) fs.appendChild(U.el("p", "muted small", "Nothing filtered yet."));
+        if (data.counts && data.counts.gated) fs.appendChild(U.el("p", "muted small cp-gated-note", data.counts.gated + " gated kept as a list (not shown) - you are not approved to sell them.")); // B-2589
         pane.appendChild(fs);
       }
     }

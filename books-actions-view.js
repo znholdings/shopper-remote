@@ -1,5 +1,5 @@
 // remote/books-actions-view.js - v2.0.135 (B-1797, chunk P3): the Books buttons the phone could not send.
-//   Ask (booksAsk), audit run + findings + decide, Close a month, COGS confirm / unconfirm, one-off entry, account map,
+//   Ask (booksAsk), audit run + findings + decide, Close a month, COGS confirm / unconfirm, one-off entry (B-2548b: N lines, Templates, bank-line picker), account map,
 //   Rebuild / Check / Put back (each behind a confirm), Drive export. Books rules (add / set / loans): renderRules(host, payload),
 //   exported for the page shell (remote/books-rules-view.js, builder C). saveRules(btn, br, edits): the rules list's one Save (B-2546).
 // Host (index.html, builder C): #bkmActionsHost; app.js calls ShopperBooksActions.render(payload) with the whole projection
@@ -375,36 +375,179 @@
     return c;
   }
 
-  // ---- one-off entry ----
+  // ---- one-off entry (B-2548b) ----
+  // N lines (account, side, amount), Templates from MANUAL_PRESETS (the laptop's own pre-fills), a bank-line picker (Main's unbooked list,
+  // read by booksEntryList), live totals from checkManualForm (remote/books-lib.js = lib/book-manual-form.js, the check Main runs again before it posts).
+  // The form lives in `ent` so a redraw of the page (a new payload) does not wipe what was typed.
+  const TEMPLATES = [["kapitus-refinance", "Kapitus refinance"], ["kapitus-adjustment", "430.83 adjustment"]];
+  const blankLine = (side) => ({ account: "", side: side || "debit", amount: "" });
+  const ent = { lines: [blankLine("debit"), blankLine("credit")], memo: "", date: "", bankId: "", needsBank: false, hint: "", data: null, err: "", loading: false, live: null }; // live = the CURRENT card's redraw hooks (a page redraw builds a new card; a late answer must draw that one, not the detached old one)
+  function entryReset() {
+    ent.lines = [blankLine("debit"), blankLine("credit")]; ent.memo = ""; ent.date = ""; ent.bankId = ""; ent.needsBank = false; ent.hint = "";
+  }
   function entryCard(pages) {
     const c = card("One-off journal entry", "ops-entry");
+    const L = self.ShopperBooksLib, D = self.ShopperDateInput;
+    if (!L || !D || !D.readValue) { c.appendChild(el("p", "muted small", "The entry form did not load - reload the page.")); return c; }
     if (!entryFormId) entryFormId = newFormId();
     const accts = accountsOf(pages);
+    const chartKnown = accts.length > 0 && accts.length < 60; // 60 = accountsOf's cap: a longer chart was cut, so the phone cannot say "not in the chart"
+    const bankOf = () => (ent.bankId && ent.data ? arr(ent.data.bankLines).find((b) => b.lineId === ent.bankId) || null : null);
+    const dateIso = () => D.readValue(ent.date) || "";
+    const formOf = () => ({ date: dateIso(), memo: ent.memo, lines: ent.lines.map((l) => ({ account: l.account, side: l.side, amount: l.amount })) });
+    const checkOf = () => L.checkManualForm(formOf(), { accounts: chartKnown ? accts.map((a) => ({ code: a[0], active: true })) : undefined, bankLine: bankOf() });
+
     const date = input("text", "MM/DD/YYYY", "Entry date");
-    if (self.ShopperDateInput && self.ShopperDateInput.attach) self.ShopperDateInput.attach(date);
-    const amount = input("text", "Amount, e.g. 125.50", "Amount", { inputmode: "decimal" });
-    const mk = (label) => { const s = accts.length ? select(accts, label) : input("text", "Account code", label); return s; };
-    const debit = mk("Debit account"), credit = mk("Credit account");
-    const memo = input("text", "Memo", "Memo", { maxlength: "200" });
-    const bank = input("text", "Bank line id (optional)", "Bank line id", { maxlength: "120" });
-    c.append(field("Date", date), field("Amount", amount), field("Debit", debit), field("Credit", credit), field("Memo", memo), field("Bank line", bank));
-    const go = btn("Post entry", "ops-entry-go");
-    go.addEventListener("click", () => {
-      const D = self.ShopperDateInput;
-      const iso = D && D.readValue ? D.readValue(date.value) : "";
-      if (!iso) { toast("Type the date as MM/DD/YYYY.", true); return; }
-      const amt = amount.value.trim();
-      if (!/^\d+(\.\d{1,2})?$/.test(amt) || Number(amt) <= 0) { toast("Amount: a positive number, no minus.", true); return; }
-      const d = debit.value.trim(), k = credit.value.trim();
-      if (!d || !k || d === k) { toast("Pick two different accounts.", true); return; }
-      const form = { date: iso, memo: memo.value.trim().slice(0, 200), lines: [{ account: d, side: "debit", amount: amt }, { account: k, side: "credit", amount: amt }] };
-      run({
-        name: "booksEntryPost", payload: { formId: entryFormId, form, bankLineId: bank.value.trim().slice(0, 120) },
-        confirm: "Post a journal entry of $" + amt + " (debit " + d + ", credit " + k + ") dated " + iso + "?", btn: go, ok: "Entry posted",
-        done: () => { entryFormId = newFormId(); amount.value = ""; memo.value = ""; bank.value = ""; },
+    D.attach(date);
+    date.value = ent.date;
+    date.addEventListener("input", () => { ent.date = date.value; refresh(); });
+    const memo = input("text", "Memo", "Memo", { maxlength: String(L.MANUAL_MEMO_MAX) });
+    memo.value = ent.memo;
+    memo.addEventListener("input", () => { ent.memo = memo.value; refresh(); });
+
+    // templates (they only FILL the form - the bank line is picked and Post pressed by hand)
+    const tpl = el("div", "ops-row ops-entry-tpl");
+    tpl.appendChild(el("span", "muted small", "Templates"));
+    for (const [key, text] of TEMPLATES) {
+      const p = L.MANUAL_PRESETS[key];
+      if (!p) continue;
+      const b = btn(text, "ops-entry-tpl-" + key);
+      b.addEventListener("click", () => {
+        ent.date = D.isoToTyped(p.date); ent.memo = p.memo.slice(0, L.MANUAL_MEMO_MAX);
+        ent.lines = p.lines.map((l) => ({ account: l.account, side: l.side, amount: l.amount }));
+        ent.bankId = "";
+        entryFormId = newFormId(); // a template replaces the form: it is a different entry, so a different form id (the same id would be answered "already posted")
+        ent.needsBank = !!p.bankHint;
+        ent.hint = p.bankHint ? "Pick the Kapitus deposit ($" + L.centsText(p.bankHint.amountCents) + " into " + p.bankHint.accountCode + " on " + p.date + ") under Bank line, then Post." + (ent.data ? "" : " Press Load bank lines first.") : "This one books no bank line - check it and Post.";
+        date.value = ent.date; memo.value = ent.memo;
+        drawLines(); drawBank(); refresh();
       });
+      tpl.appendChild(b);
+    }
+    const clear = btn("Clear", "ops-entry-clear");
+    clear.addEventListener("click", () => { entryReset(); entryFormId = newFormId(); date.value = ""; memo.value = ""; drawLines(); drawBank(); refresh(); });
+    tpl.appendChild(clear);
+
+    // lines
+    const box = el("div", "ops-entry-lines");
+    const addLine = btn("Add line", "ops-entry-add");
+    addLine.addEventListener("click", () => { if (ent.lines.length < L.MANUAL_MAX_LINES) { ent.lines.push(blankLine(ent.lines.length % 2 ? "credit" : "debit")); drawLines(); refresh(); } });
+    function drawLines() {
+      box.textContent = "";
+      ent.lines.forEach((line, i) => {
+        const row = el("div", "ops-entry-line");
+        let acct;
+        if (accts.length) {
+          const opts = [["", "Pick an account"], ...accts];
+          if (line.account && !accts.some((a) => a[0] === line.account)) opts.push([line.account, line.account + " (not in the list)"]);
+          acct = select(opts, "Account for line " + (i + 1));
+          acct.value = line.account;
+        } else {
+          acct = input("text", "Account code", "Account for line " + (i + 1), { maxlength: "20" });
+          acct.value = line.account;
+        }
+        acct.classList.add("ops-entry-acct");
+        acct.addEventListener(accts.length ? "change" : "input", () => { line.account = acct.value.trim(); refresh(); });
+        const side = select([["debit", "Debit"], ["credit", "Credit"]], "Debit or credit, line " + (i + 1));
+        side.classList.add("ops-entry-side");
+        side.value = line.side;
+        side.addEventListener("change", () => { line.side = side.value; refresh(); });
+        const amt = input("text", "0.00", "Amount, line " + (i + 1), { inputmode: "decimal", autocomplete: "off" });
+        amt.classList.add("ops-entry-amt");
+        amt.value = line.amount;
+        amt.addEventListener("input", () => { line.amount = amt.value; refresh(); });
+        const rm = btn("Remove", "ops-entry-rm");
+        rm.setAttribute("aria-label", "Remove line " + (i + 1));
+        rm.disabled = ent.lines.length <= 2;
+        rm.addEventListener("click", () => { ent.lines.splice(i, 1); drawLines(); refresh(); });
+        row.append(acct, side, amt, rm);
+        box.appendChild(row);
+      });
+      addLine.disabled = ent.lines.length >= L.MANUAL_MAX_LINES;
+    }
+
+    // bank line (Main's unbooked lines, worded by Main with bankLineLabel)
+    const bank = select([["", "No bank line"]], "Bank line");
+    bank.classList.add("ops-entry-bank");
+    const loadBank = btn("Load bank lines", "ops-entry-bank-load");
+    const bankNote = el("div", "muted small ops-entry-bank-note");
+    bankNote.setAttribute("role", "status");
+    function drawBank() {
+      bank.textContent = "";
+      const none = el("option", "", ent.data ? "No bank line" : "No bank line (press Load bank lines)");
+      none.value = "";
+      bank.appendChild(none);
+      for (const b of ent.data ? arr(ent.data.bankLines) : []) { const o = el("option", "", b.label); o.value = b.lineId; bank.appendChild(o); }
+      if (ent.bankId && !arr(ent.data && ent.data.bankLines).some((b) => b.lineId === ent.bankId)) ent.bankId = "";
+      bank.value = ent.bankId;
+      loadBank.textContent = ent.data ? "Reload bank lines" : "Load bank lines";
+      const n = ent.data ? arr(ent.data.bankLines).length : 0;
+      bankNote.textContent = ent.loading ? "Reading the bank lines..." : ent.err ? ent.err : ent.data ? (n ? "Newest " + n + " bank lines " + (ent.data.cut ? "shown (more are on the laptop)." : "not yet on the books.") : "No unbooked bank lines.") : "";
+    }
+    bank.addEventListener("change", () => { ent.bankId = bank.value; ent.hint = ""; refresh(); });
+    async function readBank() {
+      const C = self.ShopperBooksCall;
+      if (!C) { ent.err = "Not connected."; drawBank(); return; }
+      ent.loading = true; ent.err = ""; loadBank.disabled = true; drawBank();
+      const res = await C.call("booksEntryList", {});
+      ent.loading = false; loadBank.disabled = false;
+      const live = ent.live || { drawBank, refresh };
+      const r = obj(res.result);
+      if (res.ok && r.ok !== false) ent.data = { today: clip(r.today, 10), closed: arr(r.closed).map((m) => clip(m, 7)), bankLines: arr(r.bankLines).slice(0, 60).map((b) => ({ lineId: clip(b.lineId, 120), date: clip(b.date, 10), amountCents: Math.round(Number(b.amountCents) || 0), accountCode: clip(b.accountCode, 8), label: clip(b.label, 140) })), cut: r.bankLinesCut === true };
+      else ent.err = "Not read: " + clip(res.why || r.error || "no answer", 160);
+      live.drawBank(); live.refresh();
+    }
+    loadBank.addEventListener("click", readBank);
+
+    // live totals + what still stops Post
+    const totals = el("div", "small ops-entry-totals");
+    totals.setAttribute("role", "status");
+    const errs = el("ul", "small ops-entry-errs");
+    const go = btn("Post entry", "ops-entry-go");
+    function refresh() {
+      const f = formOf();
+      const blank = !ent.lines.some((l) => l.account || String(l.amount).trim());
+      const r = checkOf();
+      const diff = r.debit - r.credit;
+      totals.textContent = "Debits $" + L.centsText(r.debit) + " · Credits $" + L.centsText(r.credit) + (r.debit || r.credit ? (diff ? " · off by $" + L.centsText(Math.abs(diff)) : " · balanced") : "");
+      errs.textContent = "";
+      const notes = [];
+      if (!blank) for (const e of r.errors.slice(0, 4)) notes.push([e, true]);
+      if (f.date && ent.data && arr(ent.data.closed).includes(f.date.slice(0, 7))) notes.push([f.date.slice(0, 7) + " is closed - Post books this entry today (" + ent.data.today + ") with the month named, as every late entry is.", false]);
+      if (ent.hint) notes.push([ent.hint, false]);
+      for (const [t, isErr] of notes) errs.appendChild(el("li", isErr ? "ops-entry-err" : "muted", t));
+      go.disabled = !r.ok || (ent.needsBank && !bankOf());
+      return r;
+    }
+    go.addEventListener("click", () => {
+      const r = refresh();
+      if (!r.ok) { toast(r.errors[0] || "Check the entry.", true); return; }
+      if (ent.needsBank && !bankOf()) { toast("Pick the bank line this entry is for.", true); return; }
+      const form = formOf();
+      form.lines = form.lines.filter((l) => l.account || String(l.amount).trim());
+      form.memo = form.memo.trim();
+      const b = bankOf();
+      run({
+        name: "booksEntryPost", payload: { formId: entryFormId, form, bankLineId: b ? clip(b.lineId, 120) : "" },
+        confirm: "Post a journal entry of $" + L.centsText(r.debit) + " (" + r.lines.length + " lines) dated " + form.date + (b ? ", booking bank line " + clip(b.lineId, 60) : "") + "?", btn: go, ok: "Entry posted",
+        done: (res) => {
+          const live = ent.live || { drawLines, drawBank, refresh, clearInputs: () => { date.value = ""; memo.value = ""; } };
+          if (res && res.already) {
+            // Main already had a post under this form id (an earlier try that timed out): nothing was posted now. Keep the form, with a NEW id.
+            entryFormId = newFormId();
+            toast("Already posted as " + clip(res.entryId, 80) + " - this form was not posted again", true);
+            return;
+          }
+          const had = !!ent.data;
+          entryFormId = newFormId(); entryReset(); live.clearInputs(); live.drawLines(); live.drawBank(); live.refresh();
+          if (had) readBank();
+        },
+      }).then(() => { (ent.live || { refresh }).refresh(); }); // run() re-enables Post when it ends: re-check the form so Post is never live on an empty one
     });
-    c.appendChild(go);
+
+    c.append(tpl, field("Date", date), field("Memo", memo), box, addLine, totals, errs, field("Bank line", bank), loadBank, bankNote, go);
+    ent.live = { drawLines, drawBank, refresh, clearInputs: () => { date.value = ""; memo.value = ""; } };
+    drawLines(); drawBank(); refresh();
     return c;
   }
 
