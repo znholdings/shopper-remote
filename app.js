@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.239";
+const APP_BUILD = "v2.0.240";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2801,7 +2801,7 @@ function renderInventory(inv) {
   } else {
     const c = a.counts;
     // B-1073 (v2.0.55): the heading shows how many rows (the section folds to it); the "~" note moved under it.
-    els.invArrivalsCount.textContent = String((c.overdue || 0) + (c.today || 0) + (c.tomorrow || 0) + (c.later || 0) + (c.undated || 0) + (c.setWait || 0));
+    els.invArrivalsCount.textContent = String((c.overdue || 0) + (c.today || 0) + (c.tomorrow || 0) + (c.later || 0) + (c.undated || 0) + (c.setWait || 0) + (c.setPart || 0));
     if (self.ShopperInfoTip) self.ShopperInfoTip.add(els.invArrivalsCount.parentNode, c.guessed ? "~ = estimated from past lead time" : "", { id: "arr-guess" }); // B-2069 (v2.0.158)
     else if (c.guessed) els.invArrivals.appendChild(invNode("p", "muted small", "~ = estimated from past lead time"));
     if (a.overdue.rowCount) els.invArrivals.appendChild(invArrivalBox("Overdue", a.overdue, "bad", "overdue"));
@@ -2811,6 +2811,7 @@ function renderInventory(inv) {
     if (a.laterDayCount > a.later.length) els.invArrivals.appendChild(invNode("div", "muted", "+" + (a.laterDayCount - a.later.length) + " more day(s) on the laptop"));
     if (a.undated.rowCount) els.invArrivals.appendChild(invArrivalBox("No date yet", a.undated));
     if (a.setWait && a.setWait.rowCount) els.invArrivals.appendChild(invArrivalBox("Here - waiting for the other set part", a.setWait, null, "setwait")); // B-2514
+    if (a.setPart && a.setPart.rowCount) els.invArrivals.appendChild(invArrivalBox("Other set parts - mark when they arrive", a.setPart, null, "setpart")); // B-2623
   }
 
   // B-1309 (v2.0.78): the same words as the Stock tab's search (remote/stock-search.js) - every word, any order.

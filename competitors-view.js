@@ -9,7 +9,7 @@
   if (!P || !pane) return;
   var U = P.ui;
   var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (this file is a plain script, no imports)
-  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWalmartRetry: "Competitors: try Walmart again", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
+  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWalmartRetry: "Competitors: try Walmart again", gatedBrandFix: "Gated brands: correct a row", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
 
   var data = null;
   var tab = "leads"; // B-2221 (v2.0.179): Leads is the default
@@ -388,6 +388,19 @@
         if (r.url) { l.appendChild(doc.createTextNode(" \u00b7 ")); l.appendChild(a(r.url, "open the approval page")); }
         box.appendChild(l);
         if (r.snippet) box.appendChild(U.el("div", "muted small", "\"" + r.snippet + "\""));
+        // B-2618: the page words Shopper kept + Mark approved / Needs documents / Undo (a tap edits the shared row only - nothing is opened or pressed on Amazon)
+        if (r.page) [["title", "Page title"], ["heads", "Headings"], ["text", "Page text"], ["fields", "Fields"], ["buttons", "Buttons"]].forEach(function (p) {
+          var v = String(r.page[p[0]] || "");
+          if (!v || (p[0] === "text" && r.snippet && v.slice(0, 60) === String(r.snippet).slice(0, 60))) return;
+          box.appendChild(U.el("div", "muted small", p[1] + ": " + v));
+        });
+        if (r.fixable || r.undo) {
+          var acts = U.el("div", "line");
+          var fix = function (label, choice) { var b = U.btn(label, "mini-btn", function () { U.send("gatedBrandFix", { key: r.key, choice: choice, seen: { state: r.seenState, at: r.seenAt } }, b).then(function (res) { U.say(res, "Saved"); }); }); acts.appendChild(b); acts.appendChild(doc.createTextNode(" ")); };
+          if (r.fixable) { fix("Mark approved", "approved"); fix("Needs documents", "documents"); }
+          if (r.undo) fix("Undo", "undo");
+          box.appendChild(acts);
+        }
         s.appendChild(box);
       });
     });
@@ -458,13 +471,18 @@
     var rb = U.btn("Run today's read", "mini-btn", function () { U.send("compRunNow", {}, rb).then(function (res) { U.say(res, sentText(res, "Started")); }); });
     var rr = U.btn("Re-rank sellers", "mini-btn", function () { U.send("compRerank", {}, rr).then(function (res) { U.say(res, sentText(res, "Re-ranked")); }); });
     runRow.appendChild(rb); runRow.appendChild(rr);
-    var wmStop = !!(data.matchJob && data.matchJob.stop && data.matchJob.day === todayCt()); // B-2620: Try Walmart again - only while today's Auto-find waits on Walmart
-    if (wmStop) {
-      var wb = U.btn("Try Walmart again", "mini-btn", function () { U.send("compWalmartRetry", {}, wb).then(function (res) { var r = res && res.result; U.say(res, r && r.handedOver ? "Sent to the " + r.handedTo : (r && r.text) || "Walmart is back in"); }); });
+    var mj = data.matchJob && data.matchJob.day === todayCt() ? data.matchJob : null; // B-2620 / B-2622: only today's Auto-find
+    var wmHold = !!(mj && mj.stop && mj.hold && Number(mj.hold.until) > Date.now()); // the Walmart check is open on the main computer for Zach
+    var wmStop = !!(mj && mj.stop && !wmHold); // Try Walmart again - only while today's Auto-find waits on Walmart
+    var wmTrying = !!(mj && !mj.stop && Number(mj.retrying) > 0 && Date.now() - Number(mj.retrying) < 10 * 60000); // pressed, no answer yet
+    if (wmStop || wmTrying) {
+      var wb = U.btn(wmTrying ? "Trying Walmart now..." : "Try Walmart again", "mini-btn", function () { U.send("compWalmartRetry", {}, wb).then(function (res) { var r = res && res.result; var good = !!(res && res.ok) && !(r && r.ok === false); wb.textContent = good ? "Trying Walmart now..." : "Try Walmart again"; wb.disabled = good; U.say(res, r && r.handedOver ? "Sent to the " + r.handedTo : (r && r.text) || "Walmart is back in"); }); });
+      if (wmTrying) wb.disabled = true;
       runRow.appendChild(wb);
     }
     head.appendChild(runRow);
-    if (wmStop) head.appendChild(U.el("p", "small pg-cp-why", "Auto-find could not reach Walmart (" + data.matchJob.stop.why + "). On the main computer open Walmart Business, pass the check (sign in if it asks), then press Try Walmart again.")); // B-2620
+    if (wmHold) head.appendChild(U.el("p", "small pg-cp-why", "Walmart's bot check is open on the main computer, in front. Pass it there yourself (press and hold), then leave the tab open - Auto-find carries on by itself. It waits until " + new Date(Number(mj.hold.until)).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" }) + ", then closes the tab.")); // B-2622 (the same words as lib/source-match-wall-hold.js holdWords)
+    else if (wmStop) head.appendChild(U.el("p", "small pg-cp-why", "Auto-find could not reach Walmart (" + data.matchJob.stop.why + "). On the main computer open Walmart Business, pass the check (sign in if it asks), then press Try Walmart again.")); // B-2620
     if (st.role403) head.appendChild(U.el("p", "small pg-cp-why", "Amazon refused the daily offer read - the SP-API app needs the Pricing role."));
     var tabs = U.el("div", "pg-row");
     [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["restock", "Restock"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["gated", "Gated"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel; B-2601: Gated

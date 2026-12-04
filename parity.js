@@ -419,7 +419,7 @@
       if (!day.value) return;
       const p = qb.pick();
       if (!p) { openMore(true); return; }
-      const where = kind === "overdue" ? "Overdue" : "Upcoming";
+      const where = kind === "overdue" ? "Overdue" : kind === "setpart" ? "Set part" : "Upcoming";
       await run("arrivedQty", { asin: r.asin, destination: dest, orders: r.closeOrders.map((o) => ({ orderNumber: o.orderNumber, units: o.units })), ...(p.quantity == null ? {} : { quantity: p.quantity }), at: noonIso(day.value, dest), note: "Marked arrived from the phone's Arrivals › " + where, section: "Phone › " + where }, b, null, { drop: p.quantity == null, row: rowEl });
     });
     qb.input.addEventListener("input", () => { if (!b.disabled) { delete b.dataset.pressLabel; b.textContent = recvLabel(); } });
