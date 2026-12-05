@@ -463,6 +463,7 @@
     oos = U.pageData(p, "newSkuOos"); // B-2499
     var s = JSON.stringify([d, oos]);
     if (s === sig) return;
+    if (root.ShopperMatchBlock && root.ShopperMatchBlock.boxBusy && root.ShopperMatchBlock.boxBusy(pane)) return; // B-2633: a half-typed Reject note is never wiped
     sig = s;
     data = d;
     if (typingInFoot()) { pendingDraw = true; return; } // B-2434: new data is kept; it is drawn when the footer box loses focus

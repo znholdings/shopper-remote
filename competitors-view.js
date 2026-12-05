@@ -56,6 +56,17 @@
   function label(id) { var s = data && (data.sellers || []).filter(function (x) { return x.id === id; })[0]; return s && s.name ? s.name : id; }
   function link(text, href) { var a = U.el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
 
+  // B-2633: the lead's own Reject opens the "Why is this not a good lead?" box (Save with it empty rejects as before; "Reject all" stays one press). -> { button, box }
+  function rejectBox(it) {
+    var M = root.ShopperMatchBlock;
+    var box = M && M.whyBox ? M.whyBox({ title: "Why is this not a good lead?", placeholder: "Why is this not a good lead? (optional)", taps: [], textRequired: false,
+      onSave: function (text, b) { return U.send("compSeen", { asins: [it.asin], note: text }, b).then(function (res) { U.say(res, "Rejected"); return res; }); } }) : null;
+    var btn = U.btn("Reject", "mini-btn", function () {
+      if (!box) { U.send("compSeen", { asins: [it.asin] }, btn).then(function (res) { U.say(res, "Rejected"); }); return; }
+      box.hidden = !box.hidden; if (!box.hidden && box.focusBox) box.focusBox();
+    });
+    return { button: btn, box: box };
+  }
   function row(it, showSeen, watchBtn) { // B-2461: watchBtn = a Watch button (Leads / Waiting / Candidates rows)
     var r = U.el("div", "line pg-cp-row" + (it.seen ? " pg-cp-seen" : ""));
     r.setAttribute("data-search", [it.brand].concat(it.sellers || []).filter(Boolean).join(" ")); // B-2288: hidden search words
@@ -97,17 +108,18 @@
     }
     main.appendChild(links);
     r.appendChild(main);
-    var acts = U.el("div", "pg-cp-acts");
+    var acts = U.el("div", "pg-cp-acts"); var boxAfter = null;
     if (watchBtn && !it.seen && !it.lead) { var w = U.btn("Watch", "mini-btn", function () { U.send("compWatch", { asin: it.asin }, w).then(function (res) { U.say(res, "Watching"); }); }); acts.appendChild(w); } // B-2461
     if (it.watching) acts.appendChild(U.el("span", "muted small", "watching"));
     if (showSeen && !it.seen) {
-      var b = U.btn("Reject", "mini-btn", function () { U.send("compSeen", { asins: [it.asin] }, b).then(function (res) { U.say(res, "Rejected"); }); }); // B-2461: was "✓ Seen"
-      acts.appendChild(b);
+      var rb = rejectBox(it); // B-2633: Reject opens the "Why is this not a good lead?" box (Save with it empty rejects as before)
+      acts.appendChild(rb.button); boxAfter = rb.box; // B-2461: was "✓ Seen"
     } else if (it.seen) {
       var u = U.btn("Un-reject", "mini-btn", function () { U.send("compUnseen", { asins: [it.asin] }, u).then(function (res) { U.say(res, "Back to not rejected"); }); });
       acts.appendChild(u);
     }
     if (acts.childNodes.length) r.appendChild(acts);
+    if (boxAfter) r.appendChild(boxAfter);
     return r;
   }
   function list(title, items, showSeen, empty, watchBtn) {
@@ -235,11 +247,12 @@
       U.send("leadsAdd", { asin: it.asin, url: String(u).trim(), origin: "comp" }, tr).then(function (res) { U.say(res, "Tracked"); });
     });
     acts.appendChild(tr);
-    var rj = U.btn("Reject", "mini-btn", function () { U.send("compSeen", { asins: [it.asin] }, rj).then(function (res) { U.say(res, "Rejected"); }); });
-    acts.appendChild(rj);
+    var rj = rejectBox(it); // B-2633
+    acts.appendChild(rj.button);
     var uw = U.btn("Unwatch", "mini-btn", function () { U.send("compUnwatch", { asins: [it.asin] }, uw).then(function (res) { U.say(res, "Not watching"); }); });
     acts.appendChild(uw);
     r.appendChild(acts);
+    if (rj.box) r.appendChild(rj.box);
     return r;
   }
   function watchingTab() {
@@ -525,6 +538,7 @@
     var d = U.pageData(p, "competitors");
     var s = JSON.stringify(d);
     if (s === sig) return;
+    if (root.ShopperMatchBlock && root.ShopperMatchBlock.boxBusy && root.ShopperMatchBlock.boxBusy(pane)) return; // B-2633: a half-typed "Why is this not a good lead?" note is never wiped - the next update draws
     sig = s;
     data = d;
     draw();

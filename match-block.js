@@ -2,21 +2,21 @@
 // ShopperMatchBlock.block(asin, m) -> a node or null. m = lib/source-match-view.js matchView() (thinned). Writes: matchConfirm / matchReject {asin, url}, matchFindAgain {asin}
 // (each one laptop handler). DOM API, textContent only. The same words as sourcing/source-match-block.js.
 // B-2220 (v2.0.178): cost, then profit / ROI / margin at the Buy Box and at the lowest FBA (moneyLines = the desktop's, same words); a cheaper pack variant leads.
-// B-2222 (v2.0.178): Reject asks why with one tap (REASONS = lib/source-match-lessons.js REJECT_REASONS, kept in step by a test); "Other" takes an optional note (120).
+// B-2222 (v2.0.178): Reject asks why. B-2633: the "Why is this not a good lead?" box first (500), the 8 taps (REASONS = lib/source-match-lessons.js TAP_REASONS, kept in step by a test) are optional.
 (function (root) {
   "use strict";
   var P = root.ShopperPhonePages;
   if (!P || !P.ui) return;
   var U = P.ui;
   var doc = root.document;
-  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { matchConfirm: "Source: confirm", matchReject: "Source: reject", matchUndo: "Source: undo confirm", matchFindAgain: "Source: find again" });
+  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { matchConfirm: "Source: confirm", matchReject: "Source: reject", matchUndo: "Source: undo confirm", matchFindAgain: "Source: find again", matchPackOf: "Source: Amazon pack" });
   var SHOP = { walmart: "Walmart", samsclub: "Sam's Club", target: "Target", walgreens: "Walgreens", homedepot: "Home Depot" };
   function money(v) { return v == null ? "-" : "$" + Number(v).toFixed(2); }
   function packWords(c) {
     if (!c || (c.buyUnits === 1 && c.sellUnits === 1)) return "";
     return c.sellUnits === 1 ? "buy " + c.buyUnits + ", sell as 1" : c.buyUnits === 1 ? "buy 1, sell as " + c.sellUnits : "buy " + c.buyUnits + ", sell as " + c.sellUnits;
   }
-  var REASONS = [["different_product", "Different product"], ["different_brand", "Different brand"], ["wrong_size", "Wrong size / count"], ["wrong_variant", "Wrong flavor / scent / variant"], ["packaging", "Packaging too different"], ["third_party", "Not sold by the store (3rd party)"], ["price_wrong", "Price wrong"], ["out_of_stock", "Out of stock / limited"], ["other", "Other"]];
+  var REASONS = [["different_product", "Different product"], ["different_brand", "Different brand"], ["wrong_size", "Wrong size / count"], ["wrong_variant", "Wrong flavor / scent / variant"], ["packaging", "Packaging too different"], ["third_party", "Not sold by the store (3rd party)"], ["price_wrong", "Price wrong"], ["out_of_stock", "Out of stock / limited"]]; // B-2633: the 8 optional taps (lib/source-match-lessons.js TAP_REASONS, kept in step by a test)
   // B-2225: the laptop handler's answer is in res.result (pages-view send() -> { ok, started, reason, result }) - one reader for every toast
   function said(res, dflt) { return (res && res.result && res.result.text) || dflt; }
   // B-2238: the size check in plain words (the same words as sourcing/source-match-block.js; c.size undefined = an old row, drawn as before; null = not checked yet)
@@ -25,6 +25,7 @@
     if (!z) return "Size not checked yet";
     if (z.reason === "split-pack") return "Would need to open packs";
     if (z.reason === "unit-mismatch") return "Sizes cannot be compared";
+    if (z.reason === "pack-check") return "Pack check - Amazon may be a multipack" + (z.why ? " (" + z.why + ")" : ""); // B-2634
     if (z.reason === "too-small") return "Too small: " + (z.have ? z.have.n : "?") + unitWords(z.have) + " vs " + (z.need ? z.need.n : "?") + unitWords(z.need);
     return "Size not checked";
   }
@@ -34,7 +35,20 @@
     var v = c.bestVariant && z.variant ? c.bestVariant : null;
     var cost = (v || c).cost;
     var k = Number(z.k) || 1;
-    return "buy " + k + " \u00d7 " + (z.label || "package") + (z.have && z.need ? " = " + z.have.n + " for " + z.need.n + unitWords(z.need) : "") + (cost != null ? " \u00b7 " + money(cost) + " per Amazon unit" : "") + (k > 6 ? " \u00b7 " + k + " packages per unit" : "");
+    return "buy " + k + " \u00d7 " + (z.label || "package") + (z.have && z.need ? " = " + z.have.n + " for " + z.need.n + unitWords(z.need) : "") + (cost != null ? " \u00b7 " + money(cost) + " per Amazon unit" : "") + (k > 6 ? " \u00b7 " + k + " packages per unit" : "") + (Number(z.amzPack) > 1 ? " \u00b7 Amazon pack of " + Number(z.amzPack) : ""); // B-2634
+  }
+  // B-2634: the small "Amazon pack" box of a pick = Zach's own Pack Of edit for the ASIN (same words / rule as sourcing/source-match-block.js packBox); empty = Amazon's own words again
+  function packBox(asin, c) {
+    var z = c && c.size;
+    if (!c || c.notSource || c.dead || !z) return null;
+    if (!(z.reason === "pack-check" || Number(z.amzPack) > 1)) return null;
+    var row = U.el("div", "pg-row pg-sm-pack");
+    row.appendChild(U.el("span", "small", "Amazon pack"));
+    var box = U.input("number", { min: "1", max: "24", step: "1", inputmode: "numeric", placeholder: "1", "aria-label": "How many packs the Amazon listing holds (1 = a single)" });
+    if (Number(z.amzPack) > 1) box.value = String(Number(z.amzPack));
+    var save = U.btn("Save", "mini-btn", function () { U.send("matchPackOf", { asin: asin, n: box.value }, save).then(function (res) { U.say(res, said(res, "Saved")); }); });
+    row.appendChild(box); row.appendChild(save);
+    return row;
   }
   function pct(v) { return v == null ? "-" : v + "%"; }
   function priceLine(name, price, profit, roi, margin, note, feesNote) {
@@ -78,23 +92,35 @@
     if (c && c.tags && c.tags.length) out.push(c.tags.join(" \u00b7 "));
     return out;
   }
-  function reasonRow(asin, c) {
-    var row = U.el("div", "pg-sm-why"); row.hidden = true;
-    row.appendChild(U.el("div", "small", "Why doesn't this source work?"));
-    var chips = U.el("div", "pg-sm-chips");
-    var noteRow = U.el("div", "pg-row"); noteRow.hidden = true;
-    var box = U.input("text", { maxlength: "120", placeholder: "What was wrong? (optional)", "aria-label": "What was wrong with this source (optional)" });
-    var save = U.btn("Save", "mini-btn", function () { U.send("matchReject", { asin: asin, url: c.url, reason: "other", note: box.value }, save).then(function (res) { U.say(res, said(res, "Rejected")); }); });
-    noteRow.appendChild(box); noteRow.appendChild(save);
-    REASONS.forEach(function (r) {
-      var b = U.btn(r[1], "mini-btn pg-sm-chip", function () {
-        if (r[0] === "other") { noteRow.hidden = false; box.focus(); return; }
-        U.send("matchReject", { asin: asin, url: c.url, reason: r[0], note: "" }, b).then(function (res) { U.say(res, said(res, "Rejected")); });
-      });
-      chips.appendChild(b);
-    });
-    row.appendChild(chips); row.appendChild(noteRow);
+  // B-2633: "Why is this not a good lead?" - a box first (500 characters), then the reasons as optional one-press taps. o = { title, placeholder, taps:[[id,label]], textRequired, onTap(id, text, btn), onSave(text, btn) } (each returns a promise or nothing)
+  function whyBox(o) {
+    var row = U.el("div", "pg-rw-box pg-sm-why"); row.hidden = true;
+    row.appendChild(U.el("div", "small", o.title));
+    var ta = U.el("textarea", "pg-input"); ta.maxLength = 500; ta.rows = 3; ta.placeholder = o.placeholder || ""; ta.setAttribute("aria-label", o.title);
+    row.appendChild(ta);
+    function text() { return String(ta.value == null ? "" : ta.value).trim(); }
+    var save;
+    function sync() { save.disabled = !!o.textRequired && !text(); }
+    function after(p) { if (p && p.then) p.then(function (res) { if (res && res.ok) { ta.value = ""; row.hidden = true; } sync(); }, sync); else sync(); } // a saved note clears and closes the box (the page redraw is held while a draft is typed)
+    save = U.btn("Save", "mini-btn pg-rw-save", function () { if (o.textRequired && !text()) return; after(o.onSave && o.onSave(text(), save)); });
+    ta.addEventListener("input", sync); sync();
+    row.appendChild(save);
+    if (o.taps && o.taps.length) {
+      row.appendChild(U.el("div", "muted small", "Or one tap:"));
+      var chips = U.el("div", "pg-sm-chips");
+      o.taps.forEach(function (r) { var b = U.btn(r[1], "mini-btn pg-sm-chip", function () { after(o.onTap && o.onTap(r[0], text(), b)); }); chips.appendChild(b); });
+      row.appendChild(chips);
+    }
+    row.focusBox = function () { if (ta.focus) ta.focus(); };
     return row;
+  }
+  function reasonRow(asin, c) {
+    function done(res) { U.say(res, said(res, "Rejected")); }
+    return whyBox({
+      title: "Why is this not a good lead?", placeholder: "e.g. too many sellers, price falling, sells slowly, wrong size", taps: REASONS, textRequired: true,
+      onTap: function (id, text, b) { return U.send("matchReject", { asin: asin, url: c.url, reason: id, note: text }, b).then(function (res) { done(res); return res; }); },
+      onSave: function (text, b) { return U.send("matchReject", { asin: asin, url: c.url, reason: "", note: text }, b).then(function (res) { done(res); return res; }); }
+    });
   }
   function pickLine(asin, c) {
     var box = U.el("div", "pg-sm-pick");
@@ -110,6 +136,7 @@
     moneyLines(c).filter(function (line) { var planned = c.size !== undefined && c.size && c.size.ok; return (!scen || !/^(Buy Box|Lowest FBA)\b/.test(line)) && !(scen && planned && /^cost per item you sell/.test(line)); }).forEach(function (line) { box.appendChild(U.el("div", "muted small", line)); });
     if (scen) box.appendChild(scen);
     if (c.reason) box.appendChild(U.el("div", "muted small", c.reason));
+    { var pb = packBox(asin, c); if (pb) box.appendChild(pb); } // B-2634
     var acts = U.el("div", "pg-row");
     var ok = U.btn("Confirm", "mini-btn", function () { U.send("matchConfirm", { asin: asin, url: c.url }, ok).then(function (res) { U.say(res, said(res, "Saved")); }); });
     var why = reasonRow(asin, c);
@@ -122,7 +149,27 @@
     box.appendChild(why);
     return box;
   }
-  root.ShopperMatchBlock = { block: function (asin, m) {
+  // B-2636: the same words as lib/cheaper-alternate.js - "See 2 more · one at $9.97 per Amazon unit" when a hidden, size-passing, live listing costs less than #1
+  function unitCost(c) { var v = c && (c.bestVariant || c).cost; return v != null && v !== "" && isFinite(Number(v)) ? Number(v) : null; }
+  function seeMore(m, n) {
+    var shown = m && m.best ? unitCost(m.best) : null, low = null;
+    if (shown != null) (m.more || []).forEach(function (c) {
+      if (!c || !c.url || c.notSource || c.dead || !(c.size && c.size.ok === true)) return;
+      var v = unitCost(c); if (v != null && v < shown && (low == null || v < low)) low = v;
+    });
+    return "See " + n + " more" + (low != null ? " \u00B7 one at $" + low.toFixed(2) + " per Amazon unit" : "");
+  }
+  // B-2633: is a Reject box open in `scope` with a draft (focused or words typed)? The page redraw waits then.
+  function boxBusy(scope) {
+    if (!scope || !scope.querySelectorAll) return false;
+    var act = doc.activeElement, list = scope.querySelectorAll(".pg-rw-box");
+    for (var i = 0; i < list.length; i++) {
+      var ta = list[i].querySelector("textarea");
+      if (!list[i].hidden && ta && (act === ta || String(ta.value || "").trim())) return true;
+    }
+    return false;
+  }
+  root.ShopperMatchBlock = { boxBusy: boxBusy, whyBox: whyBox, block: function (asin, m) {
     if (!m) return null;
     var w = U.el("div", "pg-sm-block");
     if (m.status === "confirmed") { w.appendChild(U.el("div", "muted small", "Source saved - Shopper asks once on the first buy")); return w; }
@@ -142,7 +189,8 @@
     if (others.length) {
       var more = U.el("div", "pg-sm-more"); more.hidden = true;
       others.forEach(function (c) { more.appendChild(pickLine(asin, c)); });
-      var t = U.btn("See " + others.length + " more", "mini-btn", function () { more.hidden = !more.hidden; t.textContent = more.hidden ? "See " + others.length + " more" : "Hide"; });
+      var label = function () { return more.hidden ? seeMore(m, others.length) : "Hide"; }; // B-2636
+      var t = U.btn(label(), "mini-btn", function () { more.hidden = !more.hidden; t.textContent = label(); });
       w.appendChild(t); w.appendChild(more);
     }
     return w;
