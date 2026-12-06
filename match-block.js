@@ -26,6 +26,7 @@
     if (z.reason === "split-pack") return "Would need to open packs";
     if (z.reason === "unit-mismatch") return "Sizes cannot be compared";
     if (z.reason === "pack-check") return "Pack check - Amazon may be a multipack" + (z.why ? " (" + z.why + ")" : ""); // B-2634
+    if (z.reason === "variant-price") return "Price is for another size/count" + (z.why ? " (" + z.why + ")" : ""); // B-2650: the same words as lib/target-variant-guard.js VARIANT_PRICE_WORDS (a classic script cannot import; a test pins them equal)
     if (z.reason === "too-small") return "Too small: " + (z.have ? z.have.n : "?") + unitWords(z.have) + " vs " + (z.need ? z.need.n : "?") + unitWords(z.need);
     return "Size not checked";
   }
@@ -174,7 +175,7 @@
     var w = U.el("div", "pg-sm-block");
     if (m.status === "confirmed") { w.appendChild(U.el("div", "muted small", "Source saved - Shopper asks once on the first buy")); return w; }
     if (m.status === "searching") { w.appendChild(U.el("div", "muted small", "Looking for a source...")); return w; }
-    if (m.status === "capped") { w.appendChild(U.el("div", "muted small", "Auto-find is waiting for tomorrow (today's matches are used).")); return w; }
+    if (m.status === "capped") { w.appendChild(U.el("div", "muted small", m.unusable && m.why ? "Auto-find: " + m.why : "Auto-find is waiting for tomorrow (today's matches are used).")); return w; } // B-2644: an unusable-answer row says its own reason
     if (m.status === "nokey") { w.appendChild(U.el("div", "muted small", "Auto-find needs the Anthropic key in the Settings tab.")); return w; }
     if (m.status === "none") {
       w.appendChild(U.el("div", "muted small", "No source yet" + (m.why ? " - " + m.why : "")));

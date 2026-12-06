@@ -154,7 +154,7 @@
     S.sending = "";
     if (res.ok) {
       const r = res.result && res.result.remembered;
-      const said = r && r.ruleId ? " Remembered: always book \"" + r.key + "\" to " + code + " - " + (r.applied || 0) + " more line(s) re-booked." + (r.warning ? " Note: " + r.warning + "." : "")
+      const said = r && r.ruleId ? " Remembered: always book \"" + r.key + "\" to " + code + " - " + (r.applied || 0) + " more line(s) re-booked" + (r.moved > 0 ? ", " + r.moved + " earlier line(s) moved to " + code : "") + "." + (r.warning ? " Note: " + r.warning + "." : "")
         : r && (r.skipped || r.error) ? " Not remembered: " + String(r.skipped || r.error).replace(/^not remembered:\s*/i, "") + "." : "";
       S.notes[line.entryId] = { phase: "done", text: "Moved to " + code + "." + said, at: Date.now() };
       delete picked[line.entryId];

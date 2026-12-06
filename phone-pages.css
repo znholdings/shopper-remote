@@ -166,4 +166,6 @@
 .pg-ld-sizing { margin: 6px 0; padding: 6px 8px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm, 6px); overflow-wrap: anywhere; }
 .pg-ld-sizing > summary { cursor: pointer; }
 .pg-ld-sizing-lot { padding-left: 10px; }
+/* B-2597 (rest): the origin pill on a Tracked Lead card that came from the new-source intake */
+.pg-origin { display: inline-block; max-width: 100%; background: var(--s-accent-bg); color: var(--s-accent); border-radius: var(--s-r-pill); padding: 0 8px; font-size: var(--s-t1); font-weight: 800; white-space: nowrap; }
 [hidden] { display: none !important; }

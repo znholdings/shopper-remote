@@ -180,6 +180,7 @@
     s.appendChild(count);
     if (L.sizeWaiting) s.appendChild(U.el("p", "muted small", L.sizeWaiting + " waiting for a size check.")); // B-2238
     if (L.intakeHeld) s.appendChild(U.el("p", "muted small", L.intakeHeld + " more new-source leads are held for later days.")); // B-2597
+    if (L.intakeOn) s.appendChild(U.el("p", "muted small", "New-source leads: " + ["sibling", "brand", "history"].map(function (o) { return ORIGIN_WORD[o] + " " + (L.intakeOn[o] ? "on" : "off"); }).join(" · ") + ". Switch them in Settings → Sourcing.")); // B-2597 (rest)
     if (L.hiddenGating) s.appendChild(U.el("p", "muted small", L.hiddenGating + " more are hidden: Amazon would not say whether you are gated. Shopper asks Amazon again each morning (up to 100 a day)."));
     s.appendChild(holder);
     tabBtn = pane.querySelector("[data-leads-tab]");

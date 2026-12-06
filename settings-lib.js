@@ -217,6 +217,7 @@ __m["walmart-vacation-days.js"] = { VACATION_PREHOLD_DAYS, VACATION_MAX_RANGE_DA
 //   pair    a second storage key written with this one (the spending goal and the time it was set)
 //   def     the value a control shows while the key is absent (B-2169: a setting that is on until Zach turns it off)
 //   seg     true = an enum of five choices still draws as segmented buttons on the phone (up to four always do; B-2439)
+//   (a phone control on an object field may carry its own `def`, shown while that field is absent - B-2597)
 //   phone   true = one control for the whole value; [{ path, label, kind, ... }] = controls on fields of an object ("a.b" = nested);
 //           absent = not on the phone (secrets never are)
 const SETTINGS_ROW = "settings";
@@ -335,7 +336,12 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   S({ key: "shopperCompLimitsMove", group: "sourcing", label: "Competitors: the 7 to 25 sellers / 300 to 500 tokens move (marker)", kind: "object" }), // B-2221 review: shared, so a role switch or a not-yet-updated computer cannot re-run or hide it
   S({ key: "shopperLeadKeepaDailyCap", group: "sourcing", label: "Keepa tokens a day for Tracked Leads", kind: "number", min: 50, max: 3000, step: 10 }), // B-2103 (v2.0.162)
   // B-2597 (v2.0.236): new-source leads (sibling / brand / history) - which sources run, how many the Leads view shows a day, how many of Auto-find's 150 daily searches they may use
-  S({ key: "shopperLeadIntakeOn", group: "sourcing", label: "New-source leads: which sources are on (sibling / brand / history)", kind: "object" }), // { sibling:false, brand:false, history:true } when absent (lib/lead-intake.js liOn)
+  // B-2597 (rest): sibling is ON until switched off (the 12/05 probe passed) - a field Zach never set means the default (lib/lead-intake.js LI_ON_DEFAULT), so each control carries its own `def`
+  S({ key: "shopperLeadIntakeOn", group: "sourcing", label: "New-source leads: which sources are on (sibling / brand / history)", kind: "object", phone: [
+    { path: "sibling", label: "New-source leads: Sibling of your source (another pack size of an item in your Source Database)", kind: "bool", def: true },
+    { path: "brand", label: "New-source leads: Your brand (other products of brands you already sell)", kind: "bool", def: false },
+    { path: "history", label: "New-source leads: Your history (past buys whose price or sellers changed)", kind: "bool", def: true },
+  ] }), // { sibling:true, brand:false, history:true } when absent (lib/lead-intake.js liOn)
   S({ key: "shopperLeadIntakeShowPerDay", group: "sourcing", label: "New-source leads shown a day (the rest are held)", kind: "number", min: 0, max: 50, step: 1, def: 10 }),
   S({ key: "shopperLeadIntakeSearchesPerDay", group: "sourcing", label: "Auto-find searches a day for new-source leads (of 150)", kind: "number", min: 0, max: 150, step: 5, def: 40 }),
   S({ key: "shopperLeadTestDays", group: "sourcing", label: "First buy: days of sales for a new lead", kind: "number", min: 7, max: 30, step: 1 }), // B-2289

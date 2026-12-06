@@ -84,9 +84,10 @@
   }
   function controlValue(spec, ctl) {
     const v = entryValue(spec);
-    if (v === undefined || v === null) return ctl.path ? undefined : spec.def; // B-2169: a setting on until turned off shows on
+    if (v === undefined || v === null) return ctl.path ? ctl.def : spec.def; // B-2169: a setting on until turned off shows on (B-2597: a field of an object has its own def)
     if (spec.pair) return isObj(v) ? v.goal : undefined;
-    return getPath(v, ctl.path || "");
+    const got = getPath(v, ctl.path || "");
+    return got === undefined && ctl.path ? ctl.def : got;
   }
 
   function syncLines() {

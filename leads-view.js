@@ -8,6 +8,7 @@
   var pane = doc.getElementById("leadsPane");
   if (!P || !pane) return;
   var U = P.ui;
+  var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (plain script, no imports)
   if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { leadsAdd: "Tracked Leads: add", leadsSetCost: "Tracked Leads: cost", leadsSetSalePrice: "Tracked Leads: sale price", leadsUntrack: "Tracked Leads: untrack", leadsSendToBuylist: "Tracked Leads: send to Buylist", leadsUnarchive: "Tracked Leads: unarchive", leadsRefreshNow: "Tracked Leads: refresh now", leadsSetOfferFlags: "Tracked Leads: batteries / dangerous goods", leadsOfferQuestions: "Tracked Leads: ask Amazon about batteries / dangerous goods", newSkuOosRetry: "New SKUs Out of Stock: try again", newSkuOosRemove: "New SKUs Out of Stock: remove" });
 
   var data = null;
@@ -249,6 +250,7 @@
     if ((r.tags || []).indexOf("Generic brand") >= 0) band.appendChild(U.el("div", "pg-brandwarn", "⚠ Generic brand on Amazon")); // B-2410: loud, first on the card
     var t = U.el("div", "pg-ld-title");
     if (r.score != null) t.appendChild(U.el("b", "pg-cp-score", r.score + " "));
+    if (ORIGIN_WORD[r.origin]) { var og = U.el("span", "pg-origin", ORIGIN_WORD[r.origin]); og.setAttribute("data-nosearch", "1"); t.appendChild(og); t.appendChild(doc.createTextNode(" ")); } // B-2597 (rest): the origin pill of a lead-intake lead
     if (r.outcome && r.outcome.text) { var oc = U.el("span", "oc-tag" + (r.outcome.thin ? " is-thin" : "") + (r.outcome.tested ? "" : " is-untested"), r.outcome.text); oc.title = r.outcome.hover || ""; oc.setAttribute("data-nosearch", "1"); t.appendChild(oc); t.appendChild(doc.createTextNode(" ")); } // B-2604: the learned-guess tag, shown beside the score
     t.appendChild(doc.createTextNode(String(r.title || r.asin)));
     band.appendChild(t);

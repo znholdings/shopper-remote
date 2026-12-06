@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.241";
+const APP_BUILD = "v2.0.242";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -359,6 +359,9 @@ async function pollCommandOutcomes() {
       if (SW && (pending.name === "start" || pending.name === "resumeSaved")) SW.afterDone({ label, result: row.result, targetId: pending.targetId || "", sentAt: pending.at, fromId: deviceId });
       // B-1999 (v2.0.151): a Pause / Abort that went on to the other computer says where it went (the computer's page says it too).
       if ((pending.name === "pause" || pending.name === "abort") && row.result && row.result.sentToOther && row.result.reason) toast(`${label}: ${String(row.result.reason).slice(0, 300)}`);
+    } else if (row.status !== "pending" && pending.name === "markNotBought" && ((row.result && row.result.settled === true) || /booked as bought, not failed \(B-2641\)\.$/.test(String(row.reason || "")))) {
+      // B-2641: Not bought found the order's confirmation mail and booked the line - that is good news, not a failure
+      toast(String((row.result && row.result.reason) || row.reason), true);
     } else if (fmt) {
       toast(fmt(label, row.reason), true);
       if (pending.name === "start" && self.ShopperQueuePreview) self.ShopperQueuePreview.refresh({ tapped: true }); // B-1936: a refused Start re-reads the buy lines
