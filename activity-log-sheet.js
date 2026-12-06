@@ -119,15 +119,19 @@
     var row = mk("div", "pn-actlog");
     var b = mk("button", "pn-actlog-btn");
     b.type = "button";
+    b.setAttribute("aria-label", "Activity log");
     b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' + LOG_PATH + "</svg>";
-    b.appendChild(mk("span", "pn-actlog-label", "Activity log"));
+    b.appendChild(mk("span", "pn-actlog-label", "Log"));
     b.addEventListener("click", function () {
       if (root.ShopperPhoneNav && typeof root.ShopperPhoneNav.close === "function") root.ShopperPhoneNav.close();
       open();
     });
     row.appendChild(b);
+    // B-2659: the button is the first of the footer's one row of icon buttons (the wrapper is display: contents).
+    var strip = nav.querySelector(".pn-foot .app-footer");
     var foot = nav.querySelector(".pn-foot");
-    if (foot) nav.insertBefore(row, foot); else nav.appendChild(row);
+    if (strip) strip.insertBefore(row, strip.firstChild);
+    else if (foot) nav.insertBefore(row, foot); else nav.appendChild(row);
   }
 
   addButton();

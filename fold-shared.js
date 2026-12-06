@@ -155,8 +155,10 @@
     const o = opts || {};
     const key = o.key;
     if (!key) return null;
-    const head = Array.prototype.find.call(sec.children, (c) => c.tagName === "H3");
+    // B-2658: opts.head = a direct child of sec (a head ROW holding the h3 + its buttons/chips); the default stays "the first h3 child".
+    const head = o.head && o.head.parentNode === sec ? o.head : Array.prototype.find.call(sec.children, (c) => c.tagName === "H3");
     if (!head) return null;
+    const title = head.tagName === "H3" ? head : head.querySelector("h3") || head;
     if (!sec.classList.contains("s55-sec")) sec.classList.add("s55-sec");
     if (sec.dataset.sfold !== key) sec.dataset.sfold = key;
     const d = o.defaultOpen ? "1" : "0";
@@ -164,7 +166,11 @@
     if (!head.classList.contains("s55-head")) head.classList.add("s55-head");
     if (o.count != null) {
       let c = head.querySelector(".sfold-count");
-      if (!c) { c = node("span", "count sfold-count"); head.insertBefore(c, head.querySelector(".s55-toggle")); }
+      if (!c) {
+        c = node("span", "count sfold-count");
+        if (title === head) head.insertBefore(c, head.querySelector(".s55-toggle"));
+        else title.appendChild(c);
+      }
       const t = String(o.count);
       if (c.textContent !== t) c.textContent = t;
     }
@@ -185,7 +191,7 @@
     if (tog) {
       if (tog.getAttribute("aria-expanded") !== String(open)) tog.setAttribute("aria-expanded", String(open));
       const h = sec.querySelector(".s55-head");
-      const label = (open ? "Close " : "Open ") + String((h && h.firstChild && h.firstChild.textContent) || "section").trim();
+      const label = (open ? "Close " : "Open ") + String((h && (h.querySelector("h3") || h).firstChild && (h.querySelector("h3") || h).firstChild.textContent) || "section").trim();
       if (tog.getAttribute("aria-label") !== label) tog.setAttribute("aria-label", label);
     }
   }

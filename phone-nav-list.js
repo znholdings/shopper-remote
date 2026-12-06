@@ -60,7 +60,9 @@
   function icon(name) {
     var wrap = el("span", "pn-gicon");
     try {
-      var d = new DOMParser().parseFromString(SPEC.icon(name, 20), "image/svg+xml");
+      // B-2659: the svg text has no xmlns, so XML parsing made a null-namespace <svg> that the HTML page draws as an unknown, zero-size element - add it.
+      var raw = String(SPEC.icon(name, 20)).replace(/^<svg\s/, '<svg xmlns="http://www.w3.org/2000/svg" ');
+      var d = new DOMParser().parseFromString(raw, "image/svg+xml");
       if (d && d.documentElement && d.documentElement.nodeName === "svg") wrap.appendChild(doc.importNode(d.documentElement, true));
     } catch (e) { /* no icon is fine */ }
     return wrap;
@@ -85,23 +87,14 @@
 
   function pageRow(item, key) {
     var entry = entryOf(key);
-    var b = el("button", "tab pn-sub" + (entry.also ? " pn-also" : "") + (entry.desktop ? " pn-desktop" : ""));
+    var b = el("button", "tab pn-sub");
     b.type = "button";
-    if (entry.id && !entry.desktop) b.id = entry.id;
+    if (entry.id) b.id = entry.id;
     b.setAttribute("data-nav-key", key);
     if (entry.tab) b.setAttribute("data-tab", entry.tab);
     if (entry.hash) b.setAttribute("data-hash", entry.hash);
     if (entry.also) b.setAttribute("data-also", "1");
     b.appendChild(el("span", "tab-label", entry.label || item.label));
-    if (entry.also) b.appendChild(el("span", "pn-alias", "also"));
-    if (entry.desktop) {
-      b.title = "On the computer only";
-      b.addEventListener("click", function () {
-        if (root.ShopperRemote && root.ShopperRemote.toast) root.ShopperRemote.toast("On the computer only");
-        else if (typeof root.toast === "function") root.toast("On the computer only");
-      });
-      return b;
-    }
     // app.js (and packing-view.js) already wire the legacy buttons' own switch; the others, and any follow-up step, are wired here.
     if (!entry.legacy || entry.post) {
       b.addEventListener("click", function () {
@@ -116,7 +109,7 @@
     list.textContent = "";
     var seen = Object.create(null);
     SPEC.NAV.forEach(function (g) {
-      var grp = el("div", "pn-group is-open" + (g.single ? " pn-single" : ""));
+      var grp = el("div", "pn-group" + (g.single ? " pn-single" : "")); // B-2659: groups start closed; setActive opens the current page's group
       grp.setAttribute("data-nav-group", g.group);
       grp.setAttribute("data-nav-badge", g.badge != null ? g.badge : g.group);
       if (g.single) {
@@ -133,22 +126,21 @@
       }
       var head = el("button", "pn-group-head");
       head.type = "button";
-      head.setAttribute("aria-expanded", "true");
+      head.setAttribute("aria-expanded", "false");
       head.appendChild(icon(g.icon));
       head.appendChild(el("span", "pn-group-label", g.label));
       head.appendChild(el("span", "pn-badge"));
-      head.addEventListener("click", function () {
-        var open = !grp.classList.contains("is-open");
-        grp.classList.toggle("is-open", open);
-        head.setAttribute("aria-expanded", open ? "true" : "false");
-      });
+      head.appendChild(el("span", "pn-chev"));
+      head.addEventListener("click", function () { setOpenGroup(grp, !grp.classList.contains("is-open")); });
       var items = el("div", "pn-items");
+      var computerOnly = [];
       grp.appendChild(head);
       grp.appendChild(items);
       g.items.forEach(function (item) {
         var key = keyOf(item);
         seen[key] = true;
         if (entryOf(key).merged) return; // B-2285 item 2b: reachable through the one "On the computer" row
+        if (entryOf(key).desktop) { computerOnly.push(item.label); return; } // B-2659: listed in the one "On the computer only" row below
         items.appendChild(pageRow(item, key));
       });
       if (g.group === "buy") {
@@ -160,10 +152,51 @@
           items.appendChild(pageRow({ label: label, path: path }, key));
         });
       }
+      if (computerOnly.length) items.appendChild(computerRow(computerOnly));
       list.appendChild(grp);
     });
     var run = list.querySelector("#tabRun");
     if (run) run.classList.add("active");
+    resync();
+  }
+
+  // B-2659: group fold state lives in memory only (no stored key). setOpenGroup flips one group; resync() = "only the current page's group open".
+  function setOpenGroup(grp, open) {
+    grp.classList.toggle("is-open", open);
+    var h = grp.querySelector(".pn-group-head");
+    if (h) h.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function groupOfTab(t) { return t && t.closest ? t.closest(".pn-group") : null; }
+  function resync() {
+    var cur = groupOfTab(list.querySelector(".tab.active"));
+    var groups = list.querySelectorAll(".pn-group");
+    for (var i = 0; i < groups.length; i++) setOpenGroup(groups[i], groups[i] === cur);
+  }
+
+  // B-2659: ONE row (not a .tab - phone-nav.js closes the drawer on any .tab tap) that opens a small sheet naming the laptop-only pages.
+  function computerRow(names) {
+    var b = el("button", "pn-comp-row");
+    b.type = "button";
+    b.appendChild(el("span", "pn-comp-label", "On the computer only"));
+    b.addEventListener("click", function () {
+      if (doc.querySelector(".pn-comp-sheet")) return;
+      var sheet = el("div", "pn-comp-sheet");
+      sheet.setAttribute("role", "dialog");
+      var scrim = el("div", "pn-comp-scrim");
+      var card = el("div", "pn-comp-card");
+      card.appendChild(el("div", "pn-comp-names", names.join(" \u00b7 ")));
+      card.appendChild(el("div", "pn-comp-note", "Open these on the computer."));
+      var ok = el("button", "pn-comp-ok", "OK");
+      ok.type = "button";
+      var shut = function () { if (sheet.parentNode) sheet.parentNode.removeChild(sheet); };
+      ok.addEventListener("click", shut);
+      scrim.addEventListener("click", shut);
+      card.appendChild(ok);
+      sheet.appendChild(scrim);
+      sheet.appendChild(card);
+      doc.body.appendChild(sheet);
+    });
+    return b;
   }
 
   function setActive(which) {
@@ -175,6 +208,11 @@
       if (on) done = true;
       t.classList.toggle("active", on);
     }
+    // B-2659: open the group holding the page (a group Zach opened stays open); with the drawer shut, only that group is open.
+    var cur = groupOfTab(list.querySelector(".tab.active"));
+    if (!cur) { for (var j = 0; j < all.length; j++) if (all[j].getAttribute("data-tab") === which) { cur = groupOfTab(all[j]); break; } }
+    if (!doc.body.classList.contains("pn-open")) resync();
+    if (cur) setOpenGroup(cur, true);
   }
 
   function badges(byGroup) {
@@ -200,5 +238,5 @@
   }
 
   build();
-  root.ShopperPhoneNavList = Object.freeze({ build: build, setActive: setActive, badges: badges, PHONE_TABS: PHONE_TABS, entries: entries });
+  root.ShopperPhoneNavList = Object.freeze({ build: build, resync: resync, setActive: setActive, badges: badges, PHONE_TABS: PHONE_TABS, entries: entries });
 })(self);

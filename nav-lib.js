@@ -41,9 +41,9 @@
       // The Settings children share id "setup"; only the setup.html ones carry the open message (the others open by URL).
       { id: "setup", label: "Accounts", path: "setup/setup.html", hash: "accounts", open: "SHOPPER_OPEN_SETUP", quick: true },
       { id: "setup", label: "Buying", path: "setup/setup.html", hash: "buying", open: "SHOPPER_OPEN_SETUP" },
-      { id: "setup", label: "Pipeline", path: "setup/setup.html", hash: "pipeline", open: "SHOPPER_OPEN_SETUP" },
+      { id: "setup", label: "Pipeline settings", path: "setup/setup.html", hash: "pipeline", open: "SHOPPER_OPEN_SETUP" },
       { id: "setup", label: "Shipping & boxes", path: "setup/shipping.html" },
-      { id: "setup", label: "Books", path: "books/rules.html" },
+      { id: "setup", label: "Books rules", path: "books/rules.html" },
       { id: "setup", label: "FBA charts", path: "amazon/settings.html" },
       { id: "setup", label: "Phone remote", path: "setup/setup.html", hash: "phone", open: "SHOPPER_OPEN_SETUP" },
       { id: "setup", label: "Labels", path: "setup/setup.html", hash: "labels", open: "SHOPPER_OPEN_SETUP" },

@@ -51,6 +51,8 @@
     if (on === isOpen()) return false;
     if (on && !canOpen()) return false;
     doc.body.classList.toggle(OPEN, on);
+    // B-2659: closing the drawer folds it back to "only the current page's group open".
+    if (!on && self.ShopperPhoneNavList && self.ShopperPhoneNavList.resync) self.ShopperPhoneNavList.resync();
     burger.setAttribute("aria-expanded", on ? "true" : "false");
     nav.setAttribute("aria-hidden", on ? "false" : "true");
     if (on) {

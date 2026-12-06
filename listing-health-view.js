@@ -482,10 +482,13 @@
     box.hidden = !data;
     if (!data) return;
     const roff = el("section", "lhm-card");
+    roff.dataset.lhm = "roff"; // B-2658: the fold finds each section by this
     const roffShown = drawRepricingOff(roff, data.repricingOff); // B-2215
     const aged = el("section", "lhm-card");
+    aged.dataset.lhm = "aged";
     drawAged(aged, data.aged);
     const ns = el("section", "lhm-card");
+    ns.dataset.lhm = "nosales";
     if (data.base) drawNoSales(ns, data);
     if (roffShown) box.append(roff);
     box.append(aged, ns);

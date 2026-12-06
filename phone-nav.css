@@ -53,9 +53,6 @@ body.pn-open .pn-drawer { transform: none; visibility: visible; transition: tran
 .pn-drawer .pn-list .tab.active { background: var(--s-accent-bg); color: var(--s-accent); }
 .pn-drawer .pn-list .tab-icon { display: block; flex: none; }
 .pn-drawer .pn-list .tab-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* The phone's old short name (Run, Stock, Ship) - the name the top bar shows. */
-.pn-drawer .pn-alias { flex: none; font-size: 11px; font-weight: 600; color: var(--s-text-faint); }
-.pn-drawer .pn-list .tab.active .pn-alias { color: inherit; opacity: .75; }
 .pn-foot { padding: 8px 18px 12px; border-top: 1px solid var(--s-line-soft); }
 .pn-version { font-size: 11px; color: var(--s-text-faint); }
 
@@ -75,7 +72,6 @@ body.pn-open .pn-drawer { transform: none; visibility: visible; transition: tran
 :root[data-theme="retro"] .pn-drawer .pn-list .tab { font-family: var(--s-pixel) !important; font-weight: 400; font-size: var(--rt-label) !important; line-height: 1.4 !important; text-transform: uppercase; color: var(--s-console-ink); box-shadow: none !important; border: 0 !important; border-radius: 0; }
 :root[data-theme="retro"] .pn-drawer .pn-list .tab.active { background: var(--s-accent); color: var(--s-on-accent); }
 :root[data-theme="retro"] .pn-drawer .pn-list .tab-label { font-size: var(--rt-label) !important; }
-:root[data-theme="retro"] .pn-drawer .pn-alias { font-family: var(--s-pixel) !important; font-size: var(--rt-cap) !important; color: var(--s-console-muted); }
 :root[data-theme="retro"] .pn-drawer .pn-foot { border-top-color: var(--s-n4); }
 :root[data-theme="retro"] .pn-drawer .pn-version { color: var(--s-console-muted); font-size: var(--rt-cap) !important; }
 :root[data-theme="retro"] body.pn-float .pn-burger { background: var(--s-console) !important; color: var(--s-console-ink) !important; border: 2px solid var(--s-n7) !important; border-radius: 0; }
@@ -84,11 +80,12 @@ body.pn-open .pn-drawer { transform: none; visibility: visible; transition: tran
 .pn-group { display: flex; flex-direction: column; gap: 2px; }
 .pn-group + .pn-group { margin-top: 6px; }
 .pn-group-head {
-  flex: none; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: 0; padding: 0 10px;
+  flex: none; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 0 10px;
   border: 0; border-radius: var(--s-r-sm); background: transparent; box-shadow: none;
-  color: var(--s-text-muted); font: 700 12px/1.2 var(--s-font); letter-spacing: .06em; text-transform: uppercase; text-align: left; cursor: pointer;
+  color: var(--s-text-2); font: 600 15px/1.2 var(--s-font); text-align: left; cursor: pointer;
 }
 .pn-group-head .pn-gicon { display: inline-flex; flex: none; }
+.pn-group-head .pn-gicon svg, .pn-drawer .pn-list .tab .pn-gicon svg { display: block; width: 20px; height: 20px; flex: none; }
 .pn-group-head .pn-group-label { flex: 1 1 auto; min-width: 0; }
 .pn-group .pn-badge { flex: none; margin-left: auto; padding: 0 7px; border-radius: 999px; background: var(--s-accent-bg); color: var(--s-accent); font: 700 12px/18px var(--s-font); letter-spacing: 0; text-transform: none; }
 .pn-group .pn-badge:empty { display: none; }
@@ -96,11 +93,28 @@ body.pn-open .pn-drawer { transform: none; visibility: visible; transition: tran
 .pn-group:not(.is-open) .pn-items { display: none; }
 .pn-drawer .pn-list .tab.pn-sub { padding-left: 34px; }
 /* B-2126 (v2.0.166): a one-page group (Pipeline) is one row - icon, name, count - at the group headers' edge and height. */
-.pn-drawer .pn-list .pn-single .tab { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; color: var(--s-text-muted); font: 700 12px/1.2 var(--s-font); letter-spacing: .06em; text-transform: uppercase; }
-.pn-drawer .pn-list .pn-single .tab.active { color: var(--s-accent); }
-.pn-drawer .pn-list .pn-single .tab .pn-gicon { display: inline-flex; flex: none; }
+.pn-drawer .pn-list .tab .pn-gicon { display: inline-flex; flex: none; }
 .pn-drawer .pn-list .pn-single .tab .tab-label { flex: 1 1 auto; min-width: 0; text-align: left; }
-.pn-drawer .pn-list .tab.pn-also { font-size: 13px; font-weight: 500; color: var(--s-text-muted); }
-.pn-drawer .pn-list .tab.pn-desktop { opacity: .55; }
+
+
+/* B-2659: chevron on a group head, the one "On the computer only" row + its sheet, the one-row footer. */
+.pn-chev { flex: none; width: 7px; height: 7px; margin: 0 4px 0 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .55; transform: rotate(-45deg); transition: transform .15s; }
+.pn-group.is-open > .pn-group-head .pn-chev { transform: rotate(45deg); }
+.pn-comp-row { flex: none; display: flex; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 0 10px 0 34px; border: 0; border-radius: var(--s-r-sm); background: transparent; box-shadow: none; color: var(--s-text-muted); font: 500 15px/1.2 var(--s-font); text-align: left; cursor: pointer; }
+.pn-comp-sheet { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: flex-end; justify-content: center; }
+.pn-comp-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.4); }
+.pn-comp-card { position: relative; box-sizing: border-box; width: min(360px, 100%); margin: 0 0 12px; padding: 16px; border-radius: var(--s-r-md, 12px); background: var(--s-surface); color: var(--s-text); box-shadow: var(--s-elev-2); font-family: var(--s-font); }
+.pn-comp-names { font: 700 15px/1.4 var(--s-font); }
+.pn-comp-note { margin: 4px 0 12px; font: 400 13px/1.4 var(--s-font); color: var(--s-text-muted); }
+.pn-comp-ok { display: block; width: 100%; min-height: 44px; border: 0; border-radius: var(--s-r-sm); background: var(--s-accent-bg); color: var(--s-accent); font: 700 15px/1 var(--s-font); cursor: pointer; }
+.pn-foot .app-footer { display: flex; flex-wrap: nowrap; gap: 4px; align-items: stretch; margin: 0 0 6px; }
+.pn-foot .app-footer [hidden] { display: none !important; }
+.pn-foot .app-footer .pn-actlog { display: contents; }
+.pn-foot .app-footer .ghost-btn, .pn-foot .app-footer .pn-actlog-btn { flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 0; border: 0; border-radius: var(--s-r-sm); background: transparent; color: var(--s-text-muted); font: 600 10px/1.1 var(--s-font); text-align: center; white-space: nowrap; }
+.pn-foot .app-footer .ghost-btn svg, .pn-foot .app-footer .pn-actlog-btn svg { flex: none; width: 20px; height: 20px; }
+.pn-foot .app-footer .ghost-btn.active { color: var(--s-accent); }
+.pn-foot .app-footer .pn-flabel, .pn-foot .app-footer .pn-actlog-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pn-foot { padding: 6px 8px 10px; }
+.pn-version { display: block; text-align: center; }
 
 [hidden] { display: none !important; }

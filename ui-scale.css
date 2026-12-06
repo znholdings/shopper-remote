@@ -19,7 +19,7 @@
     .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
     .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
     .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
-    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .pn-comp-row, .pn-comp-ok, .inv-search-clear, .pk-sheet-x,
     .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
     .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
     .bs-shot
@@ -33,7 +33,7 @@
     .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
     .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
     .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
-    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .pn-comp-row, .pn-comp-ok, .inv-search-clear, .pk-sheet-x,
     .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
     .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
     .bs-shot
@@ -49,7 +49,7 @@
     .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
     .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
     .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
-    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .pn-comp-row, .pn-comp-ok, .inv-search-clear, .pk-sheet-x,
     .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
     .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
     .bs-shot
@@ -63,7 +63,7 @@
     .score-handle, .pp-pencil, .pp-search-clear, .src-search-clear, .pp-order-more, .pp-order-link, .copy-asin-btn, .fba-notes-btn,
     .s-stat, .start-btn-fun, .setup-nav-btn, .gl-more, .bka-icon, .stg-seg-btn, .s-ask-icon, .rc-btn,
     .rc-x, .pr-x, .pr-move, .pr-remove, .prp-move, .als-x, .als-new, .pn-actlog-btn,
-    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .inv-search-clear, .pk-sheet-x,
+    .inv-pk-btn, .mp-row-btn, .s55-toggle, .s55-arr-toggle, .pn-close, .pn-group-head, .pn-comp-row, .pn-comp-ok, .inv-search-clear, .pk-sheet-x,
     .ny-snooze-opt, .pk-prod, .bk-acct-link, .qty-gear, .bl-more-toggle, .bl-ignored-toggle, .bl-cheaper-go, .bl-cheaper-no,
     .pp-orders-toggle, .s-alog-x, .s-alog-new, .bl-stage-btn, .sfold-toggle, .wz-rail-row, .rc-badge-x, .snap-default-pin,
     .bs-shot

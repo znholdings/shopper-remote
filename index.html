@@ -143,10 +143,10 @@
       <!-- P-58: sounds have to be armed by a real tap - iOS blocks audio
            playback that is not the direct result of a user gesture, the same
            class of silent failure P-34 hit with notification permission. -->
-      <button id="soundBtn" class="ghost-btn">Sounds: off</button>
-      <button id="refreshBtn" class="ghost-btn">Refresh</button>
-      <button id="reloadBtn" class="ghost-btn">Reload app</button>
-      <button id="signOutBtn" class="ghost-btn" hidden>Sign out</button>
+      <button id="soundBtn" class="ghost-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span class="pn-flabel">Sound off</span></button>
+      <button id="refreshBtn" class="ghost-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span class="pn-flabel">Refresh</span></button>
+      <button id="reloadBtn" class="ghost-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M12 17h.01"/></svg><span class="pn-flabel">Reload</span></button>
+      <button id="signOutBtn" class="ghost-btn" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg><span class="pn-flabel">Sign out</span></button>
       <span id="buildStamp" class="build-stamp" hidden></span>
     </div><span id="pnBuild" class="pn-version"></span></div>
       </nav>
@@ -655,6 +655,7 @@
   <script src="box-outbox.js"></script>
   <!-- B-765 (v2.0.8): cashflow-lib.js is GENERATED from lib/s-chart.js (test/_cashflow-bundle.mjs). -->
   <script src="cashflow-lib.js"></script>
+  <script src="disbursement-view.js"></script><!-- B-2657: the Disbursement card (before cashflow-view.js calls it) -->
   <script src="cashflow-view.js"></script>
   <script src="margin-view.js"></script><!-- B-2397 (v2.0.210): the Margin view in the Cash tab -->
   <script src="goal-view.js"></script><!-- B-2560 (v2.0.232): the Goal view in the Cash tab -->

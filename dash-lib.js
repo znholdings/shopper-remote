@@ -1521,7 +1521,7 @@ function dailyOverview(input = {}) {
     title: "Cash",
     rows: bank.concat([
       { label: "Virtual Bank", value: vb == null ? NR : money2(vb), dir: vb != null && vb < 0 ? "down" : "flat" },
-    ], po.rows, [
+    ], i.disburse && i.disburse.value ? [{ label: "Disburse tonight", value: String(i.disburse.value), sub: i.disburse.sub ? String(i.disburse.sub) : "after 7 PM", dir: "flat" }] : [], po.rows, [ // B-2657: the phone Home's "Disburse tonight: $X" (Main's forecast), beside the payout rows
       { label: "Est. Amazon payout yesterday", value: payY == null ? NR : money2(payY) },
       { label: "Amazon payout, next 30 days", value: pay ? money0(pay.total) : NR, sub: pay ? `projected · ${money0(pay.low)} to ${money0(pay.high)}` : "" },
     ]),

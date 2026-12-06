@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.243";
+const APP_BUILD = "v2.0.244";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2525,7 +2525,9 @@ function playSound(kind) {
 
 function renderSoundButton() {
   if (!els.soundBtn) return;
-  els.soundBtn.textContent = soundsOn ? "Sounds: on" : "Sounds: off";
+  const lab = els.soundBtn.querySelector(".pn-flabel"); // B-2659: the drawer footer button is an icon + a short label
+  if (lab) lab.textContent = soundsOn ? "Sound on" : "Sound off";
+  else els.soundBtn.textContent = soundsOn ? "Sounds: on" : "Sounds: off";
   els.soundBtn.classList.toggle("active", soundsOn);
 }
 
@@ -3991,6 +3993,7 @@ function renderDashboard(d, p) {
       payoutNext30: ex.cash && ex.cash.payoutNext30 ? ex.cash.payoutNext30 : null,
       matchScore: ex.matchScore || null, // B-2107
       payoutNext: ex.payoutNext || null, // B-1268 (v2.0.74): Amazon's open settlement
+      disburse: ex.disburse || null, // B-2657: "Disburse tonight: $X" (Main's disbursement forecast)
       arrivalsToday: d.pipeline.available ? d.pipeline.arrivalsToday : null,
       overdue: arrCounts ? arrCounts.overdue : null,
     },

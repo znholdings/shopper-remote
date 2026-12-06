@@ -329,14 +329,22 @@
     if (!d || !d.rows || !d.rows.length) {
       box.append(el("p", "muted", d && d.readAt ? "Nothing below min right now." : ""));
     } else {
-      for (const r of d.rows) box.append(card(r));
+      // B-2658: the cards are drawn EXACTLY as before (card(r)); only a section header (fold) goes above the list.
+      const bsec = el("section", "bmm-sec");
+      bsec.dataset.bmm = "below";
+      bsec.append(el("h3", "ai-h2", "Below min"));
+      for (const r of d.rows) bsec.append(card(r));
+      box.append(bsec);
     }
     if (d && d.recent && d.recent.length) {
       const ul = el("ul", "muted small bmm-recent");
       // B-1199 (v2.0.68): a max / strategy send names what it changed (words);
       // a min-only change (or an older laptop without words) keeps "min -> $x".
       for (const h of d.recent) ul.append(el("li", null, `${h.asin} ${h.words || ("min -> " + money(h.newMin))}: ${h.result}`));
-      box.append(el("h3", "ai-h2", "Recent changes"), ul);
+      const rsec = el("section", "bmm-sec");
+      rsec.dataset.bmm = "recent";
+      rsec.append(el("h3", "ai-h2", "Recent changes"), ul);
+      box.append(rsec);
     }
     renderSend();
   }

@@ -59,8 +59,9 @@
     }
     return box;
   }
-  function card(title, head) {
+  function card(title, head, key) {
     const c = el("section", "cfm-card");
+    if (key) c.dataset.cfmKey = key; // B-2658: a fixed fold key (a rename keeps it)
     const h = el("div", "cfm-card-head");
     h.append(el("h3", "cfm-h", title));
     if (head) h.append(head);
@@ -122,7 +123,7 @@
   }
 
   function dailyCard(m) {
-    const c = card("Day by day", tabs("cfmSeries", [["sales", "Sales"], ["payout", "Est. payout"], ["spend", "Spend"], ["netProfit", "Net profit"]], view.series, (v) => { view.series = v; saveView(); draw(true); }));
+    const c = card("Day by day", tabs("cfmSeries", [["sales", "Sales"], ["payout", "Est. payout"], ["spend", "Spend"], ["netProfit", "Net profit"]], view.series, (v) => { view.series = v; saveView(); draw(true); }), "cash:daily");
     const s = m.daily && m.daily[view.series];
     if (!s) { c.append(empty(view.series === "spend" ? "All Orders spend could not be read." : "No Sellerboard days yet.")); return { c }; }
     const box = chartBox("cfmDaily");
@@ -131,7 +132,7 @@
   }
 
   function projCard(m) {
-    const c = card("Projection", tabs("cfmProjSeries", [["sales", "Sales"], ["payout", "Est. payout"]], view.proj, (v) => { view.proj = v; saveView(); draw(true); }));
+    const c = card("Projection", tabs("cfmProjSeries", [["sales", "Sales"], ["payout", "Est. payout"]], view.proj, (v) => { view.proj = v; saveView(); draw(true); }), "cash:projection");
     const p = m.proj && m.proj[view.proj];
     if (!p || !p.ok) { c.append(empty((p && p.text) || "No Sellerboard days yet.")); return { c }; }
     const box = chartBox("cfmProj");
@@ -163,7 +164,7 @@
   }
 
   function stockCard(m) {
-    const c = card("Stock at Amazon (at cost)");
+    const c = card("Stock at Amazon (at cost)", null, "cash:stock");
     const st = m.stock || {};
     const out = { c };
     if (!st.days || !st.days.length) return {}; // B-2084: no history = no card (render() adds one note)
@@ -177,7 +178,7 @@
   }
 
   function payoutsCard(m) {
-    const c = card("Payouts: 7 / 14 / 30 days");
+    const c = card("Payouts: 7 / 14 / 30 days", null, "cash:payouts");
     if (!m.payouts) { c.append(empty("No Sellerboard days yet.")); return { c }; }
     const box = chartBox("cfmPayouts");
     c.append(box, legend([["k3", "7 days"], ["k1", "14 days"], ["k2", "30 days"]]));
@@ -185,7 +186,7 @@
   }
 
   function buyCard(m) {
-    const c = card("Buying vs payouts");
+    const c = card("Buying vs payouts", null, "cash:buying");
     if (!m.hasSb) return { c: null };
     if (!m.buyVsPay) { c.append(empty("All Orders spend could not be read.")); return { c }; }
     const box = chartBox("cfmBuyVsPay");
@@ -198,7 +199,7 @@
   }
 
   function trendsCard(m) {
-    const c = card("Trends");
+    const c = card("Trends", null, "cash:trends");
     c.append(el("p", "cfm-note", "Last 13 whole weeks, weekly totals (the weekday rhythm is gone), robust slope (Theil-Sen). A trend is only called rising or falling when its 90% range does not include \"flat\"."));
     // B-1085 (v2.0.55): three columns fit the phone; the 90% range, % a week and the weekly
     // average are one line per row under the table, behind Details. Nothing off-screen.
@@ -233,7 +234,7 @@
     const m = data && data.model;
     const pull = data && data.pull;
     renderStatus(m, pull);
-    const key = JSON.stringify([m ? m.builtAt : 0, view, visible()]);
+    const key = JSON.stringify([m ? m.builtAt : 0, m && m.disbursement ? m.disbursement.readAt : 0, view, visible()]);
     if (!force && key === drawnKey) return;
     drawnKey = key;
     const body = $("cfmBody");
@@ -244,6 +245,7 @@
     const parts = [dailyCard(m), projCard(m), stockCard(m), payoutsCard(m), buyCard(m), trendsCard(m)];
     for (const p of parts) if (p.c) body.append(p.c);
     if (!(m.stock && m.stock.days && m.stock.days.length)) body.append(el("p", "cfm-note", "No Amazon stock history yet (the hourly SP-API pull writes it) - the Stock at Amazon card shows once it does."));
+    if (self.ShopperDisbursementView) self.ShopperDisbursementView.mount(body, m); // B-2657: the Disbursement card on top + the payout renames
     if (visible()) for (const p of parts) if (p.draw) p.draw();
   }
 
