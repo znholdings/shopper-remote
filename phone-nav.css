@@ -101,7 +101,7 @@ body.pn-open .pn-drawer { transform: none; visibility: visible; transition: tran
 .pn-chev { flex: none; width: 7px; height: 7px; margin: 0 4px 0 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .55; transform: rotate(-45deg); transition: transform .15s; }
 .pn-group.is-open > .pn-group-head .pn-chev { transform: rotate(45deg); }
 .pn-comp-row { flex: none; display: flex; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 0 10px 0 34px; border: 0; border-radius: var(--s-r-sm); background: transparent; box-shadow: none; color: var(--s-text-muted); font: 500 15px/1.2 var(--s-font); text-align: left; cursor: pointer; }
-.pn-comp-sheet { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: flex-end; justify-content: center; }
+.pn-comp-sheet { position: fixed; inset: 0; box-sizing: border-box; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); z-index: 1100; display: flex; align-items: flex-end; justify-content: center; }
 .pn-comp-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.4); }
 .pn-comp-card { position: relative; box-sizing: border-box; width: min(360px, 100%); margin: 0 0 12px; padding: 16px; border-radius: var(--s-r-md, 12px); background: var(--s-surface); color: var(--s-text); box-shadow: var(--s-elev-2); font-family: var(--s-font); }
 .pn-comp-names { font: 700 15px/1.4 var(--s-font); }

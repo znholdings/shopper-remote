@@ -1,5 +1,5 @@
 // remote/competitors-view.js - B-2043 (v2.0.154): Competitor ASINs (Sourcing) on the phone. Rows come from payload.pages.competitors (the laptop page's own
-// SHOPPER_COMP_GET, thinned: 100 rows a list). Writes (each one laptop handler): compSeen {asins} (Reject), compSeenAll {seller | all:true} (Reject all), compUnseen {asins} (Un-reject), compTrack {seller, action}, compWatch {asin}, compUnwatch {asins}, compWatchRecheck, compWalmartRetry (B-2620), compWatchMinSales {value} (B-2461).
+// SHOPPER_COMP_GET, thinned: 100 rows a list). Writes (each one laptop handler): compSeen {asins} (Reject), compSeenAll {seller | all:true} (Reject all), compUnseen {asins} (Un-reject), compTrack {seller, action}, compWatch {asin}, compUnwatch {asins}, compWatchRecheck, compWalmartRetry (B-2620), compWalmartQuietEnd (B-2662), compWatchMinSales {value} (B-2461).
 // The filter numbers are read-only here - "change on the desktop" (Zach 11/11). DOM API, textContent only.
 (function (root) {
   "use strict";
@@ -9,7 +9,7 @@
   if (!P || !pane) return;
   var U = P.ui;
   var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (this file is a plain script, no imports)
-  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWalmartRetry: "Competitors: try Walmart again", gatedBrandFix: "Gated brands: correct a row", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
+  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWalmartRetry: "Competitors: try Walmart again", compWalmartQuietEnd: "Competitors: end the Walmart quiet test", gatedBrandFix: "Gated brands: correct a row", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
 
   var data = null;
   var tab = "leads"; // B-2221 (v2.0.179): Leads is the default
@@ -489,13 +489,15 @@
     var wmHold = !!(mj && mj.stop && mj.hold && Number(mj.hold.until) > Date.now()); // the Walmart check is open on the main computer for Zach
     var wmStop = !!(mj && mj.stop && !wmHold); // Try Walmart again - only while today's Auto-find waits on Walmart
     var wmTrying = !!(mj && !mj.stop && Number(mj.retrying) > 0 && Date.now() - Number(mj.retrying) < 10 * 60000); // pressed, no answer yet
+    var wmTest = !!(wmStop && mj.stop.kind === "test"); // B-2662: the Walmart quiet test - the button ends it
     if (wmStop || wmTrying) {
-      var wb = U.btn(wmTrying ? "Trying Walmart now..." : "Try Walmart again", "mini-btn", function () { U.send("compWalmartRetry", {}, wb).then(function (res) { var r = res && res.result; var good = !!(res && res.ok) && !(r && r.ok === false); wb.textContent = good ? "Trying Walmart now..." : "Try Walmart again"; wb.disabled = good; U.say(res, r && r.handedOver ? "Sent to the " + r.handedTo : (r && r.text) || "Walmart is back in"); }); });
+      var wb = U.btn(wmTrying ? "Trying Walmart now..." : wmTest ? "End the test" : "Try Walmart again", "mini-btn", function () { U.send(wmTest ? "compWalmartQuietEnd" : "compWalmartRetry", {}, wb).then(function (res) { var r = res && res.result; var good = !!(res && res.ok) && !(r && r.ok === false); wb.textContent = good ? "Trying Walmart now..." : wmTest ? "End the test" : "Try Walmart again"; wb.disabled = good; U.say(res, r && r.handedOver ? "Sent to the " + r.handedTo : (r && r.text) || "Walmart is back in"); }); });
       if (wmTrying) wb.disabled = true;
       runRow.appendChild(wb);
     }
     head.appendChild(runRow);
     if (wmHold) head.appendChild(U.el("p", "small pg-cp-why", "Walmart's bot check is open on the main computer, in front. Pass it there yourself (press and hold), then leave the tab open - Auto-find carries on by itself. It waits until " + new Date(Number(mj.hold.until)).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" }) + ", then closes the tab.")); // B-2622 (the same words as lib/source-match-wall-hold.js holdWords)
+    else if (wmTest) head.appendChild(U.el("p", "small pg-cp-why", "Walmart quiet test" + (/(\d+\/\d+)\s*$/.test(String(mj.stop.why || "")) ? " until " + String(mj.stop.why).match(/(\d+\/\d+)\s*$/)[1] : "") + ": Auto-find makes no new searches and the buylist skips Walmart price checks, to see if the evening bot checks stop. Buy runs are unchanged.")); // B-2662 (the same words as sourcing/competitors.js quietTestWords)
     else if (wmStop) head.appendChild(U.el("p", "small pg-cp-why", "Auto-find could not reach Walmart (" + data.matchJob.stop.why + "). On the main computer open Walmart Business, pass the check (sign in if it asks), then press Try Walmart again.")); // B-2620
     if (st.role403) head.appendChild(U.el("p", "small pg-cp-why", "Amazon refused the daily offer read - the SP-API app needs the Pricing role."));
     var tabs = U.el("div", "pg-row");
