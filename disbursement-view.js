@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const PART_LABEL = { released: "Amazon's release date", placeholder: "Amazon's release date (not delivered yet)", split: "Shopper's estimate (share that releases a night later)", charges: "charges", refunds: "refunds", saleDayEst: "Shopper's estimate (sales not on Amazon's list yet)" };
+  const PART_LABEL = { released: "Held by Amazon (maturity date, timed by Shopper's release rule)", placeholder: "Held by Amazon (not delivered yet, timed by Shopper's release rule)", split: "Shopper's estimate", charges: "fees (typical per night, measured)", refunds: "refunds", saleDayEst: "Shopper's estimate (sales not on Amazon's list yet)" };
   const money = (c) => (c < 0 ? "-$" : "$") + Math.round(Math.abs(c) / 100).toLocaleString("en-US");
   const short = (c) => (Math.abs(c) >= 100000 ? (c < 0 ? "-$" : "$") + (Math.abs(c) / 100000).toFixed(1).replace(/\.0$/, "") + "k" : money(c));
   const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -60,12 +60,13 @@
     }
     c.append(h);
     if (pending && pending.warn) c.append(el("p", "cfm-note cfm-keep dsb-warn", pending.warn));
-    if (!d) { c.append(el("p", "cfm-note cfm-keep", "Not read yet - press Read now, or Shopper reads it on the main computer every hour 3 - 10 PM.")); return c; }
+    if (!d) { c.append(el("p", "cfm-note cfm-keep", "Not read yet - press Read now, or Shopper reads it on the main computer every hour 3 - 10 PM (every 10 minutes around your request).")); return c; }
     const w = d.words || {};
     const big = el("div", "dsb-big");
-    big.append(el("span", "dsb-label", "Tonight after 7 PM"), el("b", "dsb-value", w.tonightText || money(d.tonight.cents)));
+    big.append(el("span", "dsb-label", w.labelText || "Tonight after 7 PM"), el("b", "dsb-value", w.tonightText || (d.tonight.cents == null ? "Not read" : money(d.tonight.cents))));
     c.append(big);
     if (w.subText) c.append(el("p", "cfm-note cfm-keep", w.subText));
+    for (const line of w.detailLines || []) c.append(el("p", "cfm-note cfm-keep dsb-detail", line));
     if (w.notReadText) c.append(el("p", "cfm-note cfm-keep dsb-warn", w.notReadText));
     const nights = (d.nights || []).slice(0, 14);
     const max = Math.max(1, ...nights.map((n) => Math.max(0, n.cents)));
@@ -89,11 +90,11 @@
     }
     c.append(chart);
     const lg = el("div", "s-legend");
-    const a = el("span"); a.append(el("i", "dsb-key-solid"), document.createTextNode("Amazon's release dates"));
+    const a = el("span"); a.append(el("i", "dsb-key-solid"), document.createTextNode("Held by Amazon (timing by Shopper's rule)"));
     const b = el("span"); b.append(el("i", "dsb-key-est"), document.createTextNode("Shopper's estimate"));
     lg.append(a, b);
     c.append(lg);
-    c.append(el("p", "cfm-note cfm-keep", [w.lastRequestText, w.accuracyText, d.usual, w.basisText].filter(Boolean).join(" · ")));
+    c.append(el("p", "cfm-note cfm-keep", [w.lastRequestText, w.accuracyText, w.basisText].filter(Boolean).join(" · ")));
     return c;
   }
   // body = #cfmBody (already laid out); m = the cash-flow model. Puts the card first and renames the two payout labels.
@@ -104,6 +105,7 @@
     const old = body.querySelector(".dsb-card");
     if (old) old.remove();
     body.insertBefore(cardEl(m && m.disbursement), body.firstChild);
+    if (self.ShopperAutoPayoutView) self.ShopperAutoPayoutView.mount(body.querySelector(".dsb-card"), m && m.autoPayout); // B-2670: the automatic payout switch
     for (const b of body.querySelectorAll(".cfm-tabs button")) if (b.textContent === "Est. payout") b.textContent = "Est. payout (sale day)";
     for (const h of body.querySelectorAll(".cfm-h")) if (h.textContent === "Payouts: 7 / 14 / 30 days") h.textContent = "Estimated payouts: 7 / 14 / 30 days";
   }

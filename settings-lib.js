@@ -312,6 +312,10 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   S({ key: "shopperBooksAutoCloseOn", group: "books", label: "Close months by themselves", kind: "bool", def: true, phone: true }),
   S({ key: "shopperBooksAuditBeforeClose", group: "books", label: "Three-model audit before every close", kind: "bool", def: true, phone: true }),
   S({ key: "shopperAmzInvSettings", group: "books", label: "FBA chart settings", kind: "any" }),
+  // B-2670: Shopper pulls the Amazon Standard Orders payout itself each night (Transfers API). { on, startTime "19:00", changedAt }. Ships OFF
+  // (lib/auto-payout.js AUTO_PAYOUT_DEFAULT_ON - the only place the default lives). Synced, but NO generic Settings control: it is switched on
+  // the Disbursement card (Cash Flow page + phone), which asks once more before turning it on. Off on any screen stops it before the next call.
+  S({ key: "shopperAutoPayout", group: "books", label: "Automatic Amazon payout", kind: "object" }),
   // ---- Labels: the policy is shared, the hardware stays with its computer ---
   S({ key: "shopperLabelSettings", group: "labels", label: "Labels", kind: "object",
     fields: ["enabled", "labelSource", "fallbackToShopper", "cut", "headerLabel", "numberLabels", "watchPrinter", "copiesCap", "triggers", "schedule", "quiet", "which"], phone: [

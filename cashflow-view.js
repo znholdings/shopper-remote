@@ -234,7 +234,7 @@
     const m = data && data.model;
     const pull = data && data.pull;
     renderStatus(m, pull);
-    const key = JSON.stringify([m ? m.builtAt : 0, m && m.disbursement ? m.disbursement.readAt : 0, view, visible()]);
+    const key = JSON.stringify([m ? m.builtAt : 0, m && m.disbursement ? m.disbursement.readAt : 0, m && m.autoPayout ? [m.autoPayout.at, m.autoPayout.on] : 0, view, visible()]); // B-2670: + the automatic payout copy
     if (!force && key === drawnKey) return;
     drawnKey = key;
     const body = $("cfmBody");
