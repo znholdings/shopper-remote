@@ -131,15 +131,17 @@ body.pn-float .s55-jump { padding-right: 62px; }
 .inv-title-body { flex: 1; min-width: 0; }
 
 /* ── B-2679: the "Amazon 3 × 4.6 oz" chip (separate from the Pack bubble) ── */
-.inv-size-chip { display: inline-block; max-width: 100%; padding: 1px 7px; border-radius: var(--s-r-pill); border: 1px solid var(--s-line); font-family: var(--s-font); font-size: 11px; line-height: 1.4; color: var(--s-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
-.inv-size-chip.inv-size-none { font-style: italic; }
+/* B-2682: its own warm fill (tokens --s-size-* in styles.css) so it never looks like the neutral Pack bubble; under the bubble it wraps to 2 lines, never sideways. */
+.inv-size-chip { display: inline-block; max-width: 100%; box-sizing: border-box; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--s-size-line); background: var(--s-size-bg); font-family: var(--s-font); font-size: 11px; line-height: 1.4; color: var(--s-size-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.inv-size-chip.inv-size-none { font-style: italic; border-style: dashed; }
+.inv-table td.inv-asin .inv-size-chip, .s55-prod-sub .inv-size-chip { display: block; width: max-content; white-space: normal; overflow-wrap: anywhere; margin-top: 3px; }
+.s55-prod-sub { flex-direction: column; align-items: flex-start; }
 .inv-size-line { margin-top: 3px; }
 .inv-arrival > .inv-size-line { padding-left: 50px; }
 .inv-title-body > .inv-size-line { margin-top: 4px; }
 .s55-prod-sub .inv-size-chip { margin-top: 0; }
 :root[data-theme="retro"] .inv-size-chip { font-size: 11px !important; line-height: 1.4 !important; }
-.inv-product[class*="inv-shade-"] .inv-size-chip { color: var(--s-ao-ink-2, inherit); }
-.inv-product.inv-shade-shipped .inv-size-chip { color: var(--s-ao-s-ink-2, inherit); }
+/* B-2682: the chip carries its own fill + ink, so it stays readable on every row colour (B-2509 colours unchanged). */
 
 /* ── B-2680: the Pack bubble is tappable (a small pencil cue; an edited pack looks edited) + its sheet ── */
 .inv-pack-edit { cursor: pointer; }

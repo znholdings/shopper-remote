@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.249";
+const APP_BUILD = "v2.0.250";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2705,7 +2705,7 @@ function invTitleParts(tag, cls, r) {
 
 // B-2679: the "Amazon 3 x 4.6 oz" chip on its own line under an Arrivals / What showed up row (the photo is 44 px + the row's gap).
 function invSizeLine(r) {
-  const chip = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r) : null;
+  const chip = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r, { label: true }) : null;
   if (!chip) return null;
   const line = invNode("div", "inv-size-line");
   line.appendChild(chip);
@@ -3350,9 +3350,6 @@ function renderInvBucket(inv) {
       const claudeChip = self.ShopperReceive.claudeChip(r.investigation, { onDismiss: () => { try { if (self.ShopperRemote) self.ShopperRemote.sendCommand("investigationDismiss", { asin: r.asin }); } catch (e) { /* the chip is already hidden here */ } } }); // B-2525
       if (claudeChip) titleCell.appendChild(claudeChip);
     }
-    // B-2679: the Amazon size chip (pack x count / size from the full title), its own chip beside the Pack bubble's row.
-    const sizeChip = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r) : null;
-    if (sizeChip) { const sl = invNode("div", "inv-size-line"); sl.appendChild(sizeChip); titleCell.appendChild(sl); }
     tr.appendChild(cell);
     const asinCell = invNode("td", "inv-asin", r.asin);
     // B-2488: the laptop's Pack Of value as a small bubble under the ASIN (same value, never assumed 1).
@@ -3365,6 +3362,9 @@ function renderInvBucket(inv) {
       }
       asinCell.appendChild(bubble);
     }
+    // B-2682: the Amazon size chip (pack x count / size from the full title) right under the Pack bubble, in its own warm colour.
+    const sizeChip = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r) : null;
+    if (sizeChip) asinCell.appendChild(sizeChip);
     tr.appendChild(asinCell);
     const numCell = invNode("td", "inv-num" + (Number(r[b.field]) < 0 ? " inv-neg" : ""), invUnits(r[b.field]));
     // B-1057 (v2.0.53): Manual Print - the laptop Pipeline row's printer, under the units (remote/manual-print-view.js).
