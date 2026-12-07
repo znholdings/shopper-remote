@@ -72,7 +72,7 @@
     const out = [];
     for (const r of res.json) {
       const v = r && r.payload && r.payload.value;
-      if (v && v.id) out.push({ id: String(v.id), name: String(v.name || "computer"), role: v.role === "viewer" ? "viewer" : "main", seenAt: Number(v.seenAt) || 0, settingsV: Number(v.settingsV) || 0, settingsAt: Number(v.settingsAt) || 0, settingsFps: isObj(v.settingsFps) ? v.settingsFps : null, vacationSeen: isObj(v.vacationSeen) ? v.vacationSeen : null });
+      if (v && v.id) out.push({ id: String(v.id), name: String(v.name || "computer"), role: v.role === "viewer" ? "viewer" : "main", payout: v.payout === true, seenAt: Number(v.seenAt) || 0, settingsV: Number(v.settingsV) || 0, settingsAt: Number(v.settingsAt) || 0, settingsFps: isObj(v.settingsFps) ? v.settingsFps : null, vacationSeen: isObj(v.vacationSeen) ? v.vacationSeen : null });
     }
     out.sort((a, b) => (a.name < b.name ? -1 : 1));
     return out;
@@ -95,7 +95,7 @@
     const rowV = row ? row.v : 0;
     return computers.map((c) => {
       const silent = now - c.seenAt >= STALE_MS;
-      return `${c.name}: ${SPEC.settingsSyncWords({ settingsV: c.settingsV, settingsAt: c.settingsAt, seenAt: c.seenAt, silent, isMe: false }, rowV, now).replace(/^Settings: /, "")}`;
+      return `${c.name}${c.payout ? " (Payout)" : ""}: ${SPEC.settingsSyncWords({ settingsV: c.settingsV, settingsAt: c.settingsAt, seenAt: c.seenAt, silent, isMe: false }, rowV, now).replace(/^Settings: /, "")}`;
     });
   }
   // B-1641: how many shared settings hold a different value on the two computers right now (their heartbeat fingerprints), null = not known.

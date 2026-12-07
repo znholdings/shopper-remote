@@ -15,7 +15,7 @@
     const out = [];
     for (const r of Array.isArray(rows) ? rows : []) {
       const v = r && r.payload && r.payload.value;
-      if (!v || !v.id) continue;
+      if (!v || !v.id || v.payout === true) continue; // B-2670: a Payout copy never runs a Buy Queue (not offered)
       const seenAt = Number(v.seenAt) || 0;
       out.push({ id: String(v.id), name: String(v.name || "").trim() || "computer", role: v.role === "viewer" ? "viewer" : "main", seenAt, online: now - seenAt < STALE_MS });
     }
@@ -28,7 +28,7 @@
     let computers = Array.isArray(registry) && registry.length ? registry.slice() : null;
     let defaultId = payloadTargets && payloadTargets.defaultId ? String(payloadTargets.defaultId) : "";
     if (!computers && payloadTargets && Array.isArray(payloadTargets.computers)) {
-      computers = payloadTargets.computers.map((c) => ({ id: String(c.id), name: String(c.name || "computer"), role: c.role === "viewer" ? "viewer" : "main", seenAt: Number(c.seenAt) || 0, online: now - (Number(c.seenAt) || 0) < STALE_MS }));
+      computers = payloadTargets.computers.filter((c) => c && c.payout !== true).map((c) => ({ id: String(c.id), name: String(c.name || "computer"), role: c.role === "viewer" ? "viewer" : "main", seenAt: Number(c.seenAt) || 0, online: now - (Number(c.seenAt) || 0) < STALE_MS }));
     }
     if (!computers || !computers.length) return null;
     const ids = computers.map((c) => c.id);

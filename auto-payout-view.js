@@ -1,7 +1,8 @@
 // remote/auto-payout-view.js - B-2670: the "Automatic payout" lines on the phone's Disbursement card (Cash tab).
 //
-// Draws the copy Main put on the cash-flow model (model.autoPayout, lib/auto-payout.js phoneAutoPayout): the switch, the next pull, the last
-// result. The switch writes the shared Settings row directly (ShopperSettingsView.writeValue - the computers take it on their next minute, even
+// Draws the copy Main put on the cash-flow model (model.autoPayout, lib/auto-payout.js phoneAutoPayout): the switch, where it runs (the Payout
+// copy, B-2670 round 2), the Seller Central probe, the next check and the last result - the SAME words as lib/auto-payout.js autoPayoutLines
+// (the render test compares the phone with the computers). The switch writes the shared Settings row directly (ShopperSettingsView.writeValue - the computers take it on their next minute, even
 // with the Main off) and then tells the Main at once (autoPayoutToggle -> SHOPPER_AUTO_PAYOUT_SET). Turning it ON asks once more; OFF is one tap.
 // Never calls Amazon. remote/disbursement-view.js mounts it right under the card's heading.
 (function () {
@@ -11,7 +12,9 @@
   const STYLE = ".apo-block{margin:4px 0 8px;padding:8px 10px;border:1px solid rgba(127,127,127,.35);border-radius:8px}" +
     ".apo-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}.apo-status{font-weight:600}" +
     ".apo-btns{display:flex;flex-wrap:wrap;gap:6px}.apo-btns .s-btn{font-size:.85rem;padding:5px 12px}.apo-block p{margin:4px 0 0;overflow-wrap:anywhere}.apo-warn{color:#9a5b00}";
-  const CONFIRM = "Shopper will ask Amazon every night from 7 PM to pay the Standard Orders balance to your bank (one request every 24 hours, Main computer only). Turn it on?";
+  const CONFIRM = "Turn on the automatic payout? Every night from 7 PM the Payout copy checks Seller Central. It does not press Disburse yet - that part is built after the Seller Central probe.";
+  const SETUP = "Runs on the Payout copy (second Chrome profile on the Optiplex)"; // lib/auto-payout.js AUTO_PAYOUT_SETUP_WORDS
+  const NOTE = "Shopper does not press Disburse yet - that part is built after the Seller Central probe.";
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   // Central time words, the same rule as lib/auto-payout.js whenText.
   function ct(ms) {
@@ -57,7 +60,7 @@
     if (!saved && !sent) ui.warn = "Not saved - the phone could not reach Shopper's store. Try again.";
     else {
       ui.want = on; ui.wantAt = Date.now();
-      ui.note = on ? "On - the main computer takes it within a minute." : "Off - Shopper will not ask Amazon for a payout" + (saved ? "." : " (sent to the main computer).");
+      ui.note = on ? "On - the computers take it within a minute." : "Off - Shopper will not pull a payout" + (saved ? "." : " (sent to the main computer).");
     }
     remount();
   }
@@ -88,13 +91,16 @@
     if (ui.confirm) w.append(el("p", "cfm-note cfm-keep", CONFIRM));
     if (ui.warn) w.append(el("p", "cfm-note cfm-keep apo-warn", ui.warn));
     if (ui.note) w.append(el("p", "cfm-note cfm-keep", ui.note));
-    if (on && d) {
+    const pc = d && d.payoutCopy && typeof d.payoutCopy === "object" ? d.payoutCopy : null;
+    w.append(el("p", "cfm-note cfm-keep apo-setup", pc ? SETUP + " - " + (pc.name || "Payout copy") + (pc.online ? "" : ", not seen for a while") : SETUP + " - not set up yet"));
+    w.append(el("p", "cfm-note cfm-keep apo-probe", (d && d.probeText) || "Probe: not run yet"));
+    if (on) {
       let next = "";
-      if (d.blocked) next = "Stopped: " + d.blocked;
-      else if (!d.probeOk) next = "Waiting for Amazon's check - " + (d.probeText || "not run yet");
-      else if (Number.isFinite(Number(d.nextAt)) && Number(d.nextAt) > 0) next = "Next pull: " + whenText(Number(d.nextAt), now);
-      else next = "Next pull: worked out on the Main computer";
+      if (!pc) next = "Nothing runs until the Payout copy is set up";
+      else if (d && Number.isFinite(Number(d.nextAt)) && Number(d.nextAt) > 0) next = "Next check: " + whenText(Number(d.nextAt), now) + (pc.name ? " (" + pc.name + ")" : "");
+      else next = "Next check: worked out on the Payout copy";
       w.append(el("p", "cfm-note cfm-keep apo-next", next));
+      w.append(el("p", "cfm-note cfm-keep apo-note", NOTE));
     }
     if (d && d.lastText) w.append(el("p", "cfm-note cfm-keep apo-last", "Last: " + d.lastText));
     return w;
