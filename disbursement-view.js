@@ -14,17 +14,53 @@
     ".dsb-bars{display:flex;align-items:flex-end;gap:3px;height:150px;margin:8px 0 4px}.dsb-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}" +
     ".dsb-bar{display:flex;flex-direction:column;min-height:2px;width:100%;border-radius:3px 3px 0 0;overflow:hidden;margin-top:2px}.dsb-bar i{display:block;min-height:0}" +
     ".dsb-solid,.dsb-key-solid{background:currentColor;color:#1f6f5c}.dsb-est,.dsb-key-est{background:repeating-linear-gradient(45deg,#1f6f5c 0 3px,transparent 3px 6px);outline:1px solid #1f6f5c;outline-offset:-1px}" +
+    ".dsb-read-now{font-size:.8rem;padding:4px 10px}.dsb-read-now:disabled{opacity:.6}.dsb-card .cfm-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}" +
     ".dsb-key-solid,.dsb-key-est{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}.dsb-amt,.dsb-day{font-size:.58rem;white-space:nowrap;overflow:hidden}.dsb-day{opacity:.7}.dsb-warn{color:#9a5b00}";
   function ensureStyle() {
     if (document.getElementById("dsbStyle")) return;
     const s = el("style"); s.id = "dsbStyle"; s.textContent = STYLE; document.head.append(s);
   }
+  // B-2665: "Read now" - asks the Main computer (R.sendCommand "disbursementReadNow"); "Reading Amazon..." until the model's disbursement.readAt changes, 2 min at most.
+  const READ_NOW_WAIT_MS = 2 * 60 * 1000;
+  let pending = null; // { base, at, warn, timer }
+  let last = { body: null, m: null };
+  const readAtOf = (d) => (d && Number.isFinite(Number(d.readAt)) ? Number(d.readAt) : 0);
+  function remount() { if (last.body) mount(last.body, last.m); }
+  async function readNow() {
+    const R = self.ShopperRemote;
+    if (!R || !R.sendCommand || (pending && !pending.warn)) return;
+    if (R.laptopOnline && !R.laptopOnline()) { pending = { base: readAtOf(last.m && last.m.disbursement), at: Date.now(), warn: "The laptop isn't connected - nothing was sent." }; remount(); return; }
+    pending = { base: readAtOf(last.m && last.m.disbursement), at: Date.now(), warn: "", timer: null };
+    const mine = pending;
+    remount();
+    mine.timer = setTimeout(() => { if (pending === mine) { mine.warn = "No answer from the main computer yet"; mine.timer = null; remount(); } }, READ_NOW_WAIT_MS);
+    let id = null;
+    try { id = await R.sendCommand("disbursementReadNow", {}); } catch (e) { id = null; }
+    if (pending !== mine) return;
+    if (!id) { clearTimeout(mine.timer); mine.warn = "Not sent - the phone could not reach the laptop's relay. Try again."; remount(); return; }
+    let status = "done";
+    try { if (R.waitFor) status = await R.waitFor(id); } catch (e) { status = "done"; }
+    let row = null;
+    try { if (R.readCommand) row = await R.readCommand(id); } catch (e) { row = null; }
+    const res = row && row.result && typeof row.result === "object" ? row.result : null;
+    if (pending !== mine) return;
+    if (status !== "timeout" && (status !== "done" || (res && res.ok === false))) { clearTimeout(mine.timer); mine.warn = String((res && res.error) || (row && row.reason) || status).slice(0, 160); remount(); }
+  }
   function cardEl(d) {
     const c = el("section", "cfm-card dsb-card");
     const h = el("div", "cfm-card-head");
     h.append(el("h3", "cfm-h", "Disbursement"));
+    if (pending && readAtOf(d) !== pending.base) { clearTimeout(pending.timer); pending = null; } // the new read landed
+    if (self.ShopperRemote && self.ShopperRemote.sendCommand) {
+      const reading = !!(pending && !pending.warn);
+      const b = el("button", "dsb-read-now s-btn", reading ? "Reading Amazon..." : "Read now");
+      b.type = "button"; b.disabled = reading;
+      b.addEventListener("click", () => { readNow(); });
+      h.append(b);
+    }
     c.append(h);
-    if (!d) { c.append(el("p", "cfm-note cfm-keep", "Not read yet - the main computer reads Amazon's held list and balance every hour in the evening.")); return c; }
+    if (pending && pending.warn) c.append(el("p", "cfm-note cfm-keep dsb-warn", pending.warn));
+    if (!d) { c.append(el("p", "cfm-note cfm-keep", "Not read yet - press Read now, or Shopper reads it on the main computer every hour 3 - 10 PM.")); return c; }
     const w = d.words || {};
     const big = el("div", "dsb-big");
     big.append(el("span", "dsb-label", "Tonight after 7 PM"), el("b", "dsb-value", w.tonightText || money(d.tonight.cents)));
@@ -64,6 +100,7 @@
   function mount(body, m) {
     if (!body) return;
     ensureStyle();
+    last = { body, m };
     const old = body.querySelector(".dsb-card");
     if (old) old.remove();
     body.insertBefore(cardEl(m && m.disbursement), body.firstChild);

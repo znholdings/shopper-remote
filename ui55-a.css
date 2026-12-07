@@ -121,3 +121,8 @@ body.pn-float .s55-jump { padding-right: 62px; }
 #inventoryPane .s55-sec.s55-closed > .s55-head { margin-top: 0 !important; }
 /* Home's tiles scroll here (app.js openInventoryView): land below the sticky jump row too. */
 #inventoryPane #invFilter, #inventoryPane #invBucketPanel { scroll-margin-top: 78px; }
+
+/* ── B-2666: the listing photo on every product row (44 px; white only inside the image box, so the row colours stay exactly as they were) ── */
+.inv-thumb { flex: none; width: 44px; height: 44px; border-radius: 6px; object-fit: contain; background: var(--s-n0); align-self: center; }
+.inv-thumb-none { display: inline-block; background: var(--s-n2); }
+td.inv-title > .inv-thumb { float: left; margin: 1px 8px 1px 0; }

@@ -359,6 +359,7 @@
     for (const r of rows) {
       const row = node("div", "line inv-arrival");
       const top = node("div", "inv-row-top");
+      if (self.ShopperRowThumbs) top.append(self.ShopperRowThumbs.node(r.th)); // B-2666
       top.append(node("span", "inv-title", r.title || r.asin), node("b", "inv-units", r.units == null ? "-" : units(r.units) + "u"));
       row.append(top);
       const late = Number(r.bookedAtMs) - Number(r.occurredAtMs) > 3600000 ? `booked ${ctText(r.bookedAtMs)}` : "";
