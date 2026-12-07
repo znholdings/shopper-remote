@@ -125,4 +125,31 @@ body.pn-float .s55-jump { padding-right: 62px; }
 /* ── B-2666: the listing photo on every product row (44 px; white only inside the image box, so the row colours stay exactly as they were) ── */
 .inv-thumb { flex: none; width: 44px; height: 44px; border-radius: 6px; object-fit: contain; background: var(--s-n0); align-self: center; }
 .inv-thumb-none { display: inline-block; background: var(--s-n2); }
-td.inv-title > .inv-thumb { float: left; margin: 1px 8px 1px 0; }
+/* B-2678: photo | text column in the House / Prep table cell (was a float, which let line 4 and the chips wrap back under the photo). */
+.inv-title-wrap { display: flex; gap: 8px; align-items: flex-start; }
+.inv-title-wrap > .inv-thumb { flex: none; align-self: flex-start; margin-top: 1px; }
+.inv-title-body { flex: 1; min-width: 0; }
+
+/* ── B-2679: the "Amazon 3 × 4.6 oz" chip (separate from the Pack bubble) ── */
+.inv-size-chip { display: inline-block; max-width: 100%; padding: 1px 7px; border-radius: var(--s-r-pill); border: 1px solid var(--s-line); font-family: var(--s-font); font-size: 11px; line-height: 1.4; color: var(--s-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.inv-size-chip.inv-size-none { font-style: italic; }
+.inv-size-line { margin-top: 3px; }
+.inv-arrival > .inv-size-line { padding-left: 50px; }
+.inv-title-body > .inv-size-line { margin-top: 4px; }
+.s55-prod-sub .inv-size-chip { margin-top: 0; }
+:root[data-theme="retro"] .inv-size-chip { font-size: 11px !important; line-height: 1.4 !important; }
+.inv-product[class*="inv-shade-"] .inv-size-chip { color: var(--s-ao-ink-2, inherit); }
+.inv-product.inv-shade-shipped .inv-size-chip { color: var(--s-ao-s-ink-2, inherit); }
+
+/* ── B-2680: the Pack bubble is tappable (a small pencil cue; an edited pack looks edited) + its sheet ── */
+.inv-pack-edit { cursor: pointer; }
+.inv-pack-edit::after { content: " \270E"; font-size: 10px; opacity: .7; }
+.inv-pack-saving::after { content: ""; }
+.inv-pack-edited { border-color: var(--s-accent, currentColor); font-weight: 600; }
+.po-sheet-wrap { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); } /* a bottom sheet: the safe-area top keeps it below the status bar (B-1938 rule) */
+.po-sheet { width: 100%; max-width: 480px; box-sizing: border-box; background: var(--s-surface, #fff); color: var(--s-text, #111); border-radius: 14px 14px 0 0; padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; }
+.po-title { font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.po-input { width: 100%; box-sizing: border-box; font-size: 18px; }
+.po-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.po-msg:empty { display: none; }
+.po-msg.po-bad { color: var(--s-danger, #b00020); }

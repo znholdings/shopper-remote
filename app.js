@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.248";
+const APP_BUILD = "v2.0.249";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2696,6 +2696,22 @@ function invTitleNode(tag, cls, r) {
   return f;
 }
 
+// B-2678: the table cells' title + photo as two parts (the cell lays them out as photo | column, never a float).
+function invTitleParts(tag, cls, r) {
+  const title = invNode(tag, cls, r.title || r.asin);
+  if (self.ShopperTitleLinks) self.ShopperTitleLinks.mark(title, r.asin);
+  return { thumb: self.ShopperRowThumbs ? self.ShopperRowThumbs.node(r.th) : null, title };
+}
+
+// B-2679: the "Amazon 3 x 4.6 oz" chip on its own line under an Arrivals / What showed up row (the photo is 44 px + the row's gap).
+function invSizeLine(r) {
+  const chip = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r) : null;
+  if (!chip) return null;
+  const line = invNode("div", "inv-size-line");
+  line.appendChild(chip);
+  return line;
+}
+
 // B-645 (v4.84): partial units as a fraction ("1,060 1/3"). A copy of
 // lib/unit-fraction.js formatUnitsFraction (this page is a classic script);
 // test/v484-build.test.mjs runs both over the same values.
@@ -2763,6 +2779,8 @@ function invArrivalBox(title, box, tone, kind) {
     top.appendChild(invTitleNode("span", "inv-title", r));
     top.appendChild(invNode("b", "inv-units", invUnits(r.units) + "u" + (r.itemsOpen != null && Math.abs(r.units - Math.round(r.units)) > 0.0005 ? " (" + invUnits(r.itemsOpen) + " items)" : ""))); // B-1820
     row.appendChild(top);
+    const arrSize = invSizeLine(r); // B-2679
+    if (arrSize) row.appendChild(arrSize);
     const bits = [r.asin, r.retailer, r.destination === "prep" ? "to Prep" : r.destination === "house" ? "to House" : ""];
     if (r.date) bits.push((r.isGuess ? "~" : "") + invDay(r.date));
     if (r.daysLate > 0) bits.push(r.daysLate + "d late");
@@ -3310,8 +3328,15 @@ function renderInvBucket(inv) {
   for (const r of rows) {
     const tr = invNode("tr");
     // B-2522: only the title text links - it is its own span, so the chips appended to this cell keep their own taps.
-    const titleCell = invNode("td", "inv-title");
-    titleCell.appendChild(invTitleNode("span", "inv-title-text", r));
+    const cell = invNode("td", "inv-title");
+    // B-2678: photo | column (flex), so the title, chips and expiry never wrap back under the photo. Everything below goes into the column.
+    const parts = invTitleParts("span", "inv-title-text", r);
+    const titleWrap = invNode("div", "inv-title-wrap");
+    const titleCell = invNode("div", "inv-title-body");
+    if (parts.thumb) titleWrap.appendChild(parts.thumb);
+    titleCell.appendChild(parts.title);
+    titleWrap.appendChild(titleCell);
+    cell.appendChild(titleWrap);
     // B-844 (v2.0.22): a count in progress shows as a clear pill on the product's own line.
     // B-1789 (v2.0.134): that pill is now also the Receive button (no separate button under the ASIN).
     if (withReceive) titleCell.appendChild(invReceiveButton(r));
@@ -3325,12 +3350,19 @@ function renderInvBucket(inv) {
       const claudeChip = self.ShopperReceive.claudeChip(r.investigation, { onDismiss: () => { try { if (self.ShopperRemote) self.ShopperRemote.sendCommand("investigationDismiss", { asin: r.asin }); } catch (e) { /* the chip is already hidden here */ } } }); // B-2525
       if (claudeChip) titleCell.appendChild(claudeChip);
     }
-    tr.appendChild(titleCell);
+    // B-2679: the Amazon size chip (pack x count / size from the full title), its own chip beside the Pack bubble's row.
+    const sizeChip = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r) : null;
+    if (sizeChip) { const sl = invNode("div", "inv-size-line"); sl.appendChild(sizeChip); titleCell.appendChild(sl); }
+    tr.appendChild(cell);
     const asinCell = invNode("td", "inv-asin", r.asin);
     // B-2488: the laptop's Pack Of value as a small bubble under the ASIN (same value, never assumed 1).
     if (typeof r.packText === "string" && r.packText) {
-      const bubble = invNode("span", "inv-pack-bubble", "Pack " + r.packText);
-      bubble.title = r.packText === "?" ? "Pack count unknown - the Amazon title does not say" : "Pack Of " + r.packText + " (same as the laptop Pipeline)";
+      let bubble;
+      if (self.ShopperPackOfEdit) bubble = self.ShopperPackOfEdit.bubble(r); // B-2680: tap to change the Pack Of
+      else {
+        bubble = invNode("span", "inv-pack-bubble", "Pack " + r.packText);
+        bubble.title = r.packText === "?" ? "Pack count unknown - the Amazon title does not say" : "Pack Of " + r.packText + " (same as the laptop Pipeline)";
+      }
       asinCell.appendChild(bubble);
     }
     tr.appendChild(asinCell);

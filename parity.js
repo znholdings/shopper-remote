@@ -362,6 +362,8 @@
       if (self.ShopperRowThumbs) top.append(self.ShopperRowThumbs.node(r.th)); // B-2666
       top.append(node("span", "inv-title", r.title || r.asin), node("b", "inv-units", r.units == null ? "-" : units(r.units) + "u"));
       row.append(top);
+      const lsz = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r) : null; // B-2679
+      if (lsz) { const sl = node("div", "inv-size-line"); sl.append(lsz); row.append(sl); }
       const late = Number(r.bookedAtMs) - Number(r.occurredAtMs) > 3600000 ? `booked ${ctText(r.bookedAtMs)}` : "";
       row.append(node("div", "l-meta", [r.asin, r.retailer, r.destination, r.carrier || "carrier not read yet", ctText(r.occurredAtMs), late].filter(Boolean).join(" · ")));
       host.append(row);

@@ -233,11 +233,17 @@
     const sub = node("span", "s55-prod-sub");
     let subHas = false;
     if (typeof r.packText === "string" && r.packText) {
-      const bubble = node("span", "inv-pack-bubble", "Pack " + r.packText);
-      bubble.title = r.packText === "?" ? "Pack count unknown - the Amazon title does not say" : "Pack Of " + r.packText + " (same as the laptop Pipeline)";
+      let bubble;
+      if (root.ShopperPackOfEdit) bubble = root.ShopperPackOfEdit.bubble(r); // B-2680: tap to change (does not toggle the card)
+      else {
+        bubble = node("span", "inv-pack-bubble", "Pack " + r.packText);
+        bubble.title = r.packText === "?" ? "Pack count unknown - the Amazon title does not say" : "Pack Of " + r.packText + " (same as the laptop Pipeline)";
+      }
       sub.append(bubble);
       subHas = true;
     }
+    const szChip = root.ShopperPackOfEdit ? root.ShopperPackOfEdit.sizeChip(r) : null; // B-2679
+    if (szChip) { sub.append(szChip); subHas = true; }
     if (subHas) head.append(sub);
     if (root.ShopperRowThumbs) top.append(root.ShopperRowThumbs.node(r.th)); // B-2666: the listing photo
     top.append(head);
