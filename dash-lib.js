@@ -291,7 +291,7 @@ function buildDoNext(input = {}) {
     });
   }
 
-  // B-2215 (v2.0.178): in-stock listings with Seller Snap repricing OFF (the daily check's last good list). Opens the Pricing page.
+  // B-2215 (v2.0.178) / B-2702: listings with stock and Seller Snap repricing OFF (the daily check's last good list). Opens the Pricing page.
   const ro = input.repricingOff || null;
   const roItems = ro && Array.isArray(ro.items) ? ro.items.filter(Boolean) : [];
   const roCount = ro ? Math.max(Math.floor(num(ro.count) || 0), roItems.length) : 0;
@@ -301,8 +301,8 @@ function buildDoNext(input = {}) {
       severity: "medium",
       title: `Repricing off: ${plural(roCount, "listing")}`,
       short: `Repricing off: ${plural(roCount, "listing")}`,
-      detail: linesDetail(roItems.map((it) => `${it.asin || ""} ${it.title || ""} (${plural(num(it.qty) || 0, "unit")} in stock)`.trim()), roCount, "Pricing") + ". In stock with Seller Snap repricing turned off - turn it back on in Seller Snap.",
-      lines: roItems.map((it) => ({ asin: String(it.asin || ""), title: String(it.title || ""), text: `${plural(num(it.qty) || 0, "unit")} in stock` })),
+      detail: linesDetail(roItems.map((it) => `${it.asin || ""} ${it.title || ""} (${it.stage || `${plural(num(it.qty) || 0, "unit")} in stock`})`.trim()), roCount, "Pricing") + ". Stock anywhere (available, inbound, FC transfer, reserved) with Seller Snap repricing turned off - turn it back on in Seller Snap.", // B-2702
+      lines: roItems.map((it) => ({ asin: String(it.asin || ""), title: String(it.title || ""), text: it.stage || `${plural(num(it.qty) || 0, "unit")} in stock` })), // B-2702: the stage ("inbound 24")
       go: { label: "Pricing", target: "belowmin" },
       count: roCount,
     });
@@ -1820,7 +1820,7 @@ function detailRowsFor(row, input = {}) {
       break;
     case "repricingOff": // B-2215 (v2.0.178)
       out = ((input.repricingOff && input.repricingOff.items) || []).filter(Boolean).map((it) => line({
-        asin: it.asin, title: it.title, figures: [plural(num(it.qty) || 0, "unit")], reason: "In stock, Seller Snap repricing is turned off",
+        asin: it.asin, title: it.title, figures: [it.stage || plural(num(it.qty) || 0, "unit")], reason: "Has stock (anywhere), Seller Snap repricing is turned off", // B-2702
       }));
       break;
     case "cogs":
@@ -2716,7 +2716,7 @@ const NOUN = Object.freeze({
   voc: ["listing with a Voice of the Customer problem", "listings with a Voice of the Customer problem"],
   aged: ["unit paying (or about to pay) the aged-inventory fee", "units paying (or about to pay) the aged-inventory fee"],
   stranded: ["unit stranded at Amazon", "units stranded at Amazon"],
-  repricingOff: ["in-stock listing with Seller Snap repricing off", "in-stock listings with Seller Snap repricing off"],
+  repricingOff: ["listing with stock and Seller Snap repricing off", "listings with stock and Seller Snap repricing off"], // B-2702
   cogs: ["product with a Sellerboard cost to fix", "products with a Sellerboard cost to fix"],
   listingIssue: ["listing problem to fix (listing details, not price)", "listing problems to fix (listing details, not price)"],
   checks: ["background check needs a look", "background checks need a look"],

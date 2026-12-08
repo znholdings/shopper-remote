@@ -330,14 +330,14 @@
       box.append(rb);
     }
   }
-  // B-2215 (v2.0.178): in-stock listings with Seller Snap repricing OFF (the laptop's daily check). Read only; nothing is drawn at 0.
+  // B-2215 (v2.0.178) / B-2702: listings with stock and Seller Snap repricing OFF (the laptop's daily check). Read only; nothing is drawn at 0.
   function drawRepricingOff(box, v) {
     const n = v ? Number(v.count) || 0 : 0;
     const unk = v ? Number(v.unknown) || 0 : 0;
     if (!v || (n < 1 && unk < 1)) return false;
     box.append(el("h3", "ai-h2", `Repricing off (${n})`));
-    if (unk > 0) box.append(el("p", "muted small", `${unk} in-stock ${unk === 1 ? "listing" : "listings"} could not be told (no repricing flag on the row)`));
-    box.append(el("p", "muted small" + (v.ok ? "" : " warn-text"), `In stock with Seller Snap repricing turned off · read ${ago(v.rowsAt || v.checkedAt)}${v.capped ? " (first 2,500 only)" : ""}${v.ok ? "" : ` · the latest check failed: ${v.error || "no answer"}`}`));
+    if (unk > 0) box.append(el("p", "muted small", `${unk} ${unk === 1 ? "listing" : "listings"} with stock could not be told (no repricing flag on the row)`));
+    box.append(el("p", "muted small" + (v.ok ? "" : " warn-text"), `Stock anywhere (available, inbound, FC transfer, reserved) with Seller Snap repricing turned off · read ${ago(v.rowsAt || v.checkedAt)}${v.capped ? " (first 2,500 only)" : ""}${v.ok ? "" : ` · the latest check failed: ${v.error || "no answer"}`}`));
     const rows = Array.isArray(v.rows) ? v.rows : [];
     const list = el("div", "lhm-list");
     for (const r of roffAll ? rows : rows.slice(0, SHOW_FIRST)) {
@@ -345,7 +345,7 @@
       row.append(nameLine(r));
       const nums = el("div", "lhm-nums");
       const cell = (label, value) => { const c = el("div", "lhm-num"); c.append(el("div", "t-label", label), el("div", "lhm-v", value)); return c; };
-      nums.append(cell("Available", String(r.qty)), cell("Min", m2(r.min)), cell("Max", m2(r.max)), cell("Listed", m2(r.listed)));
+      nums.append(cell("Stock", r.stage || String(r.qty)), cell("Min", m2(r.min)), cell("Max", m2(r.max)), cell("Listed", m2(r.listed)));
       row.append(nums);
       list.append(row);
     }
