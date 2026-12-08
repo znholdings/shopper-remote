@@ -13,7 +13,7 @@
   var pane = doc.getElementById("asinScorePane");
   if (!P || !A || !pane) return;
   var U = P.ui;
-  try { if (typeof REMOTE_LABELS !== "undefined") REMOTE_LABELS.asinScorecardRecompute = "Recompute the ASIN Scorecard"; } catch (e) { /* labels are cosmetic */ }
+  try { if (typeof REMOTE_LABELS !== "undefined") { REMOTE_LABELS.asinScorecardRecompute = "Recompute the ASIN Scorecard"; REMOTE_LABELS.asinScorecardMark = "Mark an ASIN Keep / Retire"; } } catch (e) { /* labels are cosmetic */ }
 
   var MAX_PTS = 25;
   var data = null; // the payload's { at, from, to, eligible, best, worst } (null = not sent yet)
@@ -60,14 +60,17 @@
       var tot = x.pie.s.reduce(function (a, e) { return a + Number(e[1]); }, 0);
       pie = { total: Math.round(tot * 100) / 100, loss: !!x.pie.loss, slices: x.pie.s.map(function (e) { return { key: e[0], label: PIE[e[0]] || e[0], value: e[1], pct: tot > 0 ? Math.round((Number(e[1]) / tot) * 1000) / 10 : 0 }; }) };
     }
-    return { asin: x.asin, title: x.title, rank: x.rank, score: x.score, grade: x.grade, reasons: reasons, signals: sigs, pie: pie, stats: st };
+    // B-2708: why it is (not) in play - { state, why, mark, buyAgain }
+    var a = x.a || null;
+    var activity = a ? { state: a.s === "w" ? "winding" : a.s === "r" ? "retired" : "active", why: a.w || "", mark: a.m === "k" ? "keep" : a.m === "r" ? "retire" : "", buyAgain: !!a.b } : null;
+    return { asin: x.asin, title: x.title, rank: x.rank, score: x.score, grade: x.grade, reasons: reasons, signals: sigs, pie: pie, stats: st, activity: activity };
   }
   var inflated = null, inflatedSrc = null;
   function inflate(sc) {
     if (!sc || !Array.isArray(sc.best)) return null;
     if (sc === inflatedSrc) return inflated;
     inflatedSrc = sc;
-    inflated = { at: sc.at, from: sc.from, to: sc.to, eligible: sc.eligible, best: sc.best.map(inflateOne), worst: (sc.worst || []).map(inflateOne) };
+    inflated = { at: sc.at, from: sc.from, to: sc.to, eligible: sc.eligible, best: sc.best.map(inflateOne), worst: (sc.worst || []).map(inflateOne), winding: (sc.winding || []).map(inflateOne), retired: (sc.retired || []).map(inflateOne), cnt: Array.isArray(sc.cnt) ? sc.cnt : null };
     return inflated;
   }
   function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
@@ -92,15 +95,22 @@
     b.setAttribute("role", "button");
     b.tabIndex = 0;
     b.setAttribute("data-asin", x.asin);
-    b.setAttribute("aria-label", (side === "good" ? "Best" : "Worst") + " number " + x.rank + ": " + (x.title || x.asin) + ", score " + x.score + " of 100. Open the breakout.");
+    var act = x.activity || null;
+    b.setAttribute("aria-label", (side === "good" ? "Best number " + x.rank : side === "bad" ? "Worst number " + x.rank : "Not buying now") + ": " + (x.title || x.asin) + ", score " + x.score + " of 100" + (act && act.buyAgain ? ", buy again?" : "") + ". Open the breakout.");
     var top = el("span", "asp-top");
-    top.appendChild(el("span", "asp-rank", "#" + x.rank));
+    if (side !== "off") top.appendChild(el("span", "asp-rank", "#" + x.rank));
     top.appendChild(A.scoreRingSvg(doc, { score: x.score, grade: x.grade, size: 46 }));
     var mid = el("span", "asp-mid");
     mid.appendChild(el("span", "asp-title", x.title || "(no name on file)"));
     mid.appendChild(el("span", "asp-asin", x.asin + " · grade " + x.grade));
     top.appendChild(mid);
     b.appendChild(top);
+    if (act && act.why) { // B-2708
+      var why = el("span", "asp-why", "");
+      if (act.buyAgain) why.appendChild(el("span", "asp-chip asp-chip-good asp-again", "Buy again?"));
+      why.appendChild(doc.createTextNode(act.why));
+      b.appendChild(why);
+    }
     var chips = el("span", "asp-chips");
     (x.reasons || []).slice(0, 3).forEach(function (r) { chips.appendChild(chip(r)); });
     b.appendChild(chips);
@@ -110,6 +120,21 @@
     b.addEventListener("click", function () { open(x.asin); });
     b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(x.asin); } });
     return b;
+  }
+  // B-2708: "Not buying now" - winding down, then retired, in one fold (closed, with its count)
+  function offFold(d) {
+    var s = el("div", "section dash-sec asp-sec");
+    s.setAttribute("data-asc", "off");
+    s.appendChild(el("h3", "", "Not buying now"));
+    var lines = el("div", "lines asp-lines");
+    [["Winding down (still stock at Amazon)", d.winding, d.cnt ? d.cnt[1] : 0, d.cnt ? d.cnt[3] : 0], ["Retired", d.retired, d.cnt ? d.cnt[2] : 0, d.cnt ? d.cnt[4] : 0]].forEach(function (g) {
+      if (!g[1].length) return;
+      lines.appendChild(el("p", "muted small asp-off-head", g[0] + " - " + whole(g[2] || g[1].length)));
+      g[1].forEach(function (x) { lines.appendChild(card(x, "off")); });
+      if (g[2] > g[1].length) lines.appendChild(el("p", "muted small asp-more", "and " + whole(g[2] - g[1].length) + " more (on the laptop page)"));
+    });
+    s.appendChild(lines);
+    return s;
   }
   function fold(key, title, list, side) {
     var s = el("div", "section dash-sec asp-sec");
@@ -183,9 +208,30 @@
     var hit = null;
     (data.best || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "best" }; });
     (data.worst || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "worst" }; });
+    (data.winding || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "winding" }; });
+    (data.retired || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "retired" }; });
     return hit;
   }
   function link(text, href) { var a = el("a", "mini-btn asp-link", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
+  // B-2708: Keep / Retire / Back to automatic - the laptop writes the mark and re-sorts; the list here follows with the next Dashboard refresh
+  function markBar(x) {
+    var act = x.activity;
+    if (!act) return;
+    var bar = el("div", "asp-mark");
+    if (act.why) bar.appendChild(el("p", "muted small asp-mark-why", act.why));
+    function btn(text, mark) {
+      var b = el("button", "mini-btn asp-mark-btn", text);
+      b.type = "button";
+      b.setAttribute("data-mark", mark);
+      b.addEventListener("click", function () {
+        U.send("asinScorecardMark", { asin: x.asin, mark: mark }, b).then(function (r) { U.say(r, mark === "auto" ? "Back to automatic - it shows here after the next Dashboard refresh" : (mark === "keep" ? "Kept" : "Retired") + " - it moves here after the next Dashboard refresh"); });
+      });
+      return b;
+    }
+    bar.appendChild(btn(act.state === "active" ? "Retire" : "Keep", act.state === "active" ? "retire" : "keep"));
+    if (act.mark) bar.appendChild(btn("Back to automatic", "auto"));
+    sheet.appendChild(bar);
+  }
   function drawSheet(hit) {
     var x = hit.x;
     sheet.textContent = "";
@@ -197,9 +243,10 @@
     head.appendChild(A.scoreRingSvg(doc, { score: x.score, grade: x.grade, size: 56 }));
     var ht = el("div", "asp-d-ht");
     ht.appendChild(el("h2", "asp-d-title", x.title || "(no name on file)"));
-    ht.appendChild(el("div", "asp-d-sub", x.asin + " · " + (hit.list === "best" ? "Best" : "Worst") + " #" + x.rank + " · score " + x.score + " · grade " + x.grade));
+    ht.appendChild(el("div", "asp-d-sub", x.asin + " · " + (hit.list === "best" ? "Best #" + x.rank : hit.list === "worst" ? "Worst #" + x.rank : hit.list === "winding" ? "Winding down" : "Retired") + " · score " + x.score + " · grade " + x.grade));
     head.appendChild(ht);
     sheet.appendChild(head);
+    markBar(x);
     var s1 = el("div", "section asp-d-sec"); s1.appendChild(el("h3", "", "Where each sales dollar went (90 days)")); s1.appendChild(pie(x)); sheet.appendChild(s1);
     var s2 = el("div", "section asp-d-sec"); s2.appendChild(el("h3", "", "What moved the score")); s2.appendChild(signals(x)); sheet.appendChild(s2);
     var s3 = el("div", "section asp-d-sec"); s3.appendChild(el("h3", "", "The numbers")); s3.appendChild(stats(x)); sheet.appendChild(s3);
@@ -242,11 +289,13 @@
       U.send("asinScorecardRecompute", {}, rc).then(function (r) { U.say(r, "Scorecard recomputed - it shows here after the next Dashboard refresh"); });
     });
     head.appendChild(rc);
-    head.appendChild(el("p", "muted small asp-status", !data ? "Not read yet - refresh the Dashboard on the laptop." : (data.best.length + data.worst.length ? "As of " + stamp(data) + " · " + (data.eligible == null ? "?" : whole(data.eligible)) + " ASINs scored" + (data.from ? " · Sellerboard " + data.from + " to " + data.to : "") : "Nothing is scored yet - tap Recompute (it needs Sellerboard's 90-day figures from the nightly buy list run).")));
+    head.appendChild(el("p", "muted small asp-status", !data ? "Not read yet - refresh the Dashboard on the laptop." : (data.best.length + data.worst.length ? "As of " + stamp(data) + " · " + (data.eligible == null ? "?" : whole(data.eligible)) + " ASINs scored" + (data.from ? " · Sellerboard " + data.from + " to " + data.to : "") + (data.cnt ? " · " + whole(data.cnt[0]) + " active, " + whole(data.cnt[1]) + " winding down, " + whole(data.cnt[2]) + " retired" : "") : "Nothing is scored yet - tap Recompute (it reads Sellerboard's figures itself, about a minute).")));
     pane.appendChild(head);
     if (data) {
       pane.appendChild(fold("best", "Best 15", data.best, "good"));
       pane.appendChild(fold("worst", "Worst 15", data.worst, "bad"));
+      if ((data.winding && data.winding.length) || (data.retired && data.retired.length)) pane.appendChild(offFold(data)); // B-2708
+      else if (!data.cnt && data.best.length + data.worst.length) pane.appendChild(el("p", "muted small asp-status", "Tap Recompute to sort out ASINs you are no longer buying."));
     }
     if (old && old.parentNode) old.parentNode.removeChild(old);
     if (keep) { var hit = find(keep); if (hit) open(keep); else close(); }

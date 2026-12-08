@@ -76,6 +76,7 @@
     sec($("#bankUnderwaterSec"), "bank:underwater", null); // B-2700: the Underwater ASINs (the h3 carries its own count)
     el = $("#asinScorePane > div[data-asc=best]"); sec(el, "asinscore:best", count(el, ".asp-card")); // B-2701: the ASIN Scorecard (Best 15 / Worst 15)
     el = $("#asinScorePane > div[data-asc=worst]"); sec(el, "asinscore:worst", count(el, ".asp-card"));
+    el = $("#asinScorePane > div[data-asc=off]"); sec(el, "asinscore:off", count(el, ".asp-card")); // B-2708: Not buying now
     // Tracked Leads: the sections inside each lead card
     $$("#leadsPane section.pg-ld-sec").forEach((c) => { const h = c.querySelector(":scope > h3"); const t = h && h.firstChild ? String(h.firstChild.textContent).trim() : ""; sec(c, "leads:" + ({ "Amazon Listing": "listing", "Retailer Source": "source", Pricing: "pricing" }[t] || slug(t)), null); });
   }

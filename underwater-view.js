@@ -177,14 +177,25 @@
     if (m90) m90.replaceWith(marginFig("Margin 90 d", r.sb90, r.margin90, r));
   }
 
+  // B-2709: "was $3.62 · 10/6" or "as of 10/6"
+  function uwWas(r) {
+    const d = r.asOf ? String(r.asOf).replace(/^\d{4}-(\d{1,2})-(\d{1,2}).*$/, "$1/$2").replace(/^(\d{1,2}\/\d{1,2})\/.*$/, "$1") : "";
+    if (r.overStale) return d ? "as of " + d : "";
+    if (r.overNow != null && r.overpayingBy != null && Math.abs(r.overpayingBy - r.overNow) >= 0.01) return "was " + money(r.overpayingBy) + (d ? " · " + d : "");
+    return "";
+  }
+
   function card(r) {
     const s = stateFor(r);
     const c = el("div", "uwm-card" + (s.fixed ? " uwm-fixed" : ""));
     c.dataset.asin = r.asin;
     const top = el("div", "uwm-top");
     top.append(el("span", "uwm-title" + (r.titleMissing ? " uwm-title-missing" : ""), r.title));
-    top.append(el("b", "uwm-over", r.overpayingBy != null ? "Over " + money(r.overpayingBy) + "/unit" : ""));
+    const shown = r.overShown != null ? r.overShown : r.overpayingBy;
+    top.append(el("b", "uwm-over", shown != null ? "Over " + money(shown) + "/unit" : ""));
     c.append(top, el("div", "uwm-asin", r.asin));
+    const was = uwWas(r);
+    if (was) c.append(el("div", "uwm-asin", was));
     const buys = buysLine(r);
     if (buys) c.append(buys);
     c.append(costFigs(r));

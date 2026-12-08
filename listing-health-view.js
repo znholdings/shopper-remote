@@ -81,8 +81,9 @@
   // ---- B-1198 (v2.0.68): one row -> Seller Snap --------------------------
   const m2 = (v) => (v == null || !Number.isFinite(Number(v)) ? "-" : `$${Number(v).toFixed(2)}`);
   const label = (p) => (P && P.prPresetLabel ? P.prPresetLabel(p) : String(p));
+  const underMin = (sp) => (typeof sp.listed === "number" && typeof sp.min === "number" && Math.round(sp.listed * 100) < Math.round(sp.min * 100) ? " (under min - not live)" : ""); // B-2706
   function ssNowText(sp) {
-    const bits = [`min ${m2(sp.min)}`, `max ${m2(sp.max)}`, `listed ${m2(sp.listed)}`, sp.bb == null ? "BB none" : `BB ${m2(sp.bb)}`];
+    const bits = [`min ${m2(sp.min)}`, `max ${m2(sp.max)}`, `listed ${m2(sp.listed)}${underMin(sp)}`, sp.bb == null ? "BB none" : `BB ${m2(sp.bb)}`];
     if (sp.preset) bits.push(label(sp.preset));
     if (sp.fromOverlay) bits.push(`sent ${ago(sp.at)}`);
     return bits.join(" · ");
@@ -246,7 +247,7 @@
       box.append(eb);
       fold = el("div", "lhm-ss-fold");
       fold.hidden = !open;
-      fold.append(el("div", "muted small lhm-ss-now", [`listed ${m2(sp.listed)}`, sp.bb == null ? "BB none" : `BB ${m2(sp.bb)}`, sp.preset ? label(sp.preset) : ""].filter(Boolean).join(" \u00b7 ")));
+      fold.append(el("div", "muted small lhm-ss-now", [`listed ${m2(sp.listed)}${underMin(sp)}`, sp.bb == null ? "BB none" : `BB ${m2(sp.bb)}`, sp.preset ? label(sp.preset) : ""].filter(Boolean).join(" \u00b7 ")));
       box.append(fold);
     }
     const busy = !!sendingSku;

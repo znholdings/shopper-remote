@@ -24,6 +24,7 @@ const UNDERWATER_NO_NAME = "(no name on file)";
 const UNDERWATER_FIX_KEEP_DAYS = 180;
 const UNDERWATER_PICKS = Object.freeze(["sourcedb", "avg30", "custom"]);
 const UNDERWATER_PICK_WORDS = Object.freeze({ sourcedb: "Source Database", avg30: "30-day average", custom: "your cost" });
+const UNDERWATER_CAUGHT_UP = 0.10; // B-2709: a row whose cost now is within this of the last buy leaves the list
 const UNDERWATER_COST_DRIFT = 0.01; // the server refuses a shown cost that moved by this much or more
 
 const DAY_MS = 86400000;
@@ -186,12 +187,21 @@ function underwaterDetail({ asin, title = "", overpayingBy = null, asOf = "", ba
   const w30 = win(sb30), w90 = win(sb90);
   const effect = underwaterBankEffect(rows, key);
   const fixDefault = src != null ? "sourcedb" : avg30 != null ? "avg30" : "custom";
+  // B-2709: the last buy against Sellerboard's cost NOW (the list's own figure is from the last reconciliation)
+  const overThen = fin(overpayingBy) == null ? null : cents(overpayingBy);
+  const overNow = sbNow != null && sbNowSource !== "last-buy" && last3.length && last3[0].costPerUnit > 0 ? cents(last3[0].costPerUnit - sbNow) : null;
 
   return {
     asin: key,
     title: named || UNDERWATER_NO_NAME,
     titleMissing: !named,
-    overpayingBy: fin(overpayingBy) == null ? null : cents(overpayingBy),
+    overpayingBy: overThen,
+    overThen,
+    overThenAsOf: String(asOf || ""),
+    overNow,
+    caughtUp: overNow != null && overNow <= UNDERWATER_CAUGHT_UP,
+    overShown: overNow != null ? overNow : overThen,
+    overStale: overNow == null,
     asOf: String(asOf || ""),
     last3,
     avg30,
@@ -287,7 +297,7 @@ function underwaterIsFixed(fixes, asin, latestBankDay, latestBankRow = null, ban
   if (!latestBankDay) return true;
   return underwaterChicagoDay(Number(f.at)) >= latestBankDay;
 }
-__m["underwater-detail.js"] = { UNDERWATER_NO_NAME, UNDERWATER_FIX_KEEP_DAYS, UNDERWATER_PICKS, UNDERWATER_PICK_WORDS, UNDERWATER_COST_DRIFT, underwaterChicagoDay, underwaterDayOf, underwaterShowDay, underwaterDaysBetween, underwaterMarginNow, fixedMarginPct, underwaterMarginText, underwaterBankEffect, underwaterLatestBankRow, underwaterLatestBankDay, underwaterDetail, underwaterPickCost, underwaterFixChoices, underwaterConfirmText, readUnderwaterFixes, addUnderwaterFix, underwaterIsFixed };
+__m["underwater-detail.js"] = { UNDERWATER_NO_NAME, UNDERWATER_FIX_KEEP_DAYS, UNDERWATER_PICKS, UNDERWATER_PICK_WORDS, UNDERWATER_CAUGHT_UP, UNDERWATER_COST_DRIFT, underwaterChicagoDay, underwaterDayOf, underwaterShowDay, underwaterDaysBetween, underwaterMarginNow, fixedMarginPct, underwaterMarginText, underwaterBankEffect, underwaterLatestBankRow, underwaterLatestBankDay, underwaterDetail, underwaterPickCost, underwaterFixChoices, underwaterConfirmText, readUnderwaterFixes, addUnderwaterFix, underwaterIsFixed };
 })();
 root.ShopperUnderwater = Object.freeze(Object.assign({}, ...Object.values(__m)));
 })(typeof self !== "undefined" ? self : globalThis);

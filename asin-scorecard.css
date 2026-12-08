@@ -78,4 +78,13 @@ body.asp-open { overflow: hidden; }
 .asp-badge-top { background: var(--s-green-bg); color: var(--s-green-ink); border-color: var(--s-green); }
 .asp-badge-bottom { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red); }
 
+/* B-2708: why this ASIN is (not) in play, "Buy again?", the Not buying now fold, the Keep / Retire bar */
+.asp-why { display: block; font-size: 12px; color: var(--s-text-muted); line-height: 1.3; overflow-wrap: anywhere; margin-top: 2px; }
+.asp-again { margin-right: 6px; white-space: nowrap; }
+.asp-card-off { border-left-color: var(--s-n4); }
+.asp-off-head { margin: 8px 0 4px; font-weight: 700; }
+.asp-more { margin: 4px 0 0; }
+.asp-mark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.asp-mark-why { flex: 1 1 100%; margin: 0; }
+
 [hidden] { display: none !important; }
