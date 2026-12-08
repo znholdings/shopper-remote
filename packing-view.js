@@ -144,7 +144,6 @@
     nav.addEventListener("click", (e) => {
       const t = e.target && e.target.closest ? e.target.closest(".tab") : null;
       if (!t || t.id === "tabPacking") return;
-      if (t.classList && t.classList.contains("pn-desktop")) return;
       close();
     });
   }

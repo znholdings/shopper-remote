@@ -362,10 +362,12 @@
       if (self.ShopperRowThumbs) top.append(self.ShopperRowThumbs.node(r.th)); // B-2666
       top.append(node("span", "inv-title", r.title || r.asin), node("b", "inv-units", r.units == null ? "-" : units(r.units) + "u"));
       row.append(top);
-      const lsz = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r, { label: true }) : null; // B-2679
-      if (lsz) { const sl = node("div", "inv-size-line"); sl.append(lsz); row.append(sl); }
       const late = Number(r.bookedAtMs) - Number(r.occurredAtMs) > 3600000 ? `booked ${ctText(r.bookedAtMs)}` : "";
-      row.append(node("div", "l-meta", [r.asin, r.retailer, r.destination, r.carrier || "carrier not read yet", ctText(r.occurredAtMs), late].filter(Boolean).join(" · ")));
+      const lm = node("div", "l-meta", [r.asin, r.retailer, r.destination].filter(Boolean).join(" · ") + " · "); // B-2691: the carrier is a logo pill
+      if (r.carrier && self.ShopperCarrierLogos) lm.append(self.ShopperCarrierLogos.node(r.carrier, { height: 16 }));
+      else lm.append(r.carrier || "carrier not read yet");
+      lm.append(" · " + [ctText(r.occurredAtMs), late].filter(Boolean).join(" · "));
+      row.append(lm);
       host.append(row);
     }
   }
@@ -427,7 +429,7 @@
     });
     qb.input.addEventListener("input", () => { if (!b.disabled) { delete b.dataset.pressLabel; b.textContent = recvLabel(); } });
     const label = node("span", "s55-diff-label muted small", "Receive:");
-    a.append(label, qb.wrap, day);
+    a.append(label, qb.wrap, day, b); // B-2691: Receive under the ▾
     diff.append(a, qb.bad);
     const reset = () => {
       qb.input.value = String(r3(sumUnits(r.closeOrders)));
@@ -437,8 +439,9 @@
     };
     const tog = arrToggle(rowEl, more, reset);
     const openMore = tog.__open;
-    if (top) top.append(b, tog);
-    else rowEl.append(b, tog);
+    // B-2691: only the ▾ on the top line; Receive sits under it with the amount + date.
+    if (top) top.append(tog);
+    else rowEl.append(tog);
     rowEl.append(more);
   }
   // The ▾ on an arrival row: opens the details + "Different amount" boxes; closing puts the defaults back.

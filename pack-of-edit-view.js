@@ -104,6 +104,7 @@
     sheet.setAttribute("aria-modal", "true");
     sheet.setAttribute("aria-label", "Pack Of");
     sheet.appendChild(el("div", "po-title", r.title || r.asin));
+    const hasPack = typeof r.packText === "string"; // B-2685: a chip-only row has no pack box and never sends packOfSet
     const auto = r.packEdited ? (r.packAuto || "?") : r.packText;
     if (typeof r.packText === "string") sheet.appendChild(el("div", "po-auto muted", "Automatic: " + (auto && auto !== "?" ? "Pack of " + auto : "unknown")));
     const input = el("input", "need-input po-input");
@@ -114,7 +115,7 @@
     input.placeholder = "?";
     input.value = r.packText && r.packText !== "?" ? r.packText : "";
     input.setAttribute("aria-label", "Pack Of for " + (r.title || r.asin));
-    sheet.appendChild(input);
+    if (hasPack) sheet.appendChild(input);
     // B-2683: the Size box - what one unit holds ("30 ct", "4.6 oz"). Display only; empty = automatic (title, Amazon's data).
     sheet.appendChild(el("div", "po-auto muted", "Size (what the chip shows after the pack)"));
     const sizeInput = el("input", "need-input po-input po-size-input");
@@ -136,7 +137,7 @@
     if (r.packEdited || r.szUser) row.appendChild(autoBtn);
     row.appendChild(cancel);
     sheet.appendChild(row);
-    sheet.appendChild(el("div", "po-print muted small", "The pack is the same as editing it on the laptop: it changes the units math on this row, the Amazon size chip and Investigate. The size only changes the chip. The Source Database is not touched."));
+    sheet.appendChild(el("div", "po-print muted small", "The pack is the same as editing it on the laptop: it changes the units math on this row, the Amazon size chip and Investigate. The size changes the chip, and Auto-find uses it as the size of one Amazon package when the pack is known but its size is not. The Source Database is not touched."));
     const ui = {
       say(t, bad) { msg.textContent = t; msg.classList.toggle("po-bad", !!bad); },
       busy(on) { for (const b of [save, autoBtn, cancel, input, sizeInput]) b.disabled = !!on; },
@@ -152,22 +153,27 @@
       close();
     };
     save.addEventListener("click", () => {
-      const t = input.value.trim();
       const sz = sizeInput.value.trim();
+      if (!hasPack) {
+        if (sz === (r.szUser || "")) { ui.say("Same as automatic - nothing to save.", false); setTimeout(close, 1500); return; }
+        run(null, sz, false); return;
+      }
+      const t = input.value.trim();
       const same = t === (r.packText && r.packText !== "?" ? r.packText : "");
+      // B-2685 Part 6: nothing changed - say so, keep the sheet open 1.5 s, then close (nothing is sent)
+      if (same && sz === (r.szUser || "") && !(r.packEdited && !t)) { ui.say("Same as automatic - nothing to save.", false); setTimeout(close, 1500); return; }
       if (!t) { run(null, sz, !same); return; }
       const n = /^\d{1,3}$/.test(t) ? Number(t) : 0;
       if (n < 1 || n > 999) { ui.say(ERR, true); return; }
       run(n, sz, !same);
     });
-    autoBtn.addEventListener("click", () => run(null, "", !!r.packEdited));
+    autoBtn.addEventListener("click", () => run(null, "", hasPack && !!r.packEdited));
     cancel.addEventListener("click", close);
     wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
     for (const f of [input, sizeInput]) f.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save.click(); } else if (e.key === "Escape") close(); });
     wrap.appendChild(sheet);
     doc.body.appendChild(wrap);
-    input.focus();
-    input.select();
+    if (hasPack) { input.focus(); input.select(); } else sizeInput.focus();
   }
 
   root.ShopperPackOfEdit = Object.freeze({ bubble, sizeChip, openSheet, _pending: pending });

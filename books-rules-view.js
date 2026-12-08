@@ -14,6 +14,7 @@
   if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { booksRulesAdd: "Books rules: add", booksRuleSave: "Books rules: save one", booksRulesSet: "Books rules: save", booksLoanSet: "Books loan: save", booksLoanRemove: "Books loan: remove" });
   var sig = "\u0000";
   var ruleQuery = ""; // the search box keeps its text across redraws (B-2074)
+  var openIds = {}; // B-2573: ruleId -> true while that rule's editor is open; kept across redraws like ruleQuery, cleared when a Save lands
   var edits = {}; // B-2546: ruleId -> { only the fields the phone changed: account, active, matchField, pattern, priority, note } and not saved yet and not saved yet; kept across redraws like ruleQuery
 
   function accName(a) { return Array.isArray(a) ? String(a[1] || "") : String((a && a.name) || ""); }
@@ -90,7 +91,7 @@
       if (r.ruleId) {
         var id = String(r.ruleId);
         editEl = U.el("div", "pg-rule-edit");
-        editEl.hidden = true;
+        editEl.hidden = !openIds[id]; // B-2573: a redraw keeps the editor the finger opened
         var b0 = base(r);
         var cur = function () { return Object.assign({}, b0, edits[id] || {}); };
         var words = (root.ShopperBooksActions && root.ShopperBooksActions.matchWords) || {};
@@ -149,18 +150,20 @@
         editEl.appendChild(fld("Note", noteIn));
       }
       if (r.ruleId && edits[r.ruleId] && changed(r)) row.textContent = ruleText(r, edits[r.ruleId]);
-      row.addEventListener("click", function () { if (editEl) editEl.hidden = !editEl.hidden; else if (noteEl) noteEl.hidden = !noteEl.hidden; });
+      row.addEventListener("click", function () { if (editEl) { editEl.hidden = !editEl.hidden; if (editEl.hidden) delete openIds[r.ruleId]; else openIds[r.ruleId] = true; } else if (noteEl) noteEl.hidden = !noteEl.hidden; });
       if (!editEl && note) { noteEl = U.el("div", "muted small pg-rule-note", note); noteEl.hidden = true; }
       rs.appendChild(row);
       if (editEl) rs.appendChild(editEl);
       if (noteEl) rs.appendChild(noteEl);
-      items.push({ row: row, editEl: editEl, noteEl: noteEl, hay: (text + " " + (names[code] || "") + " " + note).toLowerCase() });
+      items.push({ id: r.ruleId ? String(r.ruleId) : "", row: row, editEl: editEl, noteEl: noteEl, hay: (text + " " + (names[code] || "") + " " + note).toLowerCase() });
     });
     function applyFilter() {
       ruleQuery = search.value;
       var q = ruleQuery.trim().toLowerCase();
       items.forEach(function (it) {
-        var miss = !!q && it.hay.indexOf(q) < 0;
+        var ed = it.id ? edits[it.id] : null; // B-2573: an edited pattern / note is searchable too
+        var hay = ed ? it.hay + " " + String(ed.pattern == null ? "" : ed.pattern).toLowerCase() + " " + String(ed.note == null ? "" : ed.note).toLowerCase() : it.hay;
+        var miss = !!q && hay.indexOf(q) < 0;
         it.row.classList.toggle("pg-rule-miss", miss);
         if (it.noteEl) it.noteEl.classList.toggle("pg-rule-miss", miss);
         if (it.editEl) it.editEl.classList.toggle("pg-rule-miss", miss);
@@ -173,8 +176,13 @@
     save.addEventListener("click", function () {
       var A = root.ShopperBooksActions;
       if (!A || !A.saveRules) { U.toast("Not ready - try again in a moment.", true); return; }
+      var sent = JSON.parse(JSON.stringify(edits)); // B-2573: what this Save sends; an edit typed while it runs must survive
       Promise.resolve(A.saveRules(save, d, edits)).then(function (res) {
-        if (res && res.ok) { Object.keys(edits).forEach(function (k) { delete edits[k]; }); sig = "\u0000"; if (lastP) render(lastP); }
+        if (res && res.ok) {
+          Object.keys(edits).forEach(function (k) { if (JSON.stringify(edits[k]) === JSON.stringify(sent[k])) delete edits[k]; });
+          openIds = {};
+          sig = "\u0000"; if (lastP) render(lastP);
+        }
       });
     });
     drawSave();

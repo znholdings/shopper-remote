@@ -245,7 +245,7 @@
     const szChip = root.ShopperPackOfEdit ? root.ShopperPackOfEdit.sizeChip(r) : null; // B-2679
     if (szChip) { sub.append(szChip); subHas = true; }
     if (subHas) head.append(sub);
-    if (root.ShopperRowThumbs) top.append(root.ShopperRowThumbs.node(r.th)); // B-2666: the listing photo
+    if (root.ShopperRowThumbs) top.append(root.ShopperRowThumbs.node(r.th, r.asin)); // B-2666: the listing photo
     top.append(head);
     const nums = node("span", "s55-nums");
     nums.append(

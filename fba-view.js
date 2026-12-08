@@ -102,7 +102,7 @@
     const s = settings();
     const dip = F.dipSignal(points, s.dip);
     if (self.ShopperInfoTip) self.ShopperInfoTip.add($("fbaOverTimeH"), dip.state === "warming" ? "Supply-squeeze warning starts once " + dip.need + " days of history exist (" + dip.have + " so far)." : "", { id: "fba-squeeze", label: "Supply-squeeze warning" });
-    for (const a of F.fbaAlerts(points, s)) banner(host, a.text, "warn");
+    for (const a of F.fbaAlerts(points, s, { shipmentStalls: data.stall })) banner(host, a.text, "warn");
   }
 
   function renderNow() {
@@ -111,7 +111,7 @@
     // B-566 (v4.74): one full stack (same lib code as the laptop page).
     const p = F.withLiveParts(points.length ? points[points.length - 1] : null, data.ordered);
     const nowSec = $("fbaNowSec"); if (nowSec) nowSec.hidden = !p;
-    if (!p) { $("fbaNowNote").textContent = "No history rows yet - the first one is written by the laptop's next Amazon pull."; return; }
+    if (!p) { $("fbaNowNote").textContent = data.noHistorySheet ? F.NO_HISTORY_SHEET_NOTE : "No history rows yet - the first one is written by the laptop's next Amazon pull."; if (nowSec && data.noHistorySheet) nowSec.hidden = false; return; }
     const s = settings();
     const u = F.barSegments(p, "units", s.splitInboundInBars);
     const v = F.barSegments(p, "value", s.splitInboundInBars);
@@ -124,7 +124,7 @@
     $("fbaNowNote").textContent = "Amazon's own count at " + F.fmtCT(p.t) + ", valued at the cost in effect then." +
       (ord ? " " + ord : "");
     // B-2562: no-cost units / old costs are a warning, shown with Details off too.
-    const warn = F.nowWarnText({ unpricedUnits: p.unpricedUnits, costsAsOf: data.costsAsOf, now: Date.now(), fmtCT: F.fmtCT });
+    const warn = F.nowWarnText({ unpricedUnits: p.unpricedUnits, costsAsOf: data.costsAsOf, now: Date.now(), fmtCT: F.fmtCT, ordered: data.ordered });
     $("fbaNowWarn").textContent = warn;
     $("fbaNowWarn").hidden = !warn;
   }
@@ -402,7 +402,7 @@
   // -> { ok, empty, alerts: [{ kind, text }], tiles }
   function glance() {
     if (!data || !data.available) return { ok: false, empty: true, alerts: [], tiles: [] };
-    const model = F.fbaCardModel({ points, pulledAt: data.pulledAt, settings: data.settings, ordered: data.ordered || null });
+    const model = F.fbaCardModel({ points, pulledAt: data.pulledAt, settings: data.settings, ordered: data.ordered || null, shipmentStalls: data.stall });
     const alerts = [];
     if (data.error) alerts.push({ kind: "pull", text: "Last Amazon pull failed: " + data.error + " The figures are from the last good pull." });
     if (model.empty) return { ok: true, empty: true, alerts, tiles: [] };

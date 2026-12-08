@@ -555,15 +555,19 @@
   function mapCard(am) {
     const rows = arr(Array.isArray(am) ? am : obj(am).rows).slice(0, 30);
     if (!rows.length) return null;
+    const choices = Array.isArray(am) ? [] : arr(obj(am).choices).filter((c) => c && c.code).slice(0, 20);
     const c = card("Unmapped bank accounts", "ops-map");
     for (const r of rows) {
       const line = el("div", "ops-line ops-map-row");
       line.appendChild(el("div", "", clip(r.name || r.accountId, 80) + (r.mask ? " ..." + clip(r.mask, 8) : "") + (r.institution ? " · " + clip(r.institution, 40) : "")));
-      const code = input("text", "Books account code", "Books account for " + clip(r.name || r.accountId, 40), { maxlength: "20" });
-      code.value = clip(r.code, 20);
+      // B-2564: the same choices the laptop offers (incl. "Personal - never book"); a text box only when Main sent none
+      const code = choices.length
+        ? select([["", "Pick a Books account..."], ...choices.map((c) => [clip(c.code, 20), clip(c.label || c.code, 60)])], "Books account for " + clip(r.name || r.accountId, 40))
+        : input("text", "Books account code", "Books account for " + clip(r.name || r.accountId, 40), { maxlength: "20" });
+      if (r.code) code.value = clip(r.code, 20);
       const b = btn("Save", "ops-map-save");
       b.addEventListener("click", () => {
-        if (!code.value.trim()) { toast("Type the Books account code.", true); return; }
+        if (!code.value.trim()) { toast(choices.length ? "Pick the Books account." : "Type the Books account code.", true); return; }
         run({ name: "booksAccountMapSet", payload: { accountId: clip(r.accountId, 120), code: code.value.trim().slice(0, 20), mask: clip(r.mask, 20), name: clip(r.name, 120), institution: clip(r.institution, 120) }, btn: b, ok: "Account mapped" });
       });
       const row = el("div", "ops-row");
@@ -691,7 +695,8 @@
     });
     if (bad.length) { toast("Not saved: " + bad[0] + ".", true); return Promise.resolve({ ok: false }); }
     if (!out.some((o) => o.active)) { toast("That would switch every rule off.", true); return Promise.resolve({ ok: false }); }
-    return run({ name: "booksRulesSet", payload: { rules: out.slice(0, 200) }, confirm: "Replace the Rules tab with these " + out.length + " rule(s)? Rules you switched off go inactive.", btn, ok: "Rules saved" });
+    // B-2573: baseIds = every rule id in this copy (on or off) - Main refuses the Save if the tab has a rule this copy never saw.
+    return run({ name: "booksRulesSet", payload: { rules: out.slice(0, 200), baseIds: rules.map((r) => clip(r.ruleId, 80)) }, confirm: "Replace the Rules tab with these " + out.length + " rule(s)? Rules you switched off go inactive.", btn, ok: "Rules saved" });
   }
 
   // ---- Books rules page (shell: books-rules-view.js) ----
@@ -751,6 +756,7 @@
     const freq = select(["weekly", "biweekly", "monthly", "daily"], "Frequency");
     const term = input("text", "Term (payments)", "Term", { inputmode: "numeric" });
     const account = accts.length ? select(accts, "Loan account") : input("text", "Loan account", "Loan account");
+    if (accts.some((o) => o[0] === "2100") || !accts.length) account.value = "2100"; // B-2564 4a: a new loan starts on 2100 (Edit still sets loan.account)
     const note = input("text", "Note", "Note", { maxlength: "200" });
     const match = input("text", "Bank text to match (default: the lender)", "Loan match text", { maxlength: "120" }); // B-2548a
     const table = el("textarea", "ops-in ops-loan-table"); // B-2548a: "date, payment, interest, principal, balance" per line - Main parses it (lib/book-loans.js parseScheduleTable)
@@ -801,7 +807,7 @@
       if (table.value.trim()) loan.tableText = table.value;
       else if (form.id) loan.keepTable = true; // B-2548a: Main copies the stored table back, and only when the same loan has one (background/books-handlers.js) - sent for every Edit, since this copy may be minutes old and a table pasted on the laptop since would show tableRows 0
       if (form.id) loan.id = form.id;
-      run({ name: "booksLoanSet", payload: { loan }, btn: saveL, ok: "Loan saved" });
+      run({ name: "booksLoanSet", payload: { loan }, confirm: "Save the " + clip(loan.lender, 60) + " loan from " + clip(start.value, 12) + " (balance $" + clip(loan.principal, 20) + ", account " + clip(loan.account, 20) + ")? The next daily pull splits its payments by it.", btn: saveL, ok: "Loan saved" }); // B-2573: asks first
     });
     lc.appendChild(saveL);
     host.appendChild(lc);

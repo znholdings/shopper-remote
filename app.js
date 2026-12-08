@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.253";
+const APP_BUILD = "v2.0.254";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -297,7 +297,7 @@ async function cancelPending(id, reason) {
   });
   return !!(res.ok && Array.isArray(res.json) && res.json.length === 1);
 }
-self.ShopperRemote = Object.freeze({ sendCommand: (name, payload) => sendCommand(name, payload), switchTab: (w) => switchTab(w), toast: (t, bad) => toast(t, !!bad), sb: (p, o) => sb(p, o), waitFor, commandRow: readCommand, sendQuiet: (name, payload) => sendCommand(name, payload, { quiet: true }), readCommand, cancelPending, laptopOnline, sendQuietFollow: (name, payload) => sendCommand(name, payload, { quiet: true, followPick: true }), followsPick: () => !!deviceId && commandTarget("preview", {}) !== deviceId, pickDevice: () => (deviceId && commandTarget("preview", {}) !== deviceId ? String(commandTarget("preview", {})) : "") }); // B-1947: sendQuietFollow / followsPick; B-1961: pickDevice
+self.ShopperRemote = Object.freeze({ sendCommand: (name, payload) => sendCommand(name, payload), switchTab: (w) => switchTab(w), toast: (t, bad) => toast(t, !!bad), sb: (p, o) => sb(p, o), waitFor, commandRow: readCommand, sendQuiet: (name, payload) => sendCommand(name, payload, { quiet: true }), newLabelRoll: (anchor) => labelNewRollConfirm(anchor), readCommand, cancelPending, laptopOnline, sendQuietFollow: (name, payload) => sendCommand(name, payload, { quiet: true, followPick: true }), followsPick: () => !!deviceId && commandTarget("preview", {}) !== deviceId, pickDevice: () => (deviceId && commandTarget("preview", {}) !== deviceId ? String(commandTarget("preview", {})) : "") }); // B-1947: sendQuietFollow / followsPick; B-1961: pickDevice
 
 // ------------------------------------------------------- command outcomes
 //
@@ -1180,7 +1180,14 @@ function renderLines(lines, total, truncated, progress) {
       boughtBtn.textContent = "Bought...";
       boughtBtn.addEventListener("click", () => openBoughtForm(row, l));
       actions.appendChild(boughtBtn);
-      actions.appendChild(lineBtn("Not bought", "markNotBought", { lineId: l.lineId, asin: l.asin }));
+      // B-2652: an outcome-unknown line's "Not bought" reads the confirmation mail first (up to a minute) - the phone says so before the command goes
+      if (l.orderOutcomeUnknown) {
+        const nb = document.createElement("button");
+        nb.className = "mini-btn";
+        nb.textContent = "Not bought";
+        nb.addEventListener("click", () => { toast("Checking the confirmation mail first (up to a minute)…"); sendCommand("markNotBought", { lineId: l.lineId, asin: l.asin }); });
+        actions.appendChild(nb);
+      } else actions.appendChild(lineBtn("Not bought", "markNotBought", { lineId: l.lineId, asin: l.asin }));
     } else if (PHONE_MARKABLE_STATUSES.has(l.status)) {
       // B-1038 (v2.0.51): a stopped line Zach finished by hand (the laptop's
       // "Mark as bought" - e.g. a Walmart line that placed 2 of 3 orders, or a
@@ -1484,7 +1491,8 @@ function renderPrompt(prompt) {
     return input;
   };
 
-  let getPayload = () => ({ asin: prompt.asin, lineId: prompt.lineId });
+  // B-2653: an order-approval answer names the question it was drawn for (its askedAt) - the laptop refuses it for the line's next question.
+  let getPayload = () => ({ asin: prompt.asin, lineId: prompt.lineId, ...(prompt.kind === "orderApproval" && Number(prompt.askedAt) > 0 ? { qAskedAt: prompt.askedAt } : {}) });
   let azaIn = null; // B-2395: the Amazon order-number box (set below when this is an Amazon question)
   let azaTotalIn = null; // B-2395: the optional "Total paid" box
   let azaErr = null; // B-2395: the box's error line
@@ -2180,6 +2188,7 @@ function invLabelsText(status, r, res) {
   if (res && res.held && res.held.length) text += " Held (over the cap - print from the laptop):"; // B-1500: the names are a list under it (invHeldList)
   // B-2526 (v2.0.227): what the printer reported while printing, and the roll count.
   if (res && Array.isArray(res.trouble) && res.trouble.length) text += ` \u26a0 The printer reported a problem (${res.trouble.join(" | ")}) - check the last label's number and reprint what is missing.`;
+  if (res && res.recordWarn) text += " ⚠ " + res.recordWarn;
   if (res && res.roll && labels > 0) text += ` ${res.roll}.`;
   return text;
 }
@@ -2188,10 +2197,11 @@ async function invPrintLabels(answers = null) {
   if (!b || (b.disabled && !answers)) return;
   b.disabled = true; note.hidden = false; note.textContent = "Asking the laptop to print\u2026";
   try {
-    const id = await sendCommand("printLabels", answers ? { approved: answers.approved, declined: answers.declined } : {});
+    const id = await sendCommand("printLabels", answers ? { approved: answers.approved, declined: answers.declined, ...(answers.rollAnyway && answers.rollAnyway.length ? { rollAnyway: answers.rollAnyway } : {}) } : {});
     const status = await waitFor(id);
     let text = status === "done" ? "Printed." : `Not printed (${status}).`;
     let ask = null;
+    let rollShort = null;
     let heldItems = [];
     if (id) {
       const row = await sb(`commands?id=eq.${encodeURIComponent(id)}&select=result,reason`);
@@ -2200,6 +2210,7 @@ async function invPrintLabels(answers = null) {
       text = invLabelsText(status, r, res);
       heldItems = res && Array.isArray(res.held) ? res.held : [];
       ask = res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length ? res.askPrompt : null;
+      rollShort = res && res.rollShort && res.rollShortFnsku ? String(res.rollShortFnsku) : null; // B-2686
     }
     note.textContent = text;
     if (heldItems.length) { // B-1500 (v2.0.104): one line per held product, not a comma wall
@@ -2209,6 +2220,18 @@ async function invPrintLabels(answers = null) {
       note.appendChild(ul);
     }
     if (ask) invLabelCapAsk(note, ask, (a) => invPrintLabels(a));
+    // B-2686: the roll is short - Print anyway (this product, past the count) or New roll loaded (same confirm as the Stock tab button).
+    if (rollShort) {
+      const row = invNode("div", "dash-ex");
+      const pa = invNode("button", "primary-btn", "Print anyway");
+      pa.type = "button"; pa.dataset.rollAnyway = rollShort;
+      pa.addEventListener("click", () => { pa.disabled = true; invPrintLabels({ ...(answers || {}), rollAnyway: [rollShort] }); });
+      const nr = invNode("button", "secondary-btn", "New roll loaded");
+      nr.type = "button"; nr.dataset.newRoll = "1";
+      nr.addEventListener("click", async () => { const r = await labelNewRollConfirm(nr); if (r) { nr.replaceWith(invNode("span", null, r)); } });
+      row.append(pa, nr);
+      note.appendChild(row);
+    }
   } catch (err) {
     note.textContent = `Not printed: ${err.message}`;
   } finally {
@@ -2242,6 +2265,24 @@ async function invNewLabelRoll() {
   }
 }
 if (els.invLabelRollBtn) els.invLabelRollBtn.addEventListener("click", () => invNewLabelRoll());
+// B-2686: New roll from a roll-short card (Print labels note, Manual Print card). Same confirm + command as the button above.
+// Returns the words to show, or "" when Zach cancelled.
+async function labelNewRollConfirm(anchor) {
+  if (!(await inPageConfirm(anchor, "Start the label roll count again at a full roll? Press this right after you load a new roll.", { yes: "New roll", no: "Cancel" }))) return "";
+  try {
+    const id = await sendCommand("labelsNewRoll");
+    const status = await waitFor(id);
+    if (id) {
+      const row = await sb(`commands?id=eq.${encodeURIComponent(id)}&select=result,reason`);
+      const r = row.ok && Array.isArray(row.json) && row.json[0] ? row.json[0] : null;
+      const res = r && r.result;
+      if (res && res.ok && res.rollWords) return `New roll set - ${res.rollWords}. Press Print again.`;
+      if (res && res.error) return `Not set: ${res.error}`;
+      if (r && r.reason) return `Not set: ${r.reason}`;
+    }
+    return status === "done" ? "New roll set. Press Print again." : `Not set (${status}).`;
+  } catch (err) { return `Not set: ${err.message}`; }
+}
 // B-1457 / B-1458 (v2.0.96): the statuses a Target line can still be switched / cancelled in.
 const TARGET_DEST_STATUSES_PHONE = new Set(["pending", "pool", "partial", "failed", "out_of_stock", "not_attempted"]);
 // B-2203 (v2.0.176): the values a confirm card acts on, read again after Yes (inPageConfirmStill) - a redraw while the card was open
@@ -2692,7 +2733,7 @@ function invTitleNode(tag, cls, r) {
   // B-2666: the listing photo leads the title (a fragment: both land in the row's own flex line / table cell).
   if (!self.ShopperRowThumbs) return n;
   const f = document.createDocumentFragment();
-  f.appendChild(self.ShopperRowThumbs.node(r.th));
+  f.appendChild(self.ShopperRowThumbs.node(r.th, r.asin));
   f.appendChild(n);
   return f;
 }
@@ -2701,7 +2742,7 @@ function invTitleNode(tag, cls, r) {
 function invTitleParts(tag, cls, r) {
   const title = invNode(tag, cls, r.title || r.asin);
   if (self.ShopperTitleLinks) self.ShopperTitleLinks.mark(title, r.asin);
-  return { thumb: self.ShopperRowThumbs ? self.ShopperRowThumbs.node(r.th) : null, title };
+  return { thumb: self.ShopperRowThumbs ? self.ShopperRowThumbs.node(r.th, r.asin) : null, title };
 }
 
 // B-2679: the "Amazon 3 x 4.6 oz" chip on its own line under an Arrivals / What showed up row (the photo is 44 px + the row's gap).
@@ -2778,14 +2819,22 @@ function invArrivalBox(title, box, tone, kind) {
     const row = invNode("div", "line inv-arrival" + (r.destination === "prep" ? " dest-prep" : r.destination === "house" ? " dest-house" : "")); // B-801 (v2.0.10)
     const top = invNode("div", "inv-row-top");
     top.appendChild(invTitleNode("span", "inv-title", r));
-    top.appendChild(invNode("b", "inv-units", invUnits(r.units) + "u" + (r.itemsOpen != null && Math.abs(r.units - Math.round(r.units)) > 0.0005 ? " (" + invUnits(r.itemsOpen) + " items)" : ""))); // B-1820
     row.appendChild(top);
-    const arrSize = invSizeLine(r); // B-2679
-    if (arrSize) row.appendChild(arrSize);
-    const bits = [r.asin, r.retailer, r.destination === "prep" ? "to Prep" : r.destination === "house" ? "to House" : ""];
+    // B-2691: line 2 = the facts that matter - units, where, carrier, how much of the chunk is delivered (Receive lives under the ▾).
+    const facts = invNode("div", "arr-facts");
+    facts.appendChild(invNode("b", "inv-units", invUnits(r.units) + "u" + (r.itemsOpen != null && Math.abs(r.units - Math.round(r.units)) > 0.0005 ? " (" + invUnits(r.itemsOpen) + " items)" : ""))); // B-1820
+    const whereWord = r.destination === "prep" ? "to Prep" : r.destination === "house" ? "to House" : "";
+    if (whereWord) facts.appendChild(invNode("span", "arr-where", whereWord));
+    if (r.carrier && r.carrier !== "not shipped yet" && self.ShopperCarrierLogos) facts.appendChild(self.ShopperCarrierLogos.node(r.carrier, { height: 18 }));
+    else facts.appendChild(invNode("span", "muted", r.carrier || "carrier not read yet"));
+    if (kind !== "setwait") {
+      const dv = Number(r.delivered) || 0;
+      facts.appendChild(invNode("span", dv > 0 ? "arr-delivered" : "arr-delivered muted", dv > 0 ? invUnits(dv) + " of " + invUnits(dv + (Number(r.units) || 0)) + " delivered" : "none delivered yet"));
+    }
+    if (r.daysLate > 0) facts.appendChild(invNode("span", "arr-late", r.daysLate + "d late"));
+    row.appendChild(facts);
+    const bits = [r.asin, r.retailer, whereWord];
     if (r.date) bits.push((r.isGuess ? "~" : "") + invDay(r.date));
-    if (r.daysLate > 0) bits.push(r.daysLate + "d late");
-    if (r.carrier) bits.push(r.carrier);
     row.appendChild(invNode("div", "l-meta", bits.filter(Boolean).join(" · ")));
     // v4.74 (B-569): last update, and "It arrived" + date (every row since B-691).
     if (self.ShopperParity) self.ShopperParity.decorateArrival(row, r, kind || "");

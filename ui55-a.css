@@ -125,6 +125,9 @@ body.pn-float .s55-jump { padding-right: 62px; }
 /* ── B-2666: the listing photo on every product row (44 px; white only inside the image box, so the row colours stay exactly as they were) ── */
 .inv-thumb { flex: none; width: 44px; height: 44px; border-radius: 6px; object-fit: contain; background: var(--s-n0); align-self: center; }
 .inv-thumb-none { display: inline-block; background: var(--s-n2); }
+/* B-2668: the photo as a link - the 44 px box is the tap target (the image inside keeps .inv-thumb) */
+.inv-thumb-link { display: inline-block; flex: none; width: 44px; height: 44px; align-self: center; line-height: 0; }
+.inv-title-wrap > .inv-thumb-link { align-self: flex-start; margin-top: 1px; }
 /* B-2678: photo | text column in the House / Prep table cell (was a float, which let line 4 and the chips wrap back under the photo). */
 .inv-title-wrap { display: flex; gap: 8px; align-items: flex-start; }
 .inv-title-wrap > .inv-thumb { flex: none; align-self: flex-start; margin-top: 1px; }

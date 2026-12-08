@@ -144,6 +144,11 @@
   // ---- Booked by Claude - glance ----
   const picked = {};
   function glanceNote(line) { const n = S.notes[line.entryId]; return n && Date.now() - n.at < 3 * 60 * 1000 ? n : null; }
+  // B-2652 (Zach 12/07, answer A): the same words as the laptop (books/books-pick-note.js movedWords / otherRuleWords).
+  function rememberWords(r, code) {
+    const k = Number(r.otherRule) || 0, mv = Number(r.moved) || 0;
+    return (k > 0 ? ", " + k + " by another rule" : "") + (mv > 0 ? "; " + mv + " earlier line" + (mv === 1 ? "" : "s") + " moved to " + code + " too - pick any back if it was different" : "");
+  }
   async function changeLine(line, code, eff) {
     const C = self.ShopperBooksCall;
     if (!C || S.sending) return;
@@ -154,7 +159,7 @@
     S.sending = "";
     if (res.ok) {
       const r = res.result && res.result.remembered;
-      const said = r && r.ruleId ? " Remembered: always book \"" + r.key + "\" to " + code + " - " + (r.applied || 0) + " more line(s) re-booked" + (r.moved > 0 ? ", " + r.moved + " earlier line(s) moved to " + code : "") + "." + (r.warning ? " Note: " + r.warning + "." : "")
+      const said = r && r.ruleId ? " Remembered: always book \"" + r.key + "\" to " + code + " - " + (r.applied || 0) + " more line(s) re-booked" + rememberWords(r, code) + "." + (r.warning ? " Note: " + r.warning + "." : "")
         : r && (r.skipped || r.error) ? " Not remembered: " + String(r.skipped || r.error).replace(/^not remembered:\s*/i, "") + "." : "";
       S.notes[line.entryId] = { phase: "done", text: "Moved to " + code + "." + said, at: Date.now() };
       delete picked[line.entryId];

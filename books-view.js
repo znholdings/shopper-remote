@@ -444,6 +444,18 @@
     box.hidden = !gone.length;
   }
 
+  // B-2564: under an hour "7 min ago"; past that the Central clock time ("3:42 PM"), with the day when it is not today ("Dec 6, 3:42 PM").
+  function readWhen(at, mins) {
+    if (mins == null) return "";
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins} min ago`;
+    const tz = { timeZone: "America/Chicago" };
+    const day = (t) => new Date(t).toLocaleDateString("en-US", { ...tz, year: "numeric", month: "numeric", day: "numeric" });
+    const clock = new Date(at).toLocaleTimeString("en-US", { ...tz, hour: "numeric", minute: "2-digit" });
+    if (day(at) === day(Date.now())) return `at ${clock}`;
+    return `${new Date(at).toLocaleDateString("en-US", { ...tz, month: "short", day: "numeric" })}, ${clock}`;
+  }
+
   function statusLine() {
     const s = $("bkmStatus");
     if (!s) return;
@@ -451,7 +463,7 @@
     const at = Number(data.at) || 0;
     const mins = at ? Math.max(0, Math.round((Date.now() - at) / 60000)) : null;
     // B-2069 (v2.0.158): "Nov 2026 · read 7 min ago"; how often it is read sits behind an ⓘ.
-    s.textContent = `${data.month ? monthLabel(data.month) + " · " : ""}read ${mins == null ? "" : mins < 1 ? "just now" : `${mins} min ago`}`;
+    s.textContent = `${data.month ? monthLabel(data.month) + " · " : ""}read ${readWhen(at, mins)}${mins != null && mins > 30 ? " (old - is the Main computer on?)" : ""}`; // B-2564: a clock time past an hour, and stale words past 30 min
     if (self.ShopperInfoTip) self.ShopperInfoTip.add(s, "Read from the Books; again every 10 minutes and after each change.", { id: "bk-status" });
   }
 

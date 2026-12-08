@@ -36,7 +36,7 @@
     var v = c.bestVariant && z.variant ? c.bestVariant : null;
     var cost = (v || c).cost;
     var k = Number(z.k) || 1;
-    return "buy " + k + " \u00d7 " + (z.label || "package") + (z.have && z.need ? " = " + z.have.n + " for " + z.need.n + unitWords(z.need) : "") + (cost != null ? " \u00b7 " + money(cost) + " per Amazon unit" : "") + (k > 6 ? " \u00b7 " + k + " packages per unit" : "") + (Number(z.amzPack) > 1 ? " \u00b7 Amazon pack of " + Number(z.amzPack) : ""); // B-2634
+    return "buy " + k + " \u00d7 " + (z.label || "package") + (z.have && z.need ? " = " + z.have.n + " for " + z.need.n + unitWords(z.need) : "") + (cost != null ? " \u00b7 " + money(cost) + " per Amazon unit" : "") + (k > 6 ? " \u00b7 " + k + " packages per unit" : "") + (Number(z.amzPack) > 1 ? " \u00b7 Amazon pack of " + Number(z.amzPack) + (z.amzPackCheck ? " (title and size words differ - check)" : "") : ""); // B-2637 // B-2634
   }
   // B-2634: the small "Amazon pack" box of a pick = Zach's own Pack Of edit for the ASIN (same words / rule as sourcing/source-match-block.js packBox); empty = Amazon's own words again
   function packBox(asin, c) {
@@ -102,7 +102,7 @@
     function text() { return String(ta.value == null ? "" : ta.value).trim(); }
     var save;
     function sync() { save.disabled = !!o.textRequired && !text(); }
-    function after(p) { if (p && p.then) p.then(function (res) { if (res && res.ok) { ta.value = ""; row.hidden = true; } sync(); }, sync); else sync(); } // a saved note clears and closes the box (the page redraw is held while a draft is typed)
+    function after(p) { if (p && p.then) p.then(function (res) { if (res && res.ok) { ta.value = ""; paused.hidden = true; if (!(o.keepOpen && o.keepOpen(res))) row.hidden = true; } sync(); }, sync); else sync(); } // a saved note clears and closes the box (the page redraw is held while a draft is typed)
     save = U.btn("Save", "mini-btn pg-rw-save", function () { if (o.textRequired && !text()) return; after(o.onSave && o.onSave(text(), save)); });
     ta.addEventListener("input", sync); sync();
     row.appendChild(save);
@@ -112,18 +112,32 @@
       o.taps.forEach(function (r) { var b = U.btn(r[1], "mini-btn pg-sm-chip", function () { after(o.onTap && o.onTap(r[0], text(), b)); }); chips.appendChild(b); });
       row.appendChild(chips);
     }
+    var paused = U.el("div", "muted small pg-rw-paused", "Page updates are paused while you write - they come back after Save or when you close this box."); paused.hidden = true; // B-2638: shown only when a page refresh was held for this box
+    row.appendChild(paused);
     row.focusBox = function () { if (ta.focus) ta.focus(); };
     return row;
   }
-  function reasonRow(asin, c) {
-    function done(res) { U.say(res, said(res, "Rejected")); }
-    return whyBox({
+  function kindOf(res) { return res && res.result && res.result.kind; } // the handler reply rides in res.result
+  function reasonRow(asin, c, opts) {
+    function done(res) { U.say(res, said(res, "Rejected")); lead(res); }
+    var out = null;
+    // B-2638: a "bad lead" note -> one button "Reject the whole lead too" (the lead's own Reject: one ASIN, no second note)
+    function lead(res) {
+      if (!out || !res || !res.ok || kindOf(res) !== "lead" || !(opts && opts.leadReject)) return;
+      out.textContent = ""; out.appendChild(U.el("div", "muted small", "Rejected this listing."));
+      var b = U.btn("Reject the whole lead too", "mini-btn pg-rw-lead", function () { U.send("compSeen", { asins: [asin] }, b).then(function (r2) { U.say(r2, "Rejected"); }); });
+      out.appendChild(b); out.hidden = false;
+    }
+    var box = whyBox({
+      keepOpen: function (res) { return !!(res && kindOf(res) === "lead" && opts && opts.leadReject); },
       title: "Why is this not a good lead?", placeholder: "e.g. too many sellers, price falling, sells slowly, wrong size", taps: REASONS, textRequired: true,
       onTap: function (id, text, b) { return U.send("matchReject", { asin: asin, url: c.url, reason: id, note: text }, b).then(function (res) { done(res); return res; }); },
       onSave: function (text, b) { return U.send("matchReject", { asin: asin, url: c.url, reason: "", note: text }, b).then(function (res) { done(res); return res; }); }
     });
+    out = U.el("div", "pg-rw-after"); out.hidden = true; box.appendChild(out);
+    return box;
   }
-  function pickLine(asin, c) {
+  function pickLine(asin, c, opts) {
     var box = U.el("div", "pg-sm-pick");
     if (c.dead && !c.notSource) box.style.opacity = "0.55"; // B-2270
     var head = U.el("div", "small");
@@ -140,22 +154,30 @@
     { var pb = packBox(asin, c); if (pb) box.appendChild(pb); } // B-2634
     var acts = U.el("div", "pg-row");
     var ok = U.btn("Confirm", "mini-btn", function () { U.send("matchConfirm", { asin: asin, url: c.url }, ok).then(function (res) { U.say(res, said(res, "Saved")); }); });
-    var why = reasonRow(asin, c);
+    var why = reasonRow(asin, c, opts);
     var no = U.btn("Reject", "mini-btn", function () { why.hidden = !why.hidden; });
     var undo = U.btn("Undo", "mini-btn", function () { U.send("matchUndo", { asin: asin }, undo).then(function (res) { U.say(res, said(res, "Undone")); }); }); // B-2240: Confirm becomes Undo
     if (c.confirmed) acts.appendChild(undo);
     else if (!c.notSource && !c.dead && (c.size === undefined || (c.size && c.size.ok))) acts.appendChild(ok); // B-2238: a pick that failed the size check has no Confirm
+    if (c.confirmed && c.planDrift) { // B-2637: the plan he confirmed is not what Amazon reads as now - say so and offer to confirm again (the same matchConfirm command)
+      var dr = c.planDrift;
+      box.appendChild(U.el("div", "muted small pg-sm-drift", "Plan changed - confirm again. You confirmed buy " + dr.was + "; Amazon is a pack of " + dr.pack + " \u2192 buy " + dr.now + "."));
+      var again = U.btn("Confirm again", "mini-btn", function () { U.send("matchConfirm", { asin: asin, url: c.url }, again).then(function (res) { U.say(res, said(res, "Saved")); }); });
+      acts.appendChild(again);
+    }
     acts.appendChild(no);
     box.appendChild(acts);
     box.appendChild(why);
     return box;
   }
   // B-2636: the same words as lib/cheaper-alternate.js - "See 2 more · one at $9.97 per Amazon unit" when a hidden, size-passing, live listing costs less than #1
+  var LEAD_STORES = ["walmart", "samsclub", "target", "homedepot", "walgreens"]; // B-2638: the same list as LEAD_RETAILERS in lib/comp-leads-filter.js (this file has no imports)
   function unitCost(c) { var v = c && (c.bestVariant || c).cost; return v != null && v !== "" && isFinite(Number(v)) ? Number(v) : null; }
   function seeMore(m, n) {
     var shown = m && m.best ? unitCost(m.best) : null, low = null;
     if (shown != null) (m.more || []).forEach(function (c) {
       if (!c || !c.url || c.notSource || c.dead || !(c.size && c.size.ok === true)) return;
+      if ((c.brand === "different" && !c.confirmed) || LEAD_STORES.indexOf(c.retailer) < 0) return; // B-2638: an alternate that could never be a lead is not "one at $X"
       var v = unitCost(c); if (v != null && v < shown && (low == null || v < low)) low = v;
     });
     return "See " + n + " more" + (low != null ? " \u00B7 one at $" + low.toFixed(2) + " per Amazon unit" : "");
@@ -166,11 +188,11 @@
     var act = doc.activeElement, list = scope.querySelectorAll(".pg-rw-box");
     for (var i = 0; i < list.length; i++) {
       var ta = list[i].querySelector("textarea");
-      if (!list[i].hidden && ta && (act === ta || String(ta.value || "").trim())) return true;
+      if (!list[i].hidden && ta && (act === ta || String(ta.value || "").trim())) { var pz = list[i].querySelector(".pg-rw-paused"); if (pz) pz.hidden = false; return true; } // B-2638: say the page is on hold
     }
     return false;
   }
-  root.ShopperMatchBlock = { boxBusy: boxBusy, whyBox: whyBox, block: function (asin, m) {
+  root.ShopperMatchBlock = { boxBusy: boxBusy, whyBox: whyBox, block: function (asin, m, opts) {
     if (!m) return null;
     var w = U.el("div", "pg-sm-block");
     if (m.status === "confirmed") { w.appendChild(U.el("div", "muted small", "Source saved - Shopper asks once on the first buy")); return w; }
@@ -185,11 +207,11 @@
     }
     if (m.status !== "found" || !m.best || !m.best.url) return null;
     w.appendChild(U.el("b", "small", "Source found"));
-    w.appendChild(pickLine(asin, m.best));
+    w.appendChild(pickLine(asin, m.best, opts));
     var others = (m.more || []).filter(function (c) { return c && c.url; }); // review: never draw an empty (thinned-away) pick
     if (others.length) {
       var more = U.el("div", "pg-sm-more"); more.hidden = true;
-      others.forEach(function (c) { more.appendChild(pickLine(asin, c)); });
+      others.forEach(function (c) { more.appendChild(pickLine(asin, c, opts)); });
       var label = function () { return more.hidden ? seeMore(m, others.length) : "Hide"; }; // B-2636
       var t = U.btn(label(), "mini-btn", function () { more.hidden = !more.hidden; t.textContent = label(); });
       w.appendChild(t); w.appendChild(more);

@@ -109,7 +109,7 @@
   // the cost note under Cost/unit, the price-change line under the retailer, the Buy Box average under the table (the three lines the old facts line held)
   function costNote(r) {
     if (!(r.costTyped || r.packNote || r.packNeeded || r.amzPack)) return "";
-    return r.costTyped ? "typed by you" : [r.packNeeded ? "store pack not read (type it on the desktop)" : r.packNote, r.amzPack ? "×" + r.amzPack.n + ": Amazon " + r.amzPack.n + "-pk" : ""].filter(Boolean).join(" · ");
+    return r.costTyped ? "typed by you" : [r.packNeeded ? "store pack not read (type it on the desktop)" : r.packNote, r.amzPack ? "×" + r.amzPack.n + (r.amzPack.src === "Pack Of" ? ": your Pack Of " + r.amzPack.n : ": Amazon " + r.amzPack.n + "-pk") : ""].filter(Boolean).join(" · ");
   }
   function srcChangeLine(r) { return r.srcChange ? "Source price since tracked: " + (r.srcChange.delta === 0 ? "same" : (r.srcChange.delta > 0 ? "▲ " : "▼ ") + money(Math.abs(r.srcChange.delta)) + " (" + r.srcChange.pct + "%)") + " · was " + money(r.srcChange.was) : ""; }
   function bbAvgLine(r) { return r.bbAvg90 != null || r.bbAvg30 != null ? "Buy Box 90-day average " + money(r.bbAvg90) + (r.bbAvg30 != null ? " · 30-day " + money(r.bbAvg30) : "") : ""; }

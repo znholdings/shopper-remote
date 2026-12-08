@@ -369,6 +369,25 @@
       (into || result).appendChild(box);
     };
 
+    // B-2686: roll short - Print anyway (this product, past the count) + New roll loaded (same confirm as the Stock tab).
+    const rollButtons = (res, again, into) => {
+      const fn = String(res.rollShortFnsku || "");
+      const row = el("div", "rc-ask-btns mp-roll-btns");
+      const pa = el("button", "rc-btn rc-primary mp-print-anyway", "Print anyway");
+      pa.type = "button";
+      pa.addEventListener("click", () => { pa.disabled = true; again(fn); });
+      const nr = el("button", "rc-btn mp-new-roll", "New roll loaded");
+      nr.type = "button";
+      nr.addEventListener("click", async () => {
+        const R = remote();
+        if (!R || typeof R.newLabelRoll !== "function") return;
+        nr.disabled = true;
+        const words = await R.newLabelRoll(nr);
+        if (words) nr.replaceWith(el("span", "mp-picked", words)); else nr.disabled = false;
+      });
+      row.append(pa, nr);
+      into.appendChild(row);
+    };
     // B-2529: the answer of a print the card was closed on: a toast, and a small card for a cap ask.
     const finishClosed = (out, payload) => {
       const R = remote();
@@ -392,6 +411,23 @@
         document.body.appendChild(ov);
         return;
       }
+      if (res && res.rollShort && res.rollShortFnsku) {
+        const ov = el("div", "rc-overlay mp-overlay mp-ask-overlay");
+        const card2 = el("div", "rc-card mp-card");
+        card2.setAttribute("role", "dialog");
+        card2.setAttribute("aria-label", "Manual Print - label roll");
+        card2.appendChild(el("div", "mp-kicker", "Manual Print"));
+        card2.appendChild(el("div", "rc-title mp-title", payload.title || payload.asin));
+        card2.appendChild(el("div", "rc-ask-text", shown.text));
+        rollButtons(res, (fn) => { ov.remove(); sendPrint({ ...payload, rollAnyway: [fn] }, false); }, card2);
+        const closeRoll = el("button", "rc-btn mp-ask-close", "Close");
+        closeRoll.type = "button";
+        closeRoll.addEventListener("click", () => ov.remove());
+        card2.appendChild(closeRoll);
+        ov.appendChild(card2);
+        document.body.appendChild(ov);
+        return;
+      }
       if (R && typeof R.toast === "function" && shown.text) R.toast(shown.text, shown.tone === "bad");
     };
     // One print: the laptop's print line takes it; the outcome lands in this card while open, else as a toast.
@@ -404,6 +440,9 @@
       const res = out && out.result;
       if (res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length) {
         showAsk(res.askPrompt, (a) => doPrint(a));
+      }
+      if (res && res.rollShort && res.rollShortFnsku) {
+        rollButtons(res, (fn) => doPrint({ approved: payload.approved || [], declined: payload.declined || [], rollAnyway: [fn] }), result);
       }
     };
     const doPrint = async (answers) => {
@@ -423,7 +462,7 @@
       paintGo();
       say(result, "Asking the laptop to print…", "");
       const payload = { asin: row.asin, title: (m.facts && m.facts.title) || row.title || "", msku: l.msku, qty: q, expires: iso };
-      if (answers) { payload.approved = answers.approved || []; payload.declined = answers.declined || []; }
+      if (answers) { payload.approved = answers.approved || []; payload.declined = answers.declined || []; if (answers.rollAnyway && answers.rollAnyway.length) payload.rollAnyway = answers.rollAnyway; }
       await sendPrint(payload, true);
     };
 

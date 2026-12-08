@@ -636,11 +636,8 @@ function orderedSegments(ordered, measure) {
 // The line under the Ordered row. "" when nothing is on file.
 function orderedNote(ordered) {
   if (!ordered || !ordered.parts) return "";
-  const u = Number(ordered.unpricedUnits) || 0;
-  const a = Number(ordered.unpricedAsinCount) || 0;
-  const unpriced = u > 0 ? ` ${u} ordered unit(s)${a ? ` (${a} product${a === 1 ? "" : "s"})` : ""} have no cost on file - counted in units, left out of $.` : "";
   const when = ordered.asOf ? ` Pipeline as of ${fmtCT(ordered.asOf)}.` : "";
-  return `All inventory = Amazon's Total + Shopper's own in transit + house + prep (bought, not at Amazon yet).${when}${unpriced}`;
+  return `All inventory = Amazon's Total + Shopper's own in transit + house + prep (bought, not at Amazon yet).${when}`;
 }
 
 // ---- formatting ----------------------------------------------------------------
@@ -1463,11 +1460,25 @@ function costsAgeText(costsAsOf, fmtCT) {
   return costsAsOf ? `Sellerboard costs as of ${fmtCT(costsAsOf)} - a pipeline Refresh brings them up to date.` : "";
 }
 
-// The "Right now" warnings: units without a cost, and costs more than 24 h old. "" when neither.
-function nowWarnText({ unpricedUnits, costsAsOf, now, fmtCT } = {}) {
+// B-2564 part 9: this computer has no history-workbook id, so the page is empty here (not "no rows yet").
+const NO_HISTORY_SHEET_NOTE = "This computer doesn't know the history workbook - its rows are on the Main computer (open Inventory Analysis there, or run an Amazon pull here to make one).";
+
+// B-2573 part 11: the ordered (bought, not at Amazon yet) units that have no cost on file. "" when none.
+// Words moved from amzinv.js orderedNote (the hidden explanation) so the warning stays visible.
+function orderedUnpricedText(ordered) {
+  if (!ordered || !ordered.parts) return "";
+  const u = Number(ordered.unpricedUnits) || 0;
+  const a = Number(ordered.unpricedAsinCount) || 0;
+  return u > 0 ? `${u} ordered unit(s)${a ? ` (${a} product${a === 1 ? "" : "s"})` : ""} have no cost on file - counted in units, left out of $.` : "";
+}
+
+// The "Right now" warnings: units without a cost, ordered units without a cost, and costs more than 24 h old. "" when none.
+function nowWarnText({ unpricedUnits, costsAsOf, now, fmtCT, ordered } = {}) {
   const parts = [];
   const u = unpricedText(unpricedUnits);
   if (u) parts.push(u);
+  const o = orderedUnpricedText(ordered);
+  if (o) parts.push(o);
   if (costsAsOf && Number.isFinite(now) && now - costsAsOf > COSTS_STALE_MS) parts.push(costsAgeText(costsAsOf, fmtCT || String));
   return parts.join(" ");
 }
@@ -1484,7 +1495,7 @@ function fcWarnText(stats) {
   if (stats.scanpowerError) parts.push(scanpowerWarnText(stats.scanpowerError));
   return parts.join(" ");
 }
-__m["fba-warnings.js"] = { COSTS_STALE_MS, unpricedText, costsAgeText, nowWarnText, receiptsWarnText, scanpowerWarnText, fcWarnText };
+__m["fba-warnings.js"] = { COSTS_STALE_MS, unpricedText, costsAgeText, NO_HISTORY_SHEET_NOTE, orderedUnpricedText, nowWarnText, receiptsWarnText, scanpowerWarnText, fcWarnText };
 })();
 // ---- lib/remote-fba.js ----
 (function () {
@@ -1523,6 +1534,8 @@ __m["fba-warnings.js"] = { COSTS_STALE_MS, unpricedText, costsAgeText, nowWarnTe
 const { SERIES, dailyPoints, normalizeSettings, parseHistory } = __m["amzinv.js"];
 // B-2562: fcWarnText - the FC warning line the phone shows outside Details.
 const { fcWarnText } = __m["fba-warnings.js"];
+// B-2564 part 8: the per-shipment check-in stall (the laptop's B-1414 rule) for the phone too.
+const { loadReceivingStalls } = { loadReceivingStalls: async () => ({ have: false, alerts: [], skipped: 0, summary: null }) };
 
 const FBA_REMOTE_HOURLY_DAYS = 3;
 const FBA_REMOTE_MAX_DAYS = 400;
@@ -1643,10 +1656,26 @@ function shapeStrandedItem(it) {
   return { asin: str(it && it.asin, 12), sku: str(it && it.sku, 40), title: str(it && it.title, 80), units: Number(it && it.units) || 0, reason: str(it && it.reason, 60) };
 }
 
+// B-2573 part 9: cut a long warning at the last ". " before `max` (else the last space) and add "...".
+function cutAtSentence(text, max = 400) {
+  const t = text == null ? "" : String(text);
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const dot = head.lastIndexOf(". ");
+  if (dot > 0) return head.slice(0, dot + 1) + "…";
+  const sp = head.lastIndexOf(" ");
+  return (sp > 0 ? head.slice(0, sp) : head).replace(/[ ,;:]+$/, "") + "…";
+}
+
+// B-2564 part 8: the per-shipment stall result for the phone, using the saved "no new units for (days)".
+async function fbaStallsFor(storage, rawSettings, now = Date.now()) {
+  return loadReceivingStalls(storage, now, normalizeSettings(rawSettings).alerts.receivingStuck.days);
+}
+
 // Pure. `res` = what SHOPPER_AMZINV_GET answers (or { loadError }).
 // `rawSettings` = the laptop's stored shopperAmzInvSettings (normalized here,
 // so the phone starts on the same range, measure, style and series).
-function projectFba(res, rawSettings, { nowMs = Date.now(), lead = null, fcStats = null } = {}) {
+function projectFba(res, rawSettings, { nowMs = Date.now(), lead = null, fcStats = null, stalls = null } = {}) {
   const settings = normalizeSettings(rawSettings);
   if (!res || res.loadError) {
     return { available: false, loadError: str(res && res.loadError) || "no answer from Shopper", settings, builtAt: nowMs };
@@ -1678,7 +1707,10 @@ function projectFba(res, rawSettings, { nowMs = Date.now(), lead = null, fcStats
     strandedItems: (Array.isArray(res.strandedItems) ? res.strandedItems : []).slice(0, FBA_REMOTE_STRANDED_ITEMS).map(shapeStrandedItem),
     lead: shapeLead(lead),
     fcTop: shapeFcTop(fcStats),
-    fcWarn: str(fcWarnText(fcStats), 400), // B-2562: the receipts-report / ScanPower errors, shown outside Details
+    fcWarn: cutAtSentence(fcWarnText(fcStats), 400), // B-2562 / B-2573 part 9: the receipts-report / ScanPower errors, shown outside Details; cut at a sentence end
+    // B-2564 part 8: the per-shipment check-in stall (same rule as the laptop); null = no per-shipment data, the phone falls back to the flat rule.
+    stall: stalls && stalls.have ? { have: true, summary: stalls.summary ? { kind: str(stalls.summary.kind, 40), text: str(stalls.summary.text, 600), rows: (Array.isArray(stalls.summary.rows) ? stalls.summary.rows : []).slice(0, 10) } : null } : null,
+    noHistorySheet: !!res.noHistorySheet, // B-2564 part 9: this computer has no history-workbook id (its rows are on the Main computer)
   };
 }
 
@@ -1696,7 +1728,7 @@ async function readFbaForRemote(read, { nowMs = Date.now(), ttlMs = FBA_REMOTE_C
   if (cache.value && nowMs - cache.at < ttlMs) return cache.value;
   try {
     const got = await read();
-    cache = { at: nowMs, value: projectFba(got && got.res, got && got.settings, { nowMs, lead: got && got.lead, fcStats: got && got.fcStats }) };
+    cache = { at: nowMs, value: projectFba(got && got.res, got && got.settings, { nowMs, lead: got && got.lead, fcStats: got && got.fcStats, stalls: got && got.stalls }) };
   } catch (err) {
     if (cache.value) return cache.value;
     // Not cached: a failed read is retried on the next publish.
@@ -1704,7 +1736,7 @@ async function readFbaForRemote(read, { nowMs = Date.now(), ttlMs = FBA_REMOTE_C
   }
   return cache.value;
 }
-__m["remote-fba.js"] = { FBA_REMOTE_HOURLY_DAYS, FBA_REMOTE_MAX_DAYS, FBA_REMOTE_CACHE_MS, FBA_REMOTE_MAX_BATCHES, FBA_REMOTE_KEYS, encodeFbaPoint, decodeFbaPoints, mergeFbaPoints, shapeOrdered, shapeLead, FBA_REMOTE_FC_TOP, FBA_REMOTE_STRANDED_ITEMS, shapeFcTop, projectFba, resetFbaCache, readFbaForRemote };
+__m["remote-fba.js"] = { FBA_REMOTE_HOURLY_DAYS, FBA_REMOTE_MAX_DAYS, FBA_REMOTE_CACHE_MS, FBA_REMOTE_MAX_BATCHES, FBA_REMOTE_KEYS, encodeFbaPoint, decodeFbaPoints, mergeFbaPoints, shapeOrdered, shapeLead, FBA_REMOTE_FC_TOP, FBA_REMOTE_STRANDED_ITEMS, shapeFcTop, cutAtSentence, fbaStallsFor, projectFba, resetFbaCache, readFbaForRemote };
 })();
 // ---- lib/available-split.js ----
 (function () {

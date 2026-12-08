@@ -59,7 +59,6 @@
 #booksPane .bkm-reopen-ask { margin-top: 6px; min-width: 0; }
 #booksPane .bkm-reopen-ask .bkm-pick { flex-wrap: wrap; }
 :root[data-theme="retro"] #booksPane .bkm-reopen .bkm-select { border-radius: 0; border: 2px solid var(--s-line); }
-[hidden] { display: none !important; }
 /* B-2542: the action cards' fields use the page font and the picker look (not the browser's monospace / plain style) */
 #bkmActionsHost .ops-in, #booksRulesActionsHost .ops-in { font: inherit; padding: 8px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); }
 /* B-2547 (phone Books parity, part 1): the month picker, Gusto / Claude lists, the Journal, one-off entries, Close check + switches.
@@ -118,3 +117,4 @@
 #bkmActionsHost .ops-entry .ops-entry-errs { margin: 4px 0; padding-left: 18px; overflow-wrap: anywhere; }
 #bkmActionsHost .ops-entry .ops-entry-err { color: var(--s-red-ink, #b3261e); }
 #bkmActionsHost .ops-entry .ops-entry-bank-note { overflow-wrap: anywhere; }
+[hidden] { display: none !important; }

@@ -32,12 +32,12 @@
     wizard: { tab: "wizard", id: "tabWizard", legacy: true },
     packing: { tab: "", id: "tabPacking", legacy: true },
     catalog: { tab: "catalog", id: "tabCatalog", legacy: true },
+    fba: { tab: "fba", id: "tabFba", legacy: true },
     belowmin: { tab: "belowmin", id: "tabBelowMin", legacy: true },
     bank: { tab: "bank", id: "tabBank" },
     books: { tab: "books", id: "tabBooks", legacy: true },
-    fba: { tab: "fba", id: "tabFba", legacy: true },
     cashflow: { tab: "cashflow", id: "tabCashFlow", legacy: true },
-    "setup#accounts": { tab: "settings", id: "tabSettings", legacy: true, post: "settings", hash: "accounts", label: "On the computer" }, // B-2285 item 2b: ONE drawer row for the computer-level pages
+    "setup#accounts": { tab: "settings", id: "tabSettings", legacy: true, post: "settings", hash: "accounts", label: "Computer settings" }, // B-2285 item 2b: ONE drawer row for the computer-level pages
     "setup#buying": { tab: "settings", id: "tabSettings_buying", post: "settings", hash: "buying" },
     "setup#pipeline": { tab: "settings", id: "tabSettings_pipeline", post: "settings", hash: "pipeline" },
     "setup#phone": { tab: "settings", id: "tabSettings_phone", post: "settings", hash: "phone", merged: true },
@@ -139,7 +139,7 @@
       g.items.forEach(function (item) {
         var key = keyOf(item);
         seen[key] = true;
-        if (entryOf(key).merged) return; // B-2285 item 2b: reachable through the one "On the computer" row
+        if (entryOf(key).merged) return; // B-2285 item 2b: reachable through the one "Computer settings" row
         if (entryOf(key).desktop) { computerOnly.push(item.label); return; } // B-2659: listed in the one "On the computer only" row below
         items.appendChild(pageRow(item, key));
       });

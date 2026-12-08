@@ -224,7 +224,7 @@
   // The FBA tab's lead-time button (fba-view.js calls this; no projection change for v1).
   function leadTimeButton() {
     const b = btn("Refresh lead time", "ops-leadtime");
-    b.addEventListener("click", () => run({ name: "leadTimeRefresh", payload: {}, btn: b, ok: "Lead time refreshed" }));
+    b.addEventListener("click", () => run({ name: "leadTimeRefresh", payload: {}, btn: b, ok: "Lead time refreshed", fail: "Could not measure lead time" }));
     return b;
   }
 

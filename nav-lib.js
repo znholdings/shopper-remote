@@ -17,10 +17,11 @@
     { group: "pipeline", label: "Pipeline", icon: "pipeline", single: true, badge: "inventory", items: [
       { id: "pipeline", label: "Pipeline", path: "pipeline/pipeline.html", open: "SHOPPER_OPEN_PIPELINE_TAB", quick: true },
     ] },
-    { group: "inventory", label: "Inventory", icon: "box", badge: "", items: [
+    { group: "inventory", label: "Inventory", icon: "box", badge: "analysis", items: [
       { id: "wizard", label: "Ship to Amazon", path: "wizard/wizard.html", open: "SHOPPER_OPEN_WIZARD_TAB", quick: true },
       { id: "packing", label: "Plan boxes", path: "packing/packing.html", open: "SHOPPER_OPEN_PACKING_TAB", quick: true },
       { id: "catalog", label: "Catalog", path: "catalog/catalog.html", open: "SHOPPER_OPEN_CATALOG_TAB", quick: true },
+      { id: "fba", label: "Inventory Analysis", path: "amazon/inventory.html", open: "SHOPPER_OPEN_AMAZON_INVENTORY_TAB", quick: true },
     ] },
     // B-2043 (v2.0.154): Sourcing - what the sellers you compete with are adding. Not in Do next, not in The Daily.
     { group: "sourcing", label: "Sourcing", icon: "sourcing", items: [
@@ -32,9 +33,6 @@
       { id: "belowmin", label: "Pricing", path: "belowmin/belowmin.html", open: "SHOPPER_OPEN_BELOWMIN_TAB", quick: true },
       { id: "bank", label: "Virtual Bank", path: "bank/bank.html" },
       { id: "books", label: "Books", path: "books/books.html", open: "SHOPPER_OPEN_BOOKS_TAB", quick: true },
-    ] },
-    { group: "analysis", label: "Analysis", icon: "chart", items: [
-      { id: "fba", label: "FBA Inventory", path: "amazon/inventory.html", open: "SHOPPER_OPEN_AMAZON_INVENTORY_TAB", quick: true },
       { id: "cashflow", label: "Cash Flow", path: "cashflow/cashflow.html", open: "SHOPPER_OPEN_CASHFLOW_TAB", quick: true },
     ] },
     { group: "settings", label: "Settings", icon: "setup", items: [
@@ -44,7 +42,7 @@
       { id: "setup", label: "Pipeline settings", path: "setup/setup.html", hash: "pipeline", open: "SHOPPER_OPEN_SETUP" },
       { id: "setup", label: "Shipping & boxes", path: "setup/shipping.html" },
       { id: "setup", label: "Books rules", path: "books/rules.html" },
-      { id: "setup", label: "FBA charts", path: "amazon/settings.html" },
+      { id: "setup", label: "Inventory charts", path: "amazon/settings.html" },
       { id: "setup", label: "Phone remote", path: "setup/setup.html", hash: "phone", open: "SHOPPER_OPEN_SETUP" },
       { id: "setup", label: "Labels", path: "setup/setup.html", hash: "labels", open: "SHOPPER_OPEN_SETUP" },
       { id: "setup", label: "Data & logs", path: "setup/setup.html", hash: "data", open: "SHOPPER_OPEN_SETUP" },

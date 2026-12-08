@@ -10,7 +10,24 @@
     const s = String(id == null ? "" : id);
     return ID_RE.test(s) ? HOST + s + "._SL100_.jpg" : "";
   }
-  function node(id) {
+  // B-2668: a photo with a valid ASIN opens amazon.com/dp/<ASIN> (the same target as the title and the laptop); the grey box stays a plain span.
+  const ASIN_RE = /^[0-9A-Z]{10}$/;
+  function node(id, asin) {
+    const el = bare(id);
+    const a = String(asin == null ? "" : asin).trim().toUpperCase();
+    if (!ASIN_RE.test(a) || el.tagName !== "IMG") return el;
+    const doc = root.document;
+    const link = doc.createElement("a");
+    link.className = "inv-thumb-link";
+    link.href = "https://www.amazon.com/dp/" + a;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.setAttribute("aria-label", "Open on Amazon");
+    link.addEventListener("click", (e) => { e.stopPropagation(); }); // the row's own tap (fold / details) must not also fire
+    link.appendChild(el);
+    return link;
+  }
+  function bare(id) {
     const u = src(id);
     const doc = root.document;
     if (!u) {

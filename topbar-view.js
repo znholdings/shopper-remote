@@ -9,7 +9,7 @@
 (function (root) {
   "use strict";
   var TAB_NAMES = { dashboard: "Dashboard", bank: "Virtual Bank", run: "Buy Queue", buylist: "Buylist", inventory: "Pipeline",
-    fba: "FBA", wizard: "Ship to Amazon", belowmin: "Pricing", cashflow: "Cash", catalog: "Catalog", books: "Books", settings: "Settings",
+    fba: "Inv. Analysis", wizard: "Ship to Amazon", belowmin: "Pricing", cashflow: "Cash", catalog: "Catalog", books: "Books", settings: "Settings",
     // B-1792 (v2.0.135): the pages the phone gained.
     daily: "The Daily", manualbuy: "Manual Buy", blacklist: "Blacklist", booksrules: "Books rules", runstatus: "Run status", runreviews: "Old run reviews", competitors: "Competitor ASINs", leads: "Tracked Leads" };
   var state = null;

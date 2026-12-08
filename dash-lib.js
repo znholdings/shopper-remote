@@ -406,7 +406,7 @@ function buildDoNext(input = {}) {
         ? `${alerts[0].rows.length} shipment${alerts[0].rows.length === 1 ? "" : "s"} slow to check in`
         : plural(alerts.length, "FBA alert"),
       detail: first.length > 140 ? first.slice(0, 137).replace(/\s+\S*$/, "") + "…" : first,
-      go: { label: "FBA Inventory", target: "fba" },
+      go: { label: "Inventory Analysis", target: "fba" },
       count: alerts.length,
     });
   }
@@ -457,10 +457,10 @@ function buildDoNext(input = {}) {
       severity: "medium",
       title: `${plural(strandedUnits, "unit")} stranded at Amazon`,
       detail: items.length
-        ? `${linesDetail(items.map(strandedLineText), Math.max(skus, items.length), "FBA Inventory")}. No active listing - Amazon holds them but cannot sell them. Fix the listing or send a removal.`
+        ? `${linesDetail(items.map(strandedLineText), Math.max(skus, items.length), "Inventory Analysis")}. No active listing - Amazon holds them but cannot sell them. Fix the listing or send a removal.`
         : `${plural(skus, "SKU")} with no active listing - Amazon holds them but cannot sell them. Fix the listing or send a removal.`,
       lines: items.map((it) => ({ asin: String(it.asin || ""), sku: String(it.sku || ""), title: String(it.title || ""), units: num(it.units) || 0, text: strandedLineText(it) })),
-      go: { label: "FBA Inventory", target: "fba" },
+      go: { label: "Inventory Analysis", target: "fba" },
       count: strandedUnits,
       // B-1304 (v2.0.76): count is UNITS; The Daily's "N in all" counts products.
       products: Math.max(skus, items.length),
@@ -1558,7 +1558,7 @@ const BY_ID = {
   arrivals: "Open Pipeline", overdueOrder: "Open Pipeline",
   voc: "Open Voice of the Customer",
   runReviews: "Open Old run reviews",
-  fba: "Open FBA Inventory", stranded: "Open FBA Inventory",
+  fba: "Open Inventory Analysis", stranded: "Open Inventory Analysis",
   checks: "Open Activity",
   taxDates: "Open Books", tax1099: "Open Books", booksNeeds: "Open Books",
 };
@@ -2454,6 +2454,7 @@ const TYPE_GROUP = Object.freeze({
   owed: "buy", rpsbHand: "buy", runReviews: "buy",
   needsYou: "inventory", overdueOrder: "inventory", arrivals: "inventory", batchOffer: "inventory", shipment: "inventory",
   belowMin: "money", pricingErrors: "money", repricingOff: "money", cogs: "money", listingIssue: "money", aged: "money",
+  // B-2690: "analysis" = the FBA-alert count; shown on the Inventory button (sidenav badge key).
   fba: "analysis", stranded: "analysis", voc: "analysis", health: "analysis",
   booksNeeds: "money", bankLow: "money", taxDates: "money", tax1099: "money", ownerDraw: "money",
 });

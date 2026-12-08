@@ -13,6 +13,8 @@
   const Q_TONE = { good: "gvm-good", bad: "gvm-bad", warn: "gvm-warn" };
   let block = null;
   let drawn = "";
+  const sent = {}; // B-2573: cents -> ms of the Apply that was sent; a redraw inside 3 minutes keeps that button off ("Sent to the laptop")
+  const SENT_MS = 3 * 60 * 1000;
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -39,6 +41,7 @@
     const b = el("button", "secondary-btn gvm-apply", a.label);
     b.type = "button";
     b.dataset.cents = String(a.cents);
+    if (sent[a.cents] && Date.now() - sent[a.cents] < SENT_MS) { b.disabled = true; b.textContent = "Sent to the laptop"; }
     b.addEventListener("click", async () => {
       if (b.disabled) return;
       if (typeof self.inPageConfirm !== "function") return; // no confirm card = nothing is sent
@@ -46,6 +49,7 @@
       if (!yes || b.disabled) return;
       b.disabled = true;
       self.ShopperRemote.sendCommand("sustainApply", { dailyCents: a.cents });
+      sent[a.cents] = Date.now();
       b.textContent = "Sent to the laptop";
     });
     return b;
@@ -110,12 +114,18 @@
     if (q.applies.length) { const row = el("div", "gvm-apply-row"); for (const a of q.applies) row.append(applyBtn(a)); c.append(row); }
     for (const t of q.after) c.append(note(t));
     if (q.walk) {
-      const d = el("details", "mgm-fold gvm-walk");
-      d.append(el("summary", "cfm-h", q.walk.title));
       const wrap = el("div", "mgm-table-wrap");
       wrap.append(miniTable(q.walk.head, q.walk.rows.map((r) => ({ cells: r.c, min: r.min })), "gvm-walk-table"));
-      d.append(wrap, note(q.walk.note));
-      c.append(d);
+      if (self.ShopperFold && self.ShopperFold.details) { // B-2573: the phone remembers open / closed (like the laptop's cash walk)
+        const inner = el("div", "gvm-walk");
+        inner.append(wrap, note(q.walk.note));
+        c.append(self.ShopperFold.details(q.walk.title, "cash:walk", inner));
+      } else {
+        const d = el("details", "mgm-fold gvm-walk");
+        d.append(el("summary", "cfm-h", q.walk.title));
+        d.append(wrap, note(q.walk.note));
+        c.append(d);
+      }
     }
     return c;
   }
