@@ -360,7 +360,10 @@
       const row = node("div", "line inv-arrival");
       const top = node("div", "inv-row-top");
       if (self.ShopperRowThumbs) top.append(self.ShopperRowThumbs.node(r.th)); // B-2666
-      top.append(node("span", "inv-title", r.title || r.asin), node("b", "inv-units", r.units == null ? "-" : units(r.units) + "u"));
+      // B-2699: a set part k > 1 delivery shows its own units and the part (same words as the laptop's Latest Arrivals table).
+      const ub = node("b", "inv-units", r.setPart ? units(r.partUnits) + "u \u00B7 part " + r.setPart.k + "/" + r.setPart.n : r.units == null ? "-" : units(r.units) + "u");
+      if (r.setPart) ub.title = "Set part - counted with part 1";
+      top.append(node("span", "inv-title", r.title || r.asin), ub);
       row.append(top);
       const late = Number(r.bookedAtMs) - Number(r.occurredAtMs) > 3600000 ? `booked ${ctText(r.bookedAtMs)}` : "";
       const lm = node("div", "l-meta", [r.asin, r.retailer, r.destination].filter(Boolean).join(" · ") + " · "); // B-2691: the carrier is a logo pill

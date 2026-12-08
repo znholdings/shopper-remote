@@ -54,6 +54,8 @@
   <link rel="stylesheet" href="buy-tabs.css" /><!-- B-2359 (v2.0.205): the Buy page tab bar -->
   <link rel="stylesheet" href="button-levels.css" /><!-- B-2279 (v2.0.196): the four button levels -->
   <link rel="stylesheet" href="ui-scale.css" /><!-- B-2470 (v2.0.222): one heading scale + two button sizes -->
+  <link rel="stylesheet" href="underwater.css" /><!-- B-2700: Virtual Bank > Underwater ASINs -->
+  <link rel="stylesheet" href="asin-scorecard.css" /><!-- B-2701: Money > ASIN Scorecard -->
   <!-- Shopper 2 (v2.00, B-732): light / dark before first paint. The phone
        follows its own setting unless the top-bar button picked one. -->
   <script>
@@ -359,6 +361,7 @@
       <div id="blacklistPane" hidden></div>
       <div id="competitorsPane" hidden></div><!-- B-2043 (v2.0.154): Sourcing - Competitor ASINs -->
       <div id="leadsPane" hidden></div><!-- B-2103 (v2.0.162): Sourcing - Tracked Leads -->
+      <div id="asinScorePane" hidden></div><!-- B-2701: Money - ASIN Scorecard (remote/asin-scorecard-view.js) -->
       <div id="runStatusPane" hidden></div>
       <div id="runReviewsPane" hidden></div>
       <div id="booksRulesPane" hidden></div>
@@ -374,6 +377,11 @@
         <div class="section dash-sec">
           <h3>Recent transactions <span id="bankCount" class="count"></span></h3>
           <div id="bankRows" class="lines"></div>
+        </div>
+        <!-- B-2700: the Underwater ASINs (remote/underwater-view.js) - a fold, closed, with its count (B-2658). -->
+        <div class="section dash-sec" id="bankUnderwaterSec">
+          <h3>Underwater ASINs <span id="bankUwCount" class="count"></span></h3>
+          <div id="bankUwRows" class="lines"></div>
         </div>
       </div>
 
@@ -667,6 +675,9 @@
        (+ v2.0.51: lib/catalog-filters.js, lib/copy-button.js) by test/_catalog-bundle.mjs. -->
   <script src="catalog-lib.js"></script>
   <script src="catalog-view.js"></script>
+  <!-- B-2700: underwater-lib.js is GENERATED from lib/underwater-detail.js (test/_underwater-bundle.mjs); the Virtual Bank's Underwater ASINs + Fix. -->
+  <script src="underwater-lib.js"></script>
+  <script src="underwater-view.js"></script>
   <!-- B-1232 (v2.0.73): the Books section. -->
   <script src="books-view.js"></script>
   <!-- B-774 (v2.0.9): run-lib.js is GENERATED from lib/ (test/_run-bundle.mjs). -->
@@ -745,6 +756,9 @@
   <script src="sourcing-search.js"></script><!-- B-2288 -->
   <script src="competitors-view.js"></script><!-- B-2043 -->
   <script src="leads-view.js"></script><!-- B-2103 -->
+  <!-- B-2701: asin-scorecard-lib.js is GENERATED from lib/asin-scorecard.js + lib/donut-svg.js (test/_asin-scorecard-bundle.mjs); the Money > ASIN Scorecard pane. -->
+  <script src="asin-scorecard-lib.js"></script>
+  <script src="asin-scorecard-view.js"></script>
   <script src="run-status-view.js"></script>
   <script src="run-reviews-view.js"></script>
   <script src="books-rules-view.js"></script>

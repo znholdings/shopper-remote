@@ -1,0 +1,81 @@
+/* remote/asin-scorecard.css - B-2701: the phone's Money > ASIN Scorecard (cards, the breakout sheet, the buy list card's corner pill). Tokens only (--s-*). */
+#asinScorePane { min-width: 0; }
+.asp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.asp-status { margin: 0; min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+.asp-lines { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.asp-card { display: flex; flex-direction: column; gap: 6px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; color: var(--s-text); cursor: pointer; background: var(--s-surface); border: 1px solid var(--s-line); border-left-width: 4px; border-radius: var(--s-r-sm); padding: 8px 10px; min-width: 0; }
+.asp-card-good { border-left-color: var(--s-green); }
+.asp-card-bad { border-left-color: var(--s-red); }
+.asp-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.asp-rank { flex: none; font-weight: 800; color: var(--s-text-muted); min-width: 2ch; font-variant-numeric: tabular-nums; }
+.asp-mid { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.asp-title { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 600; overflow-wrap: anywhere; }
+.asp-asin { color: var(--s-text-muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.asp-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.asp-chip { font-size: 11px; font-weight: 600; line-height: 1.25; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--s-line); max-width: 100%; overflow-wrap: anywhere; }
+.asp-chip-good { background: var(--s-green-bg); color: var(--s-green-ink); border-color: var(--s-green-soft); }
+.asp-chip-bad { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red-soft); }
+.asp-strip { display: block; min-width: 0; }
+.asp-strip .dn-mini { display: block; width: 100%; max-width: 170px; height: 20px; }
+
+/* the pictures (lib/donut-svg.js) */
+.dn-svg { display: block; width: 100%; height: auto; }
+.dn-slice { stroke: var(--s-surface); stroke-width: 0.8; }
+.dn-s-cogs, .dn-s-costs { fill: var(--s-blue); background: var(--s-blue); }
+.dn-s-fees { fill: var(--s-n4); background: var(--s-n4); }
+.dn-s-profit { fill: var(--s-green); background: var(--s-green); }
+.dn-s-lost { fill: var(--s-red); background: var(--s-red); }
+.dn-empty { stroke: var(--s-n3); }
+.dn-big { font: 800 11px system-ui, sans-serif; fill: var(--s-text); }
+.dn-small { font: 600 5.5px system-ui, sans-serif; fill: var(--s-text-muted); }
+.dn-ring { flex: none; }
+.dn-ring-track { stroke: var(--s-n3); }
+.dn-ring-arc { stroke: var(--s-yellow); }
+.dn-ring-A, .dn-ring-B { stroke: var(--s-green); }
+.dn-ring-C { stroke: var(--s-yellow); }
+.dn-ring-D { stroke: var(--s-orange); }
+.dn-ring-F { stroke: var(--s-red); }
+.dn-ring-num { font: 800 15px system-ui, sans-serif; fill: var(--s-text); }
+.dn-bar-up { fill: var(--s-green); }
+.dn-bar-down { fill: var(--s-red); }
+.dn-bar-track { fill: var(--s-n2); }
+.dn-bar-axis { fill: var(--s-n5); }
+
+/* the breakout: a full screen sheet over the app */
+.asp-sheet { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overflow-x: hidden; background: var(--s-bg); padding: 10px 12px 24px; box-sizing: border-box; padding-top: max(10px, env(safe-area-inset-top)); }
+body.asp-open { overflow: hidden; }
+.asp-d-head { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 8px; }
+.asp-d-ht { flex: 1 1 auto; min-width: 0; }
+.asp-d-title { margin: 0; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.asp-d-sub { color: var(--s-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.asp-d-sec { min-width: 0; }
+.asp-pie { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.asp-pie .dn-svg { max-width: 190px; }
+.asp-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+.asp-leg { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 13px; }
+.asp-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.asp-leg-l { color: var(--s-text-muted); min-width: 0; overflow-wrap: anywhere; }
+.asp-leg-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.asp-sigs { display: flex; flex-direction: column; }
+.asp-sig { display: grid; grid-template-columns: minmax(0, 1fr) 80px 40px; grid-template-areas: "l bar p" "t t t"; gap: 2px 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--s-line-soft); }
+.asp-sig:last-child { border-bottom: none; }
+.asp-sig-l { grid-area: l; font-weight: 600; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.asp-sig > .dn-barrow { grid-area: bar; display: block; width: 100%; height: 10px; }
+.asp-sig-p { grid-area: p; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--s-text-muted); }
+.asp-sig-t { grid-area: t; font-size: 12px; color: var(--s-text-muted); min-width: 0; overflow-wrap: anywhere; }
+.asp-sig-off .asp-sig-l, .asp-sig-off .asp-sig-t { color: var(--s-text-faint); font-weight: 400; }
+.asp-up { color: var(--s-green-ink); }
+.asp-down { color: var(--s-red-ink); }
+.asp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+.asp-fig { display: flex; flex-direction: column; min-width: 0; }
+.asp-fig-l { color: var(--s-text-muted); font-size: 12px; }
+.asp-fig-v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.asp-fig-s { color: var(--s-text-muted); font-size: 11px; overflow-wrap: anywhere; }
+.asp-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* the buy list card's pill: inline in the card's top line, before the status / Approved badge (nothing is covered, nothing moves) */
+.asp-badge { flex: none; align-self: center; font-weight: 700; font-size: 11px; line-height: 1.2; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--s-line); cursor: pointer; white-space: nowrap; }
+.asp-badge-top { background: var(--s-green-bg); color: var(--s-green-ink); border-color: var(--s-green); }
+.asp-badge-bottom { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red); }
+
+[hidden] { display: none !important; }

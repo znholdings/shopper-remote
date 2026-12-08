@@ -30,7 +30,7 @@
     "fba:now", "fba:split", "fba:stranded", "fba:lead", "fba:overTime",
     "books:needs", "books:gusto", "books:glance", "books:journal", "books:entries", "books:checkcard", "books:switches", "books:comingup",
     "rules:add", "rules:addFull", "rules:loans",
-    "bank:recent", "bank:manual", "leads:listing", "leads:source", "leads:pricing"];
+    "bank:recent", "bank:manual", "bank:underwater", "leads:listing", "leads:source", "leads:pricing", "asinscore:best", "asinscore:worst"];
   // Folds whose keys are built from the view's own card id / title (the Margin / Goal / Books-actions cards): "<prefix>:<slug>" - not listed above.
   const DYNAMIC_PREFIXES = ["margin:", "goal:", "books:"];
   const GROUP_KEYS = ["run:reportDetail", "dashboard:checks", "dashboard:sustainWhy", "cash:claudeMore", "fba:claudeMore", "cash:claudeAnswers", "fba:claudeAnswers"];
@@ -73,6 +73,9 @@
     // Bank: the balance card stays open (not a fold)
     el = $("#bankRows"); sec(el && el.parentNode, "bank:recent", null);
     sec($("#bankActionsHost"), "bank:manual", null);
+    sec($("#bankUnderwaterSec"), "bank:underwater", null); // B-2700: the Underwater ASINs (the h3 carries its own count)
+    el = $("#asinScorePane > div[data-asc=best]"); sec(el, "asinscore:best", count(el, ".asp-card")); // B-2701: the ASIN Scorecard (Best 15 / Worst 15)
+    el = $("#asinScorePane > div[data-asc=worst]"); sec(el, "asinscore:worst", count(el, ".asp-card"));
     // Tracked Leads: the sections inside each lead card
     $$("#leadsPane section.pg-ld-sec").forEach((c) => { const h = c.querySelector(":scope > h3"); const t = h && h.firstChild ? String(h.firstChild.textContent).trim() : ""; sec(c, "leads:" + ({ "Amazon Listing": "listing", "Retailer Source": "source", Pricing: "pricing" }[t] || slug(t)), null); });
   }

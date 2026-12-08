@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.254";
+const APP_BUILD = "v2.0.255";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -897,6 +897,7 @@ let blSheetAsin = null;
 // renders.
 let lastRenderedLinesFp;
 let lastRenderedBuylistFp;
+let lastScorecardAt = 0; // B-2701
 
 // P-61 (v2.98): the line cards printed the raw status enum -
 // "confirmed_bought", "needs_cap_approval", "skipped_manual_retailer".
@@ -1674,6 +1675,7 @@ function renderBuylist(bl) {
     lastRenderedBuylistFp = undefined;
     return;
   }
+  { const sc = scorecardOf(); const at = sc ? sc.at : 0; if (at !== lastScorecardAt) { lastScorecardAt = at; lastRenderedBuylistFp = undefined; } } // B-2701: the card's Top / Bottom pill follows the scorecard's own time (a new scorecard forces one redraw)
   const fp = JSON.stringify(bl);
   if (fp === lastRenderedBuylistFp) return;
   lastRenderedBuylistFp = fp;
@@ -1823,6 +1825,11 @@ function leadChipWords(e) {
 // The card builder - unchanged from the pre-P-41 renderBuylist() body
 // except for the P-40 Prep Center badge. Returns the row; the caller
 // appends it (grouped by section as of P-41).
+// B-2701: the ASIN Scorecard the laptop sent with the Dashboard (null = none yet). Display only.
+function scorecardOf() {
+  const sp = lastPayload && lastPayload.dashboard && lastPayload.dashboard.spend;
+  return sp && sp.asinScorecard && Array.isArray(sp.asinScorecard.best) ? sp.asinScorecard : null;
+}
 function buylistCard(i) {
   const row = document.createElement("div");
   row.className = `line bl-${i.decision || "undecided"}`;
@@ -1862,6 +1869,11 @@ function buylistCard(i) {
     `${leadChipWords(i.leadEstimate) ? `<div class="bl-lead-chip">${escapeHtml(leadChipWords(i.leadEstimate))}</div>` : ""}` + // B-2328: a line sent from Tracked Leads
     `${keptChipWords(i.keptFrom, i.keptReason, i.keptTry) ? `<div class="bl-lead-chip bl-kept-chip">${escapeHtml(keptChipWords(i.keptFrom, i.keptReason, i.keptTry))}</div>` : ""}` + // B-2436: kept until bought
     `${i.hazmat ? `<div><span class="bl-hazmat-chip">\u26a0 HAZMAT</span></div>` : ""}`; // B-2435
+  { // B-2701: the small Top / Bottom #n pill sits INLINE in the top line, before the status / Approved badge (display only - no buy list logic reads it)
+    const sb = self.ShopperAsinScorecardView ? self.ShopperAsinScorecardView.badge(i.asin, scorecardOf()) : null;
+    const top = headText.querySelector(".l-top");
+    if (sb && top) top.insertBefore(sb, top.querySelector(".l-status, .bl-ok-badge"));
+  }
   head.appendChild(headText);
   row.appendChild(head);
 
@@ -2634,7 +2646,7 @@ function maybePlaySounds(p) {
 // 30 minutes, where he had scrolled to) - remembered on THIS phone only
 // (localStorage through store, which is try/catch'd: private mode = default tab).
 const LAST_VIEW_KEY = "shopperLastView";
-const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads"]; // B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home)
+const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home)
 const LAST_VIEW_SCROLL_MS = 30 * 60000;
 let currentTab = "run";
 let pendingScrollY = null;
@@ -3742,6 +3754,7 @@ function scrollAppTop() {
 
 // B-662 (v4.85): the Bank view. Read-only; textContent only.
 function renderBank(sp) {
+  try { if (self.ShopperUnderwaterView) self.ShopperUnderwaterView.render(sp && Array.isArray(sp.underwater) ? sp.underwater : null); } catch (e) { /* the Underwater list (B-2700) is a nicety; the Bank view still draws */ }
   els.bankBal.textContent = dashMoney(sp && sp.bankBalance);
   els.bankAsOf.textContent = sp && sp.bankAsOf ? "read " + invAgo(new Date(sp.bankAsOf).toISOString()) : "";
   els.bankRows.textContent = "";
@@ -4094,7 +4107,7 @@ function renderDashboard(d, p) {
   const dvStep = new Set(allRows.map((r) => r.id));
   const dvOff = (id) => !!dvKeep && dvStep.has(id) && !dvKeep.has(id);
   const rows = dn ? dn.rows.filter((r) => !(dvOff(r.id) || (r.id === "pricing" && Array.isArray(r.parts) && r.parts.length && r.parts.every((x) => dvOff(x.id))))) : [];
-  const key = JSON.stringify([tiles, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
+  const key = JSON.stringify([tiles, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, (d.spend.underwater || []).map((u) => [u.asin, u.avg30, u.avg90, u.sourceDb, u.sbNow, u.bankEffect, u.margin30, u.margin90]) /* B-2700 */, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
   if (key === lastDashboardKey) return;
   lastDashboardKey = key;
   for (const k of ["dashTiles", "dashDoNext"]) els[k].textContent = "";

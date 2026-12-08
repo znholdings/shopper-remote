@@ -1,0 +1,36 @@
+/* remote/underwater.css - B-2700: the phone's Virtual Bank > Underwater ASINs (cards + the Fix panel). Tokens only (--s-*). */
+#bankUwRows { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.uwm-card { background: var(--s-surface); border: 1px solid var(--s-line); border-radius: var(--s-r-sm); padding: 8px 10px; min-width: 0; display: grid; gap: 6px; }
+.uwm-card.uwm-fixed { opacity: 0.7; }
+.uwm-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.uwm-title { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--s-text); font-weight: 600; }
+.uwm-title-missing { color: var(--s-text-muted); font-style: italic; font-weight: 400; }
+.uwm-over { flex: none; color: var(--s-red-ink); font-variant-numeric: tabular-nums; }
+.uwm-asin { color: var(--s-text-muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.uwm-buys { font-size: 12px; color: var(--s-text); min-width: 0; overflow-wrap: anywhere; }
+.uwm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; min-width: 0; }
+.uwm-grid3 { grid-template-columns: 1fr 1fr; }
+.uwm-fig { display: flex; flex-direction: column; min-width: 0; }
+.uwm-fig-l { color: var(--s-text-muted); font-size: 12px; }
+.uwm-fig-v { color: var(--s-text); font-variant-numeric: tabular-nums; }
+.uwm-fig-s { color: var(--s-text-muted); font-size: 11px; }
+.uwm-blank { color: var(--s-text-faint); font-weight: 400; }
+.uwm-neg { color: var(--s-red-ink); }
+.uwm-pos { color: var(--s-green-ink); }
+.uwm-m-arrow { color: var(--s-text-muted); }
+.uwm-m-fixed.uwm-down { color: var(--s-red-ink); }
+.uwm-m-fixed.uwm-up { color: var(--s-green-ink); }
+.uwm-fixed-tag { color: var(--s-green-ink); font-weight: 700; }
+.uwm-fix-btn { justify-self: start; }
+.uwm-fix { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--s-line-soft); border-radius: var(--s-r-sm); background: var(--s-surface-2); color: var(--s-text); font-size: 13px; min-width: 0; box-sizing: border-box; }
+.uwm-fix-head { color: var(--s-text-muted); font-weight: 600; }
+.uwm-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.uwm-opt-off { color: var(--s-text-muted); }
+.uwm-opt-why { color: var(--s-text-muted); font-style: italic; }
+.uwm-dollar { color: var(--s-text-muted); }
+.uwm-custom { width: 100px; min-width: 0; }
+.uwm-fix-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.uwm-err, .uwm-result-bad { color: var(--s-red-ink); }
+.uwm-busy, .uwm-result { color: var(--s-text); }
+
+[hidden] { display: none !important; }
