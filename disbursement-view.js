@@ -60,13 +60,14 @@
     }
     c.append(h);
     if (pending && pending.warn) c.append(el("p", "cfm-note cfm-keep dsb-warn", pending.warn));
-    if (!d) { c.append(el("p", "cfm-note cfm-keep", "Not read yet - press Read now, or Shopper reads it on the main computer every hour 3 - 10 PM (every 10 minutes around your request).")); return c; }
+    if (!d) { c.append(el("div", "dsb-details-body")); c.append(el("p", "cfm-note cfm-keep", "Not read yet - press Read now, or Shopper reads it on the main computer every hour 3 - 10 PM (every 10 minutes around your request).")); return c; }
     const w = d.words || {};
     const big = el("div", "dsb-big");
     big.append(el("span", "dsb-label", w.labelText || "Tonight after 7 PM"), el("b", "dsb-value", w.tonightText || (d.tonight.cents == null ? "Not read" : money(d.tonight.cents))));
     c.append(big);
-    if (w.subText) c.append(el("p", "cfm-note cfm-keep", w.subText));
-    for (const line of w.detailLines || []) c.append(el("p", "cfm-note cfm-keep dsb-detail", line));
+    const det = el("div", "dsb-details-body"); // B-2712: folded under one "Details" button (remote/fold-targets.js, key cash:dsbDetails); closed by default, remembered per viewer
+    if (w.subText) det.append(el("p", "cfm-note cfm-keep", w.subText));
+    for (const line of w.detailLines || []) det.append(el("p", "cfm-note cfm-keep dsb-detail", line));
     if (w.notReadText) c.append(el("p", "cfm-note cfm-keep dsb-warn", w.notReadText));
     const nights = (d.nights || []).slice(0, 14);
     const max = Math.max(1, ...nights.map((n) => Math.max(0, n.cents)));
@@ -94,7 +95,8 @@
     const b = el("span"); b.append(el("i", "dsb-key-est"), document.createTextNode("Shopper's estimate"));
     lg.append(a, b);
     c.append(lg);
-    c.append(el("p", "cfm-note cfm-keep", [w.lastRequestText, w.accuracyText, w.basisText].filter(Boolean).join(" · ")));
+    det.append(el("p", "cfm-note cfm-keep", [w.lastRequestText, w.accuracyText, w.basisText].filter(Boolean).join(" · ")));
+    c.append(det);
     return c;
   }
   // body = #cfmBody (already laid out); m = the cash-flow model. Puts the card first and renames the two payout labels.

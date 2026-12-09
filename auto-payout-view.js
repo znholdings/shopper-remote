@@ -33,7 +33,19 @@
     if (d === tomorrow) return "Tomorrow " + tm;
     return WD[new Date(d + "T12:00:00Z").getUTCDay()] + " " + Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10)) + " " + tm;
   }
-  const ui = { busy: false, confirm: false, pullAsk: false, pulling: false, warn: "", note: "", want: null, wantAt: 0 };
+  // B-2712: stored / old texts always carry the date (lib/auto-payout.js absWhenText).
+  function absWhen(ms) {
+    const d = ct(ms).day;
+    return WD[new Date(d + "T12:00:00Z").getUTCDay()] + " " + Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10)) + " " + new Date(ms).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" });
+  }
+  const SIGNIN_NOT_SAVED = "Sign-in: not saved - Shopper pushes you when Seller Central asks (save it in Settings on the Payout copy)"; // lib/auto-payout.js AUTO_PAYOUT_SIGNIN_NOT_SAVED
+  function signInText(si) {
+    if (!si || typeof si !== "object" || !si.saved) return SIGNIN_NOT_SAVED;
+    const at = Number(si.lastAt);
+    const part = si.lastAt != null && Number.isFinite(at) ? " \u00b7 last auto sign-in " + absWhen(at) + " - " + (si.lastOk ? "OK" : "failed: " + String(si.lastWhy || "").slice(0, 140)) : "";
+    return "Sign-in: saved on the Payout copy" + part;
+  }
+  const ui = { testing: false, testNote: "", busy: false, confirm: false, pullAsk: false, pulling: false, warn: "", note: "", want: null, wantAt: 0 };
   let last = { card: null, ap: null };
 
   function ensureStyle() {
@@ -90,7 +102,7 @@
     const on = ui.want != null && now - ui.wantAt < 120000 ? ui.want : !!(d && d.on);
     const w = el("div", "apo-block");
     const row = el("div", "apo-row");
-    row.append(el("span", "apo-status", on ? "Automatic payout: on" : "Automatic payout: off"));
+    row.append(el("span", "apo-status", on ? "Auto payout: on" : "Auto payout: off"));
     const btns = el("div", "apo-btns");
     if (ui.confirm) {
       const yes = el("button", "s-btn apo-yes", "Yes, turn on"); yes.type = "button"; yes.disabled = ui.busy;
@@ -123,18 +135,44 @@
     if (ui.warn) w.append(el("p", "cfm-note cfm-keep apo-warn", ui.warn));
     if (ui.note) w.append(el("p", "cfm-note cfm-keep", ui.note));
     const pc = d && d.payoutCopy && typeof d.payoutCopy === "object" ? d.payoutCopy : null;
-    w.append(el("p", "cfm-note cfm-keep apo-setup", pc ? SETUP + " - " + (pc.name || "Payout copy") + (pc.online ? "" : ", not seen for a while") : SETUP + " - not set up yet"));
-    w.append(el("p", "cfm-note cfm-keep apo-probe", (d && d.probeText) || "Probe: not run yet"));
     if (on) {
       let next = "";
       if (!pc) next = "Nothing runs until the Payout copy is set up";
       else if (d && Number.isFinite(Number(d.nextAt)) && Number(d.nextAt) > 0) next = "Next pull: " + whenText(Number(d.nextAt), now) + (pc.name ? " (" + pc.name + ")" : "");
       else next = "Next pull: worked out on the Payout copy";
       w.append(el("p", "cfm-note cfm-keep apo-next", next));
-      w.append(el("p", "cfm-note cfm-keep apo-note", NOTE));
     }
-    if (d && d.lastText) w.append(el("p", "cfm-note cfm-keep apo-last", "Last: " + d.lastText));
+    if (d && d.lastText) w.append(el("p", "cfm-note cfm-keep apo-last", "Last: " + (d.lastAt != null && Number.isFinite(Number(d.lastAt)) ? absWhen(Number(d.lastAt)) + " - " : "") + d.lastText));
     return w;
+  }
+
+  // B-2712: setup, probe, note, sign-in + Test sign-in - go into the card's closed Details (same words as autoPayoutLines).
+  function detailEl(ap, on) {
+    const d = ap && typeof ap === "object" ? ap : null;
+    const w = el("div", "apo-det");
+    const pc = d && d.payoutCopy && typeof d.payoutCopy === "object" ? d.payoutCopy : null;
+    w.append(el("p", "cfm-note cfm-keep apo-setup", pc ? SETUP + " - " + (pc.name || "Payout copy") + (pc.online ? "" : ", not seen for a while") : SETUP + " - not set up yet"));
+    w.append(el("p", "cfm-note cfm-keep apo-probe", (d && d.probeText) || "Probe: not run yet"));
+    if (on) w.append(el("p", "cfm-note cfm-keep apo-note", NOTE));
+    w.append(el("p", "cfm-note cfm-keep apo-signin", signInText(d && d.signIn)));
+    if (pc) {
+      const t = el("button", "s-btn apo-signin-test", ui.testing ? "Sending..." : "Test sign-in"); t.type = "button"; t.disabled = ui.testing;
+      t.addEventListener("click", () => testSignIn());
+      w.append(t);
+    }
+    if (ui.testNote) w.append(el("p", "cfm-note cfm-keep apo-signin-note", ui.testNote));
+    return w;
+  }
+  async function testSignIn() {
+    if (ui.testing) return;
+    const R = self.ShopperRemote;
+    ui.testing = true; ui.testNote = "";
+    remount();
+    let sent = false;
+    try { if (R && R.sendCommand && (!R.laptopOnline || R.laptopOnline())) sent = !!(await R.sendCommand("autoPayoutSignInTest", {})); } catch (e) { sent = false; }
+    ui.testing = false;
+    ui.testNote = sent ? "Sent to the Payout copy - it tests on its next minute" : "Not sent - the main computer is not reachable. Try again.";
+    remount();
   }
 
   // card = the Disbursement card (section.dsb-card); ap = model.autoPayout (may be null on an older Main).
@@ -144,6 +182,11 @@
     last = { card: card, ap: ap || null };
     const old = card.querySelector(".apo-block");
     const node = blockEl(ap || null);
+    const oldDet = card.querySelector(".apo-det");
+    if (oldDet) oldDet.remove();
+    const host = card.querySelector(".dsb-details-body");
+    const dd = detailEl(ap || null, !!(ui.want != null && Date.now() - ui.wantAt < 120000 ? ui.want : ap && ap.on));
+    if (host) host.prepend(dd); else node.append(dd);
     if (old) { old.replaceWith(node); return; }
     const head = card.querySelector(".cfm-card-head");
     if (head && head.nextSibling) card.insertBefore(node, head.nextSibling);

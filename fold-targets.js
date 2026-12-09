@@ -33,7 +33,7 @@
     "bank:recent", "bank:manual", "bank:underwater", "leads:listing", "leads:source", "leads:pricing", "asinscore:best", "asinscore:worst"];
   // Folds whose keys are built from the view's own card id / title (the Margin / Goal / Books-actions cards): "<prefix>:<slug>" - not listed above.
   const DYNAMIC_PREFIXES = ["margin:", "goal:", "books:"];
-  const GROUP_KEYS = ["run:reportDetail", "dashboard:checks", "dashboard:sustainWhy", "cash:claudeMore", "fba:claudeMore", "cash:claudeAnswers", "fba:claudeAnswers"];
+  const GROUP_KEYS = ["run:reportDetail", "dashboard:checks", "dashboard:sustainWhy", "cash:claudeMore", "cash:dsbDetails", "fba:claudeMore", "cash:claudeAnswers", "fba:claudeAnswers"];
 
   const slug = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 3).map((w, i) => (i ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join("");
   // B-2658: a card whose h3 sits in a head ROW (cash / margin / goal cards, FBA Right now, No sales): fold it by that row.
@@ -106,6 +106,8 @@
     }
     const why = $$('[data-tile="sustain"] .gl-line2');
     if (why.length) F.group("dashboard:sustainWhy", "Why", why);
+    el = $("section.dsb-card > .dsb-details-body"); // B-2712: the Disbursement card's Details (closed by default, remembered per viewer)
+    if (el && el.children.length) F.group("cash:dsbDetails", "Details", [el]);
     [["cash", "#cfmClaude"], ["fba", "#fbaClaude"]].forEach((p) => {
       const more = $(p[1] + " .csx-bullets");
       if (more) F.group(p[0] + ":claudeMore", "Read more", [more]);
