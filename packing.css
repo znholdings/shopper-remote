@@ -291,8 +291,6 @@ body.pk-open { overflow: hidden; }
 
 /* B-2715: Plan boxes fit and finish. */
 .pk-page, .pk-page .pk-svg text { font-family: var(--s-font); }
-@container pk (min-width: 800px) {
-  .pk-boxtable td.pk-c-sum { white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; max-height: 2.8em; line-height: 1.4; }
-}
+/* (Contents wrap dropped at the full suite: wrapped rows changed height when a Reject form opened (v20139-g4 R9) - one line + its hover title, as before) */
 :root[data-theme="dark"] .pk-svg text[fill^="#1d"] { fill: var(--s-text-2); }
 :root[data-theme="dark"] .pk-item .pk-key { color: var(--s-n0); }
