@@ -34,8 +34,10 @@
 (function (root) {
   "use strict";
 
-  const OFFLINE_READ = "The laptop isn't connected - the returns batches can't be read now.";
-  const OFFLINE_POST = "The laptop isn't connected - nothing was posted.";
+  // B-2718: the words name the Main computer and since when (remote/offline-words.js); read each time, never fixed.
+  const OWS = (t) => { const w = root.ShopperOfflineWords || (typeof self !== "undefined" ? self.ShopperOfflineWords : null); return w ? w.say(t) : "The main computer hasn't checked in - " + t; };
+  const offlineRead = () => OWS("the returns batches can't be read now.");
+  const offlinePost = () => OWS("nothing was posted.");
 
   let cur = null; // the open sheet
 
@@ -65,7 +67,7 @@
   function lookupOutcome(out) {
     const o = out || {};
     const res = o.result && typeof o.result === "object" ? o.result : null;
-    if (o.status === "offline" || tooLate(o)) return { text: OFFLINE_READ };
+    if (o.status === "offline" || tooLate(o)) return { text: offlineRead() };
     if (o.status === "not sent") return { text: "The request did not reach the laptop." };
     if (o.status === "timeout") return { text: "The laptop did not answer in 3 minutes." };
     if (res && res.truncated) return { text: "The laptop answered, but its answer was too long to show - use the laptop's Pipeline page." };
@@ -82,7 +84,7 @@
   function postOutcome(out) {
     const o = out || {};
     const res = o.result && typeof o.result === "object" ? o.result : null;
-    if (o.status === "offline" || tooLate(o)) return { text: OFFLINE_POST, tone: "bad" };
+    if (o.status === "offline" || tooLate(o)) return { text: offlinePost(), tone: "bad" };
     if (o.status === "not sent") return { text: "The post did not reach the laptop, so nothing was posted.", tone: "bad" };
     if (o.status === "timeout") return { text: "The laptop did not answer in 3 minutes - check the laptop's Pipeline page before trying again." + RECHECK, tone: "bad", blocked: true };
     if (res && res.truncated) return { text: "The laptop answered, but its answer was too long to show - check the laptop's Pipeline page before trying again." + RECHECK, tone: "", blocked: true };
@@ -176,7 +178,7 @@
     const loadList = async () => {
       retry.hidden = true;
       say(result, "", "");
-      if (!online()) { say(status, OFFLINE_READ, "bad"); retry.hidden = false; retry.onclick = () => { m.ready = loadList(); }; body.textContent = ""; return; }
+      if (!online()) { say(status, offlineRead(), "bad"); retry.hidden = false; retry.onclick = () => { m.ready = loadList(); }; body.textContent = ""; return; }
       say(status, "Asking the laptop for the open ScanPower batches…", "");
       const out = await run("returnsLookup", {});
       if (cur !== m) return;
@@ -234,7 +236,7 @@
       if (m.busy) return;
       m.batch = b;
       say(result, "", "");
-      if (!online()) { say(status, OFFLINE_READ, "bad"); return; }
+      if (!online()) { say(status, offlineRead(), "bad"); return; }
       m.busy = true;
       lock();
       say(status, "Asking the laptop to read " + (b.name || b.batchId) + " from ScanPower…", "");
@@ -261,7 +263,7 @@
         return;
       }
       say(result, "", "");
-      if (!online()) { say(result, OFFLINE_POST, "bad"); return; }
+      if (!online()) { say(result, offlinePost(), "bad"); return; }
       m.busy = true;
       lock();
       say(result, "Asking the laptop to post…", "");
@@ -315,6 +317,6 @@
     host.appendChild(wrap);
   }
 
-  root.ShopperReturnsView = Object.freeze({ open, close, mount, lookupOutcome, postOutcome, OFFLINE_READ, OFFLINE_POST, _current: () => cur });
+  root.ShopperReturnsView = Object.freeze({ open, close, mount, lookupOutcome, postOutcome, offlineRead, offlinePost, _current: () => cur });
   if (typeof document !== "undefined" && document.getElementById) mount(document.getElementById("returnsHost"));
 })(typeof self !== "undefined" ? self : globalThis);

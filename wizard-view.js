@@ -184,7 +184,7 @@
       if (unsent.length) {
         var ub = el("div", "wz-unsent");
         var online = !(dict.laptopOnline && !dict.laptopOnline());
-        ub.append(el("p", "wz-unsent-head", "Unsent on this phone: " + unsent.length + (online ? " (sending…)" : " (the laptop isn't connected - they go as soon as it is)")));
+        ub.append(el("p", "wz-unsent-head", "Unsent on this phone: " + unsent.length + (online ? " (sending…)" : " (" + (self.ShopperOfflineWords ? self.ShopperOfflineWords.say("they go as soon as it is back") : "the main computer hasn't checked in - they go as soon as it is back") + ")")));
         unsent.forEach(function (u) {
           ub.append(el("div", "wz-unsent-msg", u.words.length > 300 ? u.words.slice(0, 300) + "…" : u.words));
         });

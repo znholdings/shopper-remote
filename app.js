@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.260";
+const APP_BUILD = "v2.0.261";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -186,6 +186,9 @@ function commandTarget(name, payload, follow) {
   }
   const lp = lastPayload && lastPayload.labelPrinter;
   if (lp && lp.deviceId && Array.isArray(lp.commands) && lp.commands.includes(name)) return String(lp.deviceId);
+  // B-2718: a read-only command while the Main is quiet goes to the computer covering for it (it answers only commands addressed to itself).
+  const fo = mainQuiet() ? failoverComputer(name) : "";
+  if (fo) return fo;
   return deviceId;
 }
 // B-2427: commands whose issued_at is left to the relay (Supabase default now()) - see sendCommand.
@@ -271,6 +274,18 @@ function settleWaiter(id, status) {
 // of quiet means it is off. A print it does not pick up within 50 s is
 // refused, never run late (lib/remote-protocol.js maxAgeMs), whatever this says.
 const PRINTER_STALE_MS = 5 * 60 * 1000;
+function mainQuiet() { return !deviceId || !lastUpdatedAt || !!laptopStaleness(lastUpdatedAt, Date.now()); }
+function failoverComputer(name) {
+  const OW = globalThis.ShopperOfflineWords;
+  return OW ? OW.failoverTarget(phoneComputerRows, name, deviceId, Date.now(), LAPTOP_STALE_MS) : "";
+}
+// B-2718: "<Main's name> hasn't checked in since Wed 4:01 AM CT - <tail>" (the Main is named by its own registry row).
+function offlineWords(tail) {
+  const OW = globalThis.ShopperOfflineWords;
+  const main = phoneComputerRows.find((v) => String(v.id) === String(deviceId)) || phoneComputerRows.find((v) => v.role !== "viewer" && v.payout !== true);
+  return OW ? OW.offlineWords(main && main.name, lastUpdatedAt, tail) : "The main computer hasn't checked in - " + (tail || "nothing was sent.");
+}
+function printerName() { const lp = lastPayload && lastPayload.labelPrinter; return lp && lp.name ? String(lp.name) : ""; } // B-2718
 function laptopOnline(name, follow) {
   // B-1936 (v2.0.147): a Preview addressed to the picked computer (the Main is silent, the pick is online) is up.
   if (name === "preview" && deviceId && commandTarget("preview", {}) !== deviceId) return true;
@@ -281,7 +296,9 @@ function laptopOnline(name, follow) {
   if (name && lp && lp.deviceId && !lp.self && Array.isArray(lp.commands) && lp.commands.includes(name)) {
     return Number(lp.seenAt) > 0 && Date.now() - Number(lp.seenAt) <= PRINTER_STALE_MS;
   }
-  return !!deviceId && !!lastUpdatedAt && !laptopStaleness(lastUpdatedAt, Date.now());
+  if (!mainQuiet()) return true;
+  // B-2718: the Main is quiet - a read-only command still goes when another computer is up to take it.
+  return !!deviceId && !!name && !!failoverComputer(name);
 }
 async function readCommand(id) {
   if (!id) return null;
@@ -297,7 +314,7 @@ async function cancelPending(id, reason) {
   });
   return !!(res.ok && Array.isArray(res.json) && res.json.length === 1);
 }
-self.ShopperRemote = Object.freeze({ sendCommand: (name, payload) => sendCommand(name, payload), switchTab: (w) => switchTab(w), toast: (t, bad) => toast(t, !!bad), sb: (p, o) => sb(p, o), waitFor, commandRow: readCommand, sendQuiet: (name, payload) => sendCommand(name, payload, { quiet: true }), newLabelRoll: (anchor) => labelNewRollConfirm(anchor), readCommand, cancelPending, laptopOnline, sendQuietFollow: (name, payload) => sendCommand(name, payload, { quiet: true, followPick: true }), followsPick: () => !!deviceId && commandTarget("preview", {}) !== deviceId, pickDevice: () => (deviceId && commandTarget("preview", {}) !== deviceId ? String(commandTarget("preview", {})) : "") }); // B-1947: sendQuietFollow / followsPick; B-1961: pickDevice
+self.ShopperRemote = Object.freeze({ sendCommand: (name, payload) => sendCommand(name, payload), switchTab: (w) => switchTab(w), toast: (t, bad) => toast(t, !!bad), sb: (p, o) => sb(p, o), waitFor, commandRow: readCommand, sendQuiet: (name, payload) => sendCommand(name, payload, { quiet: true }), newLabelRoll: (anchor) => labelNewRollConfirm(anchor), readCommand, cancelPending, laptopOnline, offlineWords, printerName, sendQuietFollow: (name, payload) => sendCommand(name, payload, { quiet: true, followPick: true }), followsPick: () => !!deviceId && commandTarget("preview", {}) !== deviceId, pickDevice: () => (deviceId && commandTarget("preview", {}) !== deviceId ? String(commandTarget("preview", {})) : "") }); // B-1947: sendQuietFollow / followsPick; B-1961: pickDevice
 
 // ------------------------------------------------------- command outcomes
 //
@@ -387,6 +404,7 @@ async function pollCommandOutcomes() {
 // offline even though its last payload still says online); the Main's payload list is the fallback.
 let phoneRegistry = null;
 let phoneRegistryAt = 0;
+let phoneComputerRows = []; // B-2718
 let startBuilt = null;
 async function refreshPhoneRegistry() {
   const SP = globalThis.ShopperPhoneStartPicker;
@@ -394,6 +412,8 @@ async function refreshPhoneRegistry() {
   phoneRegistryAt = Date.now();
   const res = await sb("device_state?device_id=like.shared:computer:*&select=payload");
   if (res.ok && Array.isArray(res.json)) {
+    // B-2718: every computer row, Payout copies too (the registry list above leaves them out) - who takes a command while the Main is quiet, and the Main's name.
+    phoneComputerRows = res.json.map((r) => r && r.payload && r.payload.value).filter((v) => v && v.id);
     phoneRegistry = SP.fromRegistry(res.json, Date.now());
     fillRunOn(lastPayload && lastPayload.startTargets);
   }
@@ -814,7 +834,7 @@ function renderPayload() {
   if (self.ShopperMarginView) self.ShopperMarginView.render(p.cashFlow); // B-2397 (v2.0.210)
   if (self.ShopperGoalView) self.ShopperGoalView.render(p); // B-2560 (v2.0.232)
   // B-1058 / B-1059 (v2.0.53): Claude's box on the FBA and Cash tabs (remote/claude-screens.js).
-  if (self.ShopperClaudeScreens) self.ShopperClaudeScreens.render(p, { offline: !!laptopStaleness(lastUpdatedAt, Date.now()) || !!(p.liveness && p.liveness.status === "offline") });
+  if (self.ShopperClaudeScreens) self.ShopperClaudeScreens.render(p, { offline: !!laptopStaleness(lastUpdatedAt, Date.now()) || !!(p.liveness && p.liveness.status === "offline"), offlineText: offlineWords("Claude can't be asked now.") });
   // B-1023 (v2.0.49): the Catalog tab.
   if (self.ShopperCatalogView) self.ShopperCatalogView.render(p.catalog);
   // B-1232 (v2.0.73): the Books tab.
@@ -3543,11 +3563,11 @@ function invOpenCountAny() {
     tallies: () => self.ShopperReceive.exportSync().tallies,
     search: async (q) => {
       const M = self.ShopperManualPrint;
-      if (!M || typeof M.runCommand !== "function") return { ok: false, error: "The laptop isn't connected - try again when it is." };
+      if (!M || typeof M.runCommand !== "function") return { ok: false, error: offlineWords("try again when it is back.") };
       const out = await M.runCommand("packingCopyFind", { q });
       if (out && out.status === "done" && out.result && typeof out.result === "object") return out.result;
       if (out && out.status === "done") return { ok: false, error: "The laptop gave no answer." };
-      return { ok: false, error: "The laptop isn't connected - try again when it is." };
+      return { ok: false, error: offlineWords("try again when it is back.") };
     },
     format: invUnits,
     openCount: (it) => {

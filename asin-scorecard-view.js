@@ -27,7 +27,7 @@
 
   // The payload is COMPACT (lib/remote-asin-scorecard.js): positional points, text for the biggest movers, [key, value] pie, short stat keys.
   // inflate() rebuilds the full shape (labels from the wrapped lib's SCORE_WEIGHTS) once per payload; the drawing code below never sees the compact form.
-  var STAT = { u3: "units30", u9: "units90", s9: "sales90", n3: "net30", n9: "net90", m3: "margin30", m9: "margin90", tr: "trend", rf: "refunds90", rr: "refundRate", vr: "vocReturnRate", rt: "rating", rv: "reviews", bb: "bankBuys", ub: "underBuys", be: "bankEffect", aa: "atAmazon", cv: "cover", ag: "aged181", ai: "ais", b1: "buys180", tp: "topReason", vg: "vocGrade", vp: "vocPcx" };
+  var STAT = { u3: "units30", u9: "units90", s9: "sales90", n3: "net30", n9: "net90", m3: "margin30", m9: "margin90", tr: "trend", rf: "refunds90", rr: "refundRate", vr: "vocReturnRate", rt: "rating", rv: "reviews", bb: "bankBuys", ub: "underBuys", be: "bankEffect", aa: "atAmazon", cv: "cover", ag: "aged181", ai: "ais", b1: "buys180", tf: "transfer", i3: "inStock30", tp: "topReason", vg: "vocGrade", vp: "vocPcx" };
   var PIE = { cogs: "Cost of goods", fees: "Amazon fees & other", costs: "Costs & fees", profit: "Net profit", lost: "Lost" };
   function inflateOne(x) {
     if (!x || Array.isArray(x.signals) || !Array.isArray(x.p)) return x; // already full (or junk)
@@ -198,8 +198,8 @@
     g.appendChild(fig("Underwater", t.bankBuys ? whole(t.underBuys) + " of " + whole(t.bankBuys) + " buys" : "—", t.bankEffect != null ? "Bank effect " + money(t.bankEffect, true) + (t.underNow ? " · underwater now" : "") : "", t.underBuys > 0 ? "asp-down" : ""));
     var c = t.creep;
     g.appendChild(fig("Last 3 buys vs 90-d average", c ? money(c.last3Avg, true) + " vs " + money(c.avg90, true) : "—", c ? (c.pct > 0 ? "+" : "") + c.pct + "%" : "needs 4+ buys in 90 d", c && c.pct >= 8 ? "asp-down" : ""));
-    var cover = t.noSales30 ? "none sold in 30 d" : t.cover != null ? whole(t.cover) + " days of cover" : "";
-    g.appendChild(fig("At Amazon", t.atAmazon == null ? "—" : whole(t.atAmazon), [cover, t.aged181 > 0 ? whole(t.aged181) + " aged 181+ d" : "", t.ais > 0 ? "aged fee ~" + money(t.ais, true) : ""].filter(Boolean).join(" · "), t.aged181 > 0 || t.noSales30 ? "asp-down" : ""));
+    var cover = t.noSales30 ? (t.inStock30 != null ? "none sold in " + whole(t.inStock30) + " in-stock d" : "none sold in 30 d") : t.cover != null ? whole(t.cover) + " days of cover" : "";
+    g.appendChild(fig("At Amazon", t.atAmazon == null ? "—" : whole(t.atAmazon), [t.transfer > 0 ? "+ " + whole(t.transfer) + " in transfer" : "", cover, t.aged181 > 0 ? whole(t.aged181) + " aged 181+ d" : "", t.ais > 0 ? "aged fee ~" + money(t.ais, true) : ""].filter(Boolean).join(" · "), t.aged181 > 0 || t.noSales30 ? "asp-down" : ""));
     g.appendChild(fig("Buys in 180 d", whole(t.buys180)));
     return g;
   }

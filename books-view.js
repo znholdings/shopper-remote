@@ -26,6 +26,7 @@
 // app.js) and nothing is re-sent on its own.
 (function () {
   "use strict";
+  const OWS = (t) => { const w = self.ShopperOfflineWords; return w ? w.say(t) : "The main computer hasn't checked in - " + t; }; // B-2718
   const $ = (id) => document.getElementById(id);
   const REMEMBER_KEY = "shopperBooksPhoneRemember";
   const NOTE_MS = 3 * 60 * 1000;
@@ -173,7 +174,7 @@
     const R = self.ShopperRemote;
     if (!R || !R.sendCommand || reopening) return;
     reopenAsk = "";
-    if (R.laptopOnline && !R.laptopOnline()) { reopenNote = { phase: "failed", text: "The laptop isn't connected - nothing was sent.", at: Date.now() }; redraw(); return; }
+    if (R.laptopOnline && !R.laptopOnline()) { reopenNote = { phase: "failed", text: OWS("nothing was sent."), at: Date.now() }; redraw(); return; }
     reopening = month;
     reopenNote = { phase: "sending", text: `Reopening ${monthLabel(month)}...`, at: Date.now() };
     redraw();
@@ -506,7 +507,7 @@
     const R = self.ShopperRemote;
     if (!R || !R.sendCommand || sending) return;
     if (R.laptopOnline && !R.laptopOnline()) {
-      notes[r.key] = { phase: "failed", text: "The laptop isn't connected - nothing was sent.", at: Date.now() };
+      notes[r.key] = { phase: "failed", text: OWS("nothing was sent."), at: Date.now() };
       redraw();
       return;
     }
@@ -555,7 +556,7 @@
     const R = self.ShopperRemote;
     if (!R || !R.sendCommand || sending || !r.action) return;
     if (R.laptopOnline && !R.laptopOnline()) {
-      notes[r.key] = { phase: "failed", text: "The laptop isn't connected - nothing was sent.", at: Date.now() };
+      notes[r.key] = { phase: "failed", text: OWS("nothing was sent."), at: Date.now() };
       redraw();
       return;
     }
@@ -595,7 +596,7 @@
     const R = self.ShopperRemote;
     const key = "proof:" + r.key;
     if (!R || !R.sendCommand || sending) return;
-    if (R.laptopOnline && !R.laptopOnline()) { notes[key] = { phase: "failed", text: "The laptop isn't connected - nothing was sent.", at: Date.now() }; redraw(); return; }
+    if (R.laptopOnline && !R.laptopOnline()) { notes[key] = { phase: "failed", text: OWS("nothing was sent."), at: Date.now() }; redraw(); return; }
     sending = key;
     notes[key] = { phase: "sending", text: "Searching Gmail for the card...", at: Date.now() };
     redraw();
@@ -648,7 +649,7 @@
     const note = $("bkmReloadNote");
     const say = (text, phase) => { if (note) { note.textContent = text; note.dataset.phase = phase; } };
     if (!R || !R.sendCommand || Date.now() < reloadUntil) return;
-    if (R.laptopOnline && !R.laptopOnline()) { say("The laptop isn't connected - nothing was sent.", "failed"); return; }
+    if (R.laptopOnline && !R.laptopOnline()) { say(OWS("nothing was sent."), "failed"); return; }
     reloadUntil = Date.now() + RELOAD_GAP_MS;
     reloadAt = Number(data && data.at) || 1;
     say("Asking the laptop to read the Books again...", "sending");
@@ -695,7 +696,7 @@
     const note = $("bkmReloadNote");
     const say = (text, phase) => { if (note) { note.textContent = text; note.dataset.phase = phase; } };
     if (!R || !R.sendCommand || (pullData && pullData.running) || Date.now() - pullSentAt < 5000) return;
-    if (R.laptopOnline && !R.laptopOnline()) { say("The laptop isn't connected - nothing was sent.", "failed"); return; }
+    if (R.laptopOnline && !R.laptopOnline()) { say(OWS("nothing was sent."), "failed"); return; }
     pullSentAt = Date.now();
     say("Asking the Main computer to pull and categorise the Books...", "sending");
     pullState();

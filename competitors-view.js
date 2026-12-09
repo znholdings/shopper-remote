@@ -1,5 +1,5 @@
 // remote/competitors-view.js - B-2043 (v2.0.154): Competitor ASINs (Sourcing) on the phone. Rows come from payload.pages.competitors (the laptop page's own
-// SHOPPER_COMP_GET, thinned: 100 rows a list). Writes (each one laptop handler): compSeen {asins} (Reject), compSeenAll {seller | all:true} (Reject all), compUnseen {asins} (Un-reject), compTrack {seller, action}, compWatch {asin}, compUnwatch {asins}, compWatchRecheck, compWalmartRetry (B-2620), compWalmartQuietEnd (B-2662), compWatchMinSales {value} (B-2461).
+// SHOPPER_COMP_GET, thinned: 100 rows a list). Writes (each one laptop handler): compSeen {asins} (Reject), compSeenAll {seller | all:true} (Reject all), compUnseen {asins} (Un-reject), compTrack {seller, action}, compWatch {asin}, compWatchAdd {asin, url} (B-2721), compUnwatch {asins}, compWatchRecheck, compWalmartRetry (B-2620), compWalmartQuietEnd (B-2662), compWatchMinSales {value} (B-2461).
 // The filter numbers are read-only here - "change on the desktop" (Zach 11/11). DOM API, textContent only.
 (function (root) {
   "use strict";
@@ -9,7 +9,7 @@
   if (!P || !pane) return;
   var U = P.ui;
   var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (this file is a plain script, no imports)
-  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWalmartRetry: "Competitors: try Walmart again", compWalmartQuietEnd: "Competitors: end the Walmart quiet test", gatedBrandFix: "Gated brands: correct a row", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
+  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { compSeen: "Competitors: reject", compSeenAll: "Competitors: reject all", compUnseen: "Competitors: un-reject", compWatch: "Competitors: watch", compWatchAdd: "Competitors: add to Watching", compUnwatch: "Competitors: stop watching", compWatchRecheck: "Competitors: re-check watching now", compWalmartRetry: "Competitors: try Walmart again", compWalmartQuietEnd: "Competitors: end the Walmart quiet test", gatedBrandFix: "Gated brands: correct a row", compWatchMinSales: "Competitors: watching sales a month", compTrack: "Competitors: pin / drop / add", compRunNow: "Competitors: run now", compLeadBar: "Competitors: leads profit bar", compRerank: "Competitors: re-rank now" });
 
   var data = null;
   var tab = "leads"; // B-2221 (v2.0.179): Leads is the default
@@ -223,7 +223,8 @@
     main.appendChild(t);
     var url = (it.now && it.now.url) || (it.snap && it.snap.url) || "";
     var shop = SHOPS[(it.now && it.now.retailer) || (it.snap && it.snap.retailer)] || "";
-    main.appendChild(U.el("div", "muted small", [it.asin, it.checkedAt ? "checked " + dayWords(it.checkedAt) : "not checked yet", shop, "watching since " + dayWords(it.at)].filter(Boolean).join(" \u00b7 ")));
+    main.appendChild(U.el("div", "muted small", [it.asin, it.checkedAt ? "checked " + dayWords(it.checkedAt) : it.filling ? "filling\u2026" : "not checked yet", shop, "watching since " + dayWords(it.at), it.manual ? "added by hand" : ""].filter(Boolean).join(" \u00b7 ")));
+    if (it.fillNote) main.appendChild(U.el("div", "muted small", it.fillNote));
     if (it.stocked) main.appendChild(U.el("div", "small pg-cp-why", "You stock it now - not re-checked."));
     else if (it.gone) main.appendChild(U.el("div", "small pg-cp-why", "Source gone - the listing is not available (or the wrong size)."));
     else if (it.waits) main.appendChild(U.el("div", "muted small", "Waits for Keepa tokens - price only this time."));
@@ -262,6 +263,17 @@
     s.appendChild(U.el("p", "muted small", "Leads parked to look at again. The main computer re-checks them Monday mornings and on Re-check now. Improved = clears the Leads profit bar AND sells at least the number below a month."));
     var rb = U.btn("Re-check now", "primary-btn", function () { U.send("compWatchRecheck", {}, rb).then(function (res) { var r = res && res.result; U.say(res, r && r.handedOver ? "Sent to the " + r.handedTo : "Started"); }); });
     s.appendChild(rb);
+    // B-2721: add an ASIN by hand - Shopper fills the rest (Keepa + the store link's price, or one search of the stores)
+    f.wAsin = U.input("text", { placeholder: "ASIN or Amazon link", maxlength: "200", autocapitalize: "characters" });
+    f.wUrl = U.input("text", { placeholder: "Store link (optional)", maxlength: "400" });
+    s.appendChild(U.field("ASIN or Amazon link", f.wAsin));
+    s.appendChild(U.field("Store link (optional)", f.wUrl));
+    var wb = U.btn("+ Watch", "primary-btn", function () {
+      var a = f.wAsin.value.trim();
+      if (!a) { U.toast("Type the ASIN or paste the Amazon link.", true); return; }
+      U.send("compWatchAdd", { asin: a, url: f.wUrl.value.trim() }, wb).then(function (res) { U.say(res, "Added"); if (res && res.ok) { f.wAsin.value = ""; f.wUrl.value = ""; } });
+    });
+    s.appendChild(wb);
     f.minSales = U.input("number", { min: "0", max: "10000", step: "1", inputmode: "numeric" });
     f.minSales.value = String(W.minSales == null ? 10 : W.minSales);
     s.appendChild(U.field("Improved needs sales a month of at least", f.minSales));
@@ -273,7 +285,7 @@
     var last = W.last ? "Last re-check " + dayWords(W.last.at) + ": " + W.last.checked + " of " + W.last.of + (W.last.note ? " (" + W.last.note + ")" : "") : W.running ? "Re-checking now..." : "Not re-checked yet - Monday morning, or press Re-check now.";
     s.appendChild(U.el("p", "muted small", W.running && W.last ? "Re-checking now... " + last : last));
     if (W.full) s.appendChild(U.el("p", "small pg-cp-why", "Watching is full (300) \u2014 unwatch some first."));
-    if (!(W.rows || []).length) s.appendChild(U.el("p", "muted small", "Nothing is being watched. Use Watch on a lead, a Waiting row or a Candidate."));
+    if (!(W.rows || []).length) s.appendChild(U.el("p", "muted small", "Nothing is being watched. Use Watch on a lead, a Waiting row or a Candidate, or type an ASIN above."));
     (W.rows || []).forEach(function (it) { s.appendChild(watchRow(it)); });
     return s;
   }

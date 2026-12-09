@@ -30,7 +30,8 @@
 (function (root) {
   "use strict";
 
-  const OFFLINE_TEXT = "The laptop isn't connected - the print can't run now.";
+  // B-2718: the print runs on the PRINTING computer (B-1248) - say it by its real name when the phone knows it.
+  const offlineText = () => { const lp = (typeof self !== "undefined" && self.ShopperRemote && self.ShopperRemote.printerName) ? self.ShopperRemote.printerName() : ""; return (lp || "The laptop") + " isn't connected - the print can't run now."; };
   const PICKUP_MS = 60 * 1000; // over the protocol's 50 s maxAgeMs (see the top)
   const ANSWER_MS = 3 * 60 * 1000;
   const POLL_EVERY_MS = 1500;
@@ -143,7 +144,7 @@
   function printOutcome(out) {
     const o = out || {};
     const res = o.result && typeof o.result === "object" ? o.result : null;
-    if (o.status === "offline" || tooLate(o)) return { text: OFFLINE_TEXT, tone: "bad" };
+    if (o.status === "offline" || tooLate(o)) return { text: offlineText(), tone: "bad" };
     if (o.status === "not sent") return { text: "The print did not reach the laptop, so nothing printed.", tone: "bad" };
     if (o.status === "timeout") return { text: "The laptop did not answer in 3 minutes - check its Last prints before printing again.", tone: "bad" };
     if (res && res.truncated) return { text: "The laptop answered, but its answer was too long to show - check the laptop's Last prints.", tone: "" };
@@ -162,7 +163,7 @@
   function lookupOutcome(out) {
     const o = out || {};
     const res = o.result && typeof o.result === "object" ? o.result : null;
-    if (o.status === "offline" || tooLate(o)) return { text: OFFLINE_TEXT };
+    if (o.status === "offline" || tooLate(o)) return { text: offlineText() };
     if (o.status === "not sent") return { text: "The request did not reach the laptop." };
     if (o.status === "timeout") return { text: "The laptop did not answer in 3 minutes." };
     if (o.status === "done" && res && res.ok) return { facts: res };
@@ -328,7 +329,7 @@
 
     const lookup = async () => {
       retry.hidden = true;
-      if (!online()) { say(status, OFFLINE_TEXT, "bad"); retry.hidden = false; paintGo(); return; }
+      if (!online()) { say(status, offlineText(), "bad"); retry.hidden = false; paintGo(); return; }
       say(status, "Asking the laptop for ScanPower's listing…", "");
       const out = await runCommand("manualPrintLookup", { asin: row.asin, title: row.title || "" });
       if (cur !== m) return;
@@ -506,6 +507,6 @@
 
   root.ShopperManualPrint = Object.freeze({
     button, open, close, setLabels, batchFor, defaultQty, shelfChoices, readDate, runCommand, printOutcome, lookupOutcome,
-    OFFLINE_TEXT, PICKUP_MS, ANSWER_MS, _timing: timing, _current: () => cur,
+    offlineText, PICKUP_MS, ANSWER_MS, _timing: timing, _current: () => cur,
   });
 })(typeof self !== "undefined" ? self : globalThis);

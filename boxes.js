@@ -209,7 +209,7 @@
     if (!list.length) { outEl.hidden = true; return; }
     outEl.hidden = false;
     const online = !(R().laptopOnline && !R().laptopOnline());
-    outEl.appendChild(node("p", "bx-unsent", "Unsent on this phone: " + list.length + (online ? " (sending…)" : " (the laptop isn't connected - they go as soon as it is)")));
+    outEl.appendChild(node("p", "bx-unsent", "Unsent on this phone: " + list.length + (online ? " (sending…)" : " (" + (self.ShopperOfflineWords ? self.ShopperOfflineWords.say("they go as soon as it is back") : "the main computer hasn't checked in - they go as soon as it is back") + ")")));
     for (const e of list) {
       const card = node("div", "line bx-unsent-msg");
       card.appendChild(node("div", "l-meta", e.words.length > 400 ? e.words.slice(0, 400) + "…" : e.words));

@@ -76,7 +76,7 @@
     if (button) { button.disabled = false; button.textContent = oldText; }
     var res = out && out.result && typeof out.result === "object" ? out.result : null;
     var r = { ok: false, started: false, reason: "", result: res, status: out && out.status };
-    if (out.status === "offline") r.reason = M.OFFLINE_TEXT || "The computer is not answering.";
+    if (out.status === "offline") r.reason = (typeof M.offlineText === "function" ? M.offlineText() : M.OFFLINE_TEXT) || "The computer is not answering.";
     else if (out.status === "not sent") r.reason = "It did not reach the computer, so nothing happened.";
     else if (out.status === "timeout") r.reason = "The computer did not answer in 3 minutes - check it before pressing again.";
     else if (out.status === "rejected") r.reason = "The computer refused it" + (out.reason ? " - " + out.reason : "") + ".";

@@ -38,7 +38,7 @@
   }
 
   async function run(screen, name, payload, sentText) {
-    if (!last || last.offline) return { ok: false, error: V.CSX_OFFLINE_TEXT };
+    if (!last || last.offline) return { ok: false, error: (self.ShopperOfflineWords ? self.ShopperOfflineWords.say("Claude can't be asked now.") : V.CSX_OFFLINE_TEXT) };
     const p = panels[screen];
     const id = await R().sendCommand(name, payload);
     if (!id) return { ok: false, error: "Could not send it to the laptop." };
@@ -87,7 +87,7 @@
       const panel = ensure(screen);
       if (!panel) continue;
       const view = all ? all[screen] : null;
-      panel.update(V.claudePanelModel(view, { askLeft: all ? all.askLeft : 0, caps: all ? all.caps : undefined, today: all ? all.day : "", offline: offline || !all, now: Date.now() }));
+      panel.update(V.claudePanelModel(view, { askLeft: all ? all.askLeft : 0, caps: all ? all.caps : undefined, today: all ? all.day : "", offline: offline || !all, offlineText: meta && meta.offlineText, now: Date.now() }));
     }
   }
 

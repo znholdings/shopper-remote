@@ -253,6 +253,8 @@ const PROMISE_DAYS = 180; // buy decisions looked at
 const PROMISE_MIN_BUYS = 2; // fewer broken promises than this score nothing
 const CREEP_PCT = 8; // the last 3 buys cost this much (or more) over the 90-day average
 const REFUND_BASE_PCT = 5; // refunds above this share of units start to cost points
+const IN_STOCK_FLOOR = 14; // B-2719: fewest in-stock days a 90-day figure is scaled by (at most ~6x scale-up) - change only on Zach's word
+const IN_STOCK_MIN_RECORDED = 20; // B-2719: fewer recorded stock days than this = not enough history, the calendar window is used
 const COVER_DAYS_LONG = 120; // days of stock at the 30-day rate
 const COVER_DAYS_VERY_LONG = 240;
 const TREND_FULL_PTS = 10; // margin 30 d - margin 90 d for the full +/- points
@@ -262,16 +264,16 @@ const DAY_MS = 86400000;
 
 // The weights table the page shows under "How the score works". max = the most it can add, min = the most it can take away.
 const SCORE_WEIGHTS = Object.freeze([
-  Object.freeze({ key: "profit", label: "Overall profit", max: 18, min: -12, rule: "Net profit over 90 days, log-scaled against the typical ASIN (the median of the ones that made money). A loss is handled by Losing money." }),
-  Object.freeze({ key: "volume", label: "Volume at a decent margin", max: 16, min: 0, rule: "Units sold in 90 days, ranked against the other ASINs - counted only when the 90-day margin is at least 15%. A big seller at a decent margin is a big plus even if it is not our highest-margin product." }),
+  Object.freeze({ key: "profit", label: "Overall profit", max: 18, min: -12, rule: "Net profit per 90 in-stock days (days with sellable units at Amazon; at least 14 counted), log-scaled against the typical ASIN (the median of the ones that made money). A loss is handled by Losing money." }),
+  Object.freeze({ key: "volume", label: "Volume at a decent margin", max: 16, min: 0, rule: "Units sold per 90 in-stock days (days with sellable units at Amazon; at least 14 counted), ranked against the other ASINs - counted only when the 90-day margin is at least 15%. A big seller at a decent margin is a big plus even if it is not our highest-margin product." }),
   Object.freeze({ key: "margin", label: "Margin (90 d)", max: 10, min: -10, rule: "90-day margin against 15%: 30% or more is +10, 0% or less is -10." }),
-  Object.freeze({ key: "losing", label: "Losing money", max: 0, min: -25, rule: "Net loss over 90 days: -15, up to -10 more as the dollars lost grow. Losing money in the last 30 days while the 90 days are still positive: -8." }),
+  Object.freeze({ key: "losing", label: "Losing money", max: 0, min: -25, rule: "Net loss over 90 days: -15, up to -10 more as the dollars lost per 90 in-stock days grow (days with sellable units at Amazon; at least 14 counted). Losing money in the last 30 days while the 90 days are still positive: -8." }),
   Object.freeze({ key: "promise", label: "Bought on a promise that didn't hold", max: 0, min: -22, rule: "Buy decisions in the last 180 days that showed a margin of 15% or more but landed 8 points or more under it (30 d and 90 d). Starts at 2 such buys, full at 4 or when two-thirds of its buys did it. A latest buy within 30 days that repeated it: -4 more." }),
   Object.freeze({ key: "underwater", label: "Underwater", max: 0, min: -12, rule: "Share of its Virtual Bank buys that cost more than Sellerboard's cost (half or more is full), and -4 when the latest buy is underwater now." }),
   Object.freeze({ key: "voc", label: "Voice of the customer", max: 0, min: -19, rule: "Seller Central's CX Health grade: Very poor -15, Poor -3, Fair or better 0. At risk of / in HRRA: -4 more." }),
   Object.freeze({ key: "returns", label: "Returns", max: 0, min: -10, rule: "Refunded share of units over 90 days against 5% (15% or more is full); Seller Central's return rate adds a nudge." }),
   Object.freeze({ key: "trend", label: "Trend (30 vs 90 d)", max: 6, min: -6, rule: "30-day margin minus 90-day margin: 10 points or more up is +6, down is -6." }),
-  Object.freeze({ key: "stock", label: "Sell-through / aged stock", max: 0, min: -10, rule: "More than 120 days of stock at the 30-day rate (-3; -6 past 240), units aged 181+ days (-3), an aged-inventory surcharge estimate (-2)." }),
+  Object.freeze({ key: "stock", label: "Sell-through / aged stock", max: 0, min: -10, rule: "More than 120 days of stock at the in-stock sales rate (-3; -6 past 240; units in transfer are not counted; no penalty when it had nothing to sell in the last 30 days), units aged 181+ days (-3), an aged-inventory surcharge estimate (-2)." }),
   Object.freeze({ key: "creep", label: "Cost creep", max: 0, min: -6, rule: "The last 3 buys cost 8% or more over the 90-day average cost: -3, up to -6 at 20%." }),
 ]);
 
@@ -412,9 +414,34 @@ function scorecardBankStats(rows, todayIso) {
   return { buys, under, current, effect: r2(effect), creep };
 }
 
+const isoAdd = (iso, n) => new Date(dayMs(iso) + n * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * B-2719: days this ASIN had SELLABLE units at Amazon. stockDaily = shopperAsinStockDaily { "YYYY-MM-DD": { ASIN: available } }.
+ * A recorded day (the key exists with at least one ASIN) where this ASIN is missing or 0 = out of stock; a day with no key = a gap.
+ * -> { days, recorded, inStock, scaled } (scaled = in-stock share of the recorded days x windowDays) or null (fewer than 20 recorded days).
+ */
+function scorecardInStockDays(stockDaily, asin, fromDay, toDay, windowDays) {
+  if (!isObj(stockDaily) || !asin || !fromDay || !toDay) return null;
+  const a = String(asin).trim().toUpperCase();
+  const n = scorecardDaysBetween(fromDay, toDay) + 1;
+  if (!(n >= 1 && n <= 400)) return null;
+  let recorded = 0, inStock = 0;
+  for (let i = 0; i < n; i++) {
+    const row = stockDaily[isoAdd(fromDay, i)];
+    if (!isObj(row) || !Object.keys(row).length) continue;
+    recorded++;
+    if (Number(row[a]) > 0) inStock++;
+  }
+  if (recorded < IN_STOCK_MIN_RECORDED) return null;
+  return { days: n, recorded, inStock, scaled: Math.round((Number(windowDays) || n) * inStock / recorded) };
+}
+
 /** Stock at Amazon + the aged report for one ASIN. availMap: Map ASIN -> units at Amazon; agedRows: lib/aged-inventory.js rows (SKU level). */
-function stockFor(asin, availMap, agedRows) {
+function stockFor(asin, availMap, agedRows, transferMap = null) {
   const a = availMap && typeof availMap.get === "function" ? availMap.get(asin) : null;
+  const tr = transferMap && typeof transferMap.get === "function" ? fin(transferMap.get(asin)) : null;
+  const transfer = tr != null && tr > 0 ? tr : 0; // B-2719: FC transfer + processing - shown, never counted as stock that should be selling
   let aged181 = null, ais = null, availAged = null, shipped30 = null;
   for (const r of Array.isArray(agedRows) ? agedRows : []) {
     if (!r || String(r.asin || "").trim().toUpperCase() !== asin) continue;
@@ -424,8 +451,8 @@ function stockFor(asin, availMap, agedRows) {
     if (fin(r.shipped30) != null) shipped30 = (shipped30 || 0) + fin(r.shipped30);
   }
   const available = fin(a) != null ? fin(a) : availAged;
-  if (available == null && aged181 == null && ais == null) return null;
-  return { available, aged181, ais, shipped30 };
+  if (available == null && aged181 == null && ais == null && !transfer) return null;
+  return { available, transfer, aged181, ais, shipped30 };
 }
 
 /** The ASINs worth reading the Bank tab for: sold units in 90 days, or units at Amazon. */
@@ -441,11 +468,14 @@ function scorecardCandidates({ sb90ByAsin = null, availMap = null } = {}) {
  *   sb30ByAsin / sb90ByAsin - Catalog windows { s, p, u, c?, r? } by ASIN;  titles - { ASIN: title } or Map;  buysByAsin - scorecardBuysByAsin();
  *   bankByAsin - Map ASIN -> Bank rows;  vocByAsin - shopperVocHealth.byAsin;  availMap - Map ASIN -> units at Amazon;  agedRows - the aged report's rows.
  */
-function scorecardFeatures({ asins, sb30ByAsin = null, sb90ByAsin = null, zeroFill30 = false, titles = null, buysByAsin = null, bankByAsin = null, vocByAsin = null, availMap = null, agedRows = [], todayIso } = {}) {
+function scorecardFeatures({ asins, sb30ByAsin = null, sb90ByAsin = null, zeroFill30 = false, titles = null, buysByAsin = null, bankByAsin = null, vocByAsin = null, availMap = null, agedRows = [], todayIso, stockDaily = null, win30 = null, win90 = null, transferMap = null } = {}) {
   const title = (a) => { const t = titles && typeof titles.get === "function" ? titles.get(a) : titles && titles[a]; return String(t || "").trim(); };
   // B-2701 review: only a FULL window counts a missing ASIN as "sold nothing": the 90-day map when it has entries, the 30-day map only when the caller says it is the
   // buy list run's complete read (zeroFill30). Sellerboard's per-product 30-day list can be cut short or drop products, so there a missing ASIN stays null (the aged row's shipped30 stands in).
   const win = (m, a, fill) => { const w = isObj(m) ? (isObj(m[a]) ? m[a] : fill && Object.keys(m).length ? { s: 0, p: 0, u: 0, c: null, r: 0 } : null) : null; return isObj(w) ? { s: fin(w.s), p: fin(w.p), u: fin(w.u), c: w.c == null ? null : fin(w.c), r: w.r == null ? null : fin(w.r) } : null; };
+  const today = todayIso || scorecardDay(Date.now());
+  const w30 = win30 && win30.from && win30.to ? win30 : { from: isoAdd(today, -30), to: isoAdd(today, -1) };
+  const w90 = win90 && win90.from && win90.to ? win90 : { from: isoAdd(today, -90), to: isoAdd(today, -1) };
   const out = [];
   for (const raw of Array.isArray(asins) ? asins : []) {
     const asin = String(raw || "").trim().toUpperCase();
@@ -459,7 +489,8 @@ function scorecardFeatures({ asins, sb30ByAsin = null, sb90ByAsin = null, zeroFi
       buys: buysByAsin && typeof buysByAsin.get === "function" ? buysByAsin.get(asin) || [] : [],
       bank: bankByAsin && typeof bankByAsin.get === "function" ? scorecardBankStats(bankByAsin.get(asin), todayIso) : null,
       voc: isObj(v) ? { addqr: gradeKey(v.addqr), pcx: gradeKey(v.pcx), returnRate: rate100(v.returnRate), reason: String(v.reason || ""), hrra: v.hrra === true, atRiskHrra: v.atRiskHrra === true, rating: fin(v.rating), reviews: fin(v.reviews) } : null,
-      stock: stockFor(asin, availMap, agedRows),
+      stock: stockFor(asin, availMap, agedRows, transferMap),
+      inStock: { d30: scorecardInStockDays(stockDaily, asin, w30.from, w30.to, 30), d90: scorecardInStockDays(stockDaily, asin, w90.from, w90.to, 90) },
     });
   }
   return out;
@@ -469,16 +500,16 @@ function scorecardFeatures({ asins, sb30ByAsin = null, sb90ByAsin = null, zeroFi
 function scorecardEligible(f) {
   if (!f) return false;
   const u = f.sb90 ? Number(f.sb90.u) : 0;
-  const q = f.stock && f.stock.available != null ? Number(f.stock.available) : 0;
+  const q = (f.stock && f.stock.available != null ? Number(f.stock.available) : 0) + (f.stock && f.stock.transfer > 0 ? Number(f.stock.transfer) : 0); // B-2719: units in transfer keep an ASIN eligible
   return u >= SCORECARD_MIN_UNITS || q >= SCORECARD_MIN_STOCK;
 }
 
 /** The context the points are scaled against: the median profit of the ASINs that made money, and every eligible ASIN's 90-day units. */
 function scorecardContext(features, todayIso) {
   const elig = (Array.isArray(features) ? features : []).filter(scorecardEligible);
-  const nets = elig.map((f) => (f.sb90 ? fin(f.sb90.p) : null)).filter((n) => n != null && n > 0).sort((a, b) => a - b);
+  const nets = elig.map((f) => measures(f).pace90Net).filter((n) => n != null && n > 0).sort((a, b) => a - b);
   const medianNet = nets.length ? (nets.length % 2 ? nets[(nets.length - 1) / 2] : (nets[nets.length / 2 - 1] + nets[nets.length / 2]) / 2) : 100;
-  const units = elig.map((f) => (f.sb90 && fin(f.sb90.u) != null ? fin(f.sb90.u) : 0)).sort((a, b) => a - b);
+  const units = elig.map((f) => { const p = measures(f).pace90Units; return p != null ? p : 0; }).sort((a, b) => a - b);
   return { todayIso: todayIso || scorecardDay(Date.now()), medianNet, units };
 }
 
@@ -497,21 +528,23 @@ function unitRank(units, list) {
 }
 
 function profitSignal(f, ctx, m) {
-  const net = m.net90;
-  if (net == null) return nodata("profit");
+  if (m.net90 == null) return nodata("profit");
+  const net = m.pace90Net; // B-2719: per 90 in-stock days
   if (net === 0) return sig("profit", -12, "Made nothing over 90 days", net); // B-2701 review: $0 sits at the floor, so -$1 (with Losing money) < $0 <= +$1 in points
-  if (net < 0) return sig("profit", 0, `Lost ${money(-net)} over 90 days - see Losing money`, net);
+  if (net < 0) return sig("profit", 0, `Lost ${money(-m.net90)} over 90 days - see Losing money`, net);
   const med = ctx.medianNet > 0 ? ctx.medianNet : 100;
   const ratio = net / med;
   const pts = clamp(6 + (12 * Math.log(ratio)) / Math.log(8), -12, 18);
   const times = ratio >= 1.5 ? `about ${r1(ratio)}x` : ratio >= 0.75 ? "about the same as" : "under";
+  if (m.days90 < 85) return sig("profit", pts, `Made ${money(m.net90)} in ${m.days90} in-stock days (~${money(net)} per 90 in-stock days, ${times} the typical ASIN's ${money(med)})`, net);
   return sig("profit", pts, `Made ${money(net)} over 90 days (${times} the typical ASIN's ${money(med)})`, net);
 }
 
 function volumeSignal(f, ctx, m) {
   if (m.units90 == null || m.margin90 == null) return nodata("volume");
   if (m.margin90 < DECENT_MARGIN_PCT) return sig("volume", 0, `Sold ${m.units90} units, but volume only counts at ${DECENT_MARGIN_PCT}%+ margin (it is ${pct(m.margin90)})`, m.units90);
-  const share = unitRank(m.units90, ctx.units);
+  const share = unitRank(m.pace90Units, ctx.units);
+  if (m.days90 < 85) return sig("volume", 16 * share, `Sold ${m.units90} units in ${m.days90} in-stock days at ${pct(m.margin90)} margin - ahead of ${Math.round(share * 100)}% of ASINs on volume`, m.units90);
   return sig("volume", 16 * share, `Sold ${m.units90} units at ${pct(m.margin90)} margin - ahead of ${Math.round(share * 100)}% of ASINs on volume`, m.units90);
 }
 
@@ -525,8 +558,8 @@ function losingSignal(f, ctx, m) {
   if (m.net90 == null && m.net30 == null) return nodata("losing");
   if (m.net90 != null && m.net90 < 0) {
     const loss = -m.net90;
-    const extra = 10 * Math.min(1, Math.log(1 + loss) / Math.log(1 + 500));
-    return sig("losing", -(15 + extra), `Lost ${money(loss)} over 90 days`, m.net90);
+    const extra = 10 * Math.min(1, Math.log(1 + -m.pace90Net) / Math.log(1 + 500)); // B-2719: the loss per 90 in-stock days
+    return sig("losing", -(15 + extra), `Lost ${money(loss)} over 90 days${m.days90 < 85 ? ` in ${m.days90} in-stock days` : ""}`, m.net90);
   }
   if (m.net30 != null && m.net30 < 0 && m.net90 != null && m.net90 >= 0) return sig("losing", -8, `Lost ${money(-m.net30)} in the last 30 days (the 90 days are still positive)`, m.net30);
   return sig("losing", 0, "Not losing money", m.net90 != null ? m.net90 : m.net30);
@@ -608,16 +641,33 @@ function scorecardCoverDays(available, units30) {
   return u > 0 ? r1(a / (u / 30)) : Infinity;
 }
 
+/** B-2719: cover from SELLABLE units at the in-stock sales rate. -> { cover, backInStock, days30 } (cover: null = none to judge, Infinity = sellable and none sold). */
+function coverInfo(s, m) {
+  const units30 = m.units30 != null ? m.units30 : s.shipped30; // B-2701 review: the aged report's units shipped in 30 days stands in when Sellerboard has no 30-day figure
+  if (!m.hasInStock) return { cover: scorecardCoverDays(s.available, units30), backInStock: false, days30: null };
+  const d = m.days30;
+  if (fin(s.available) == null || fin(units30) == null) return { cover: null, backInStock: false, days30: d };
+  if (d < 1) return { cover: null, backInStock: true, days30: d }; // nothing to sell in the last 30 days: no cover penalty
+  if (s.available <= 0) return { cover: 0, backInStock: false, days30: d };
+  if (units30 > 0) return { cover: r1(s.available / (units30 / d)), backInStock: false, days30: d };
+  return { cover: d >= 7 ? Infinity : null, backInStock: false, days30: d }; // 1-6 in-stock days and none sold: too few to judge
+}
+
 function stockSignal(f, ctx, m) {
   const s = f.stock;
   if (!s) return nodata("stock", "no stock / aged report");
-  const cover = scorecardCoverDays(s.available, m.units30 != null ? m.units30 : s.shipped30); // B-2701 review: the aged report's units shipped in 30 days stands in when Sellerboard has no 30-day figure
+  const { cover, backInStock, days30 } = coverInfo(s, m);
+  const tr = s.transfer > 0 ? s.transfer : 0;
+  const a = fin(s.available);
   let pts = 0;
   const bits = [];
-  if (cover != null) {
+  if (backInStock) bits.push(a > 0 ? `Back in stock - ${a} sellable at Amazon, 0 in-stock days in 30` : tr > 0 ? `${tr} in transfer, none sellable yet` : "none sellable at Amazon, 0 in-stock days in 30");
+  else if (a === 0 && tr > 0) bits.push(`${tr} in transfer, none sellable yet`);
+  else if (cover != null) {
     if (cover > COVER_DAYS_VERY_LONG) pts -= 6; else if (cover > COVER_DAYS_LONG) pts -= 3;
-    bits.push(cover === Infinity ? `${s.available} at Amazon and none sold in 30 days` : `${Math.round(cover)} days of stock (${s.available} at Amazon)`);
-  } else if (s.available != null) bits.push(`${s.available} at Amazon`);
+    bits.push(cover === Infinity ? (days30 != null ? `${a} sellable at Amazon and none sold in ${days30} in-stock days` : `${a} at Amazon and none sold in 30 days`) : `${Math.round(cover)} days of stock (${a} at Amazon)`);
+  } else if (a != null) bits.push(`${a} at Amazon`);
+  if (tr > 0 && a > 0 && bits.length) bits[0] += ` + ${tr} in transfer`;
   if (s.aged181 > 0) { pts -= 3; bits.push(`${s.aged181} unit${s.aged181 === 1 ? "" : "s"} aged 181+ days`); }
   if (s.ais > 0) { pts -= 2; bits.push(`aged-inventory fee ~${money(s.ais)}`); }
   if (!bits.length) return nodata("stock");
@@ -669,7 +719,15 @@ function scorecardPie(win) {
 
 function measures(f) {
   const w30 = f.sb30, w90 = f.sb90;
+  const i30 = f.inStock && f.inStock.d30, i90 = f.inStock && f.inStock.d90;
+  const days90 = i90 ? clamp(i90.scaled, IN_STOCK_FLOOR, 90) : 90; // B-2719: in-stock days (calendar window when there is no history)
+  const days30 = i30 ? clamp(i30.scaled, 0, 30) : 30;
+  const n90 = w90 && fin(w90.p) != null ? fin(w90.p) : null, u90 = w90 && fin(w90.u) != null ? fin(w90.u) : null, u30 = w30 && fin(w30.u) != null ? fin(w30.u) : null;
   return {
+    hasInStock: !!i30, days90, days30,
+    pace90Net: n90 != null ? (n90 * 90) / days90 : null,
+    pace90Units: u90 != null ? (u90 * 90) / days90 : null,
+    rate30: u30 != null && days30 > 0 ? u30 / days30 : null,
     units30: w30 && fin(w30.u) != null ? fin(w30.u) : null,
     units90: w90 && fin(w90.u) != null ? fin(w90.u) : null,
     sales90: w90 && fin(w90.s) != null ? fin(w90.s) : null,
@@ -710,7 +768,7 @@ function scoreAsin(f, ctx = null) {
   const score = Math.round(clamp(BASE_SCORE + signals.reduce((t, s) => t + s.pts, 0), 0, 100));
   const v = f.voc || null;
   const st = f.stock || null;
-  const cover = st ? scorecardCoverDays(st.available, m.units30 != null ? m.units30 : st.shipped30) : null;
+  const cover = st ? coverInfo(st, m).cover : null;
   const refunds = f.sb90 && f.sb90.r != null ? fin(f.sb90.r) : null;
   const stats = {
     units30: m.units30, units90: m.units90, sales90: m.sales90, net30: m.net30, net90: m.net90, margin30: m.margin30, margin90: m.margin90,
@@ -730,6 +788,9 @@ function scoreAsin(f, ctx = null) {
     bankEffect: f.bank ? f.bank.effect : null,
     creep: f.bank && f.bank.creep ? f.bank.creep : null,
     atAmazon: st ? st.available : null,
+    transfer: st && st.transfer > 0 ? st.transfer : 0,
+    inStock90: f.inStock && f.inStock.d90 ? m.days90 : null,
+    inStock30: f.inStock && f.inStock.d30 ? m.days30 : null,
     cover: cover === Infinity ? null : cover,
     noSales30: cover === Infinity,
     aged181: st ? st.aged181 : null,
@@ -787,7 +848,7 @@ function scorecardBadgeLabel(asin, ranks) {
   if (w && w.rank > 0) return { kind: "bottom", rank: w.rank, score: w.score, label: `Bottom #${w.rank}`, title: `ASIN Scorecard: #${w.rank} of the worst ${ranks.worstN || SCORECARD_LIST_SIZE} (score ${w.score})${when}` };
   return null;
 }
-__m["asin-scorecard.js"] = { SCORECARD_KEY, SCORECARD_LIST_SIZE, SCORECARD_MIN_UNITS, SCORECARD_MIN_STOCK, BASE_SCORE, DECENT_MARGIN_PCT, PROMISE_GAP_PTS, PROMISE_DAYS, PROMISE_MIN_BUYS, CREEP_PCT, REFUND_BASE_PCT, COVER_DAYS_LONG, COVER_DAYS_VERY_LONG, TREND_FULL_PTS, SCORECARD_APPROVED_RE, SCORE_WEIGHTS, scorecardDay, scorecardParseDay, scorecardDaysBetween, scorecardShowDay, scorecardGradeWord, scorecardGrade, scorecardMargin, scorecardBuysByAsin, scorecardBankStats, scorecardCandidates, scorecardFeatures, scorecardEligible, scorecardContext, scorecardCoverDays, scorecardPie, scoreAsin, scoreAll, scorecardRanks, scorecardBadgeLabel };
+__m["asin-scorecard.js"] = { SCORECARD_KEY, SCORECARD_LIST_SIZE, SCORECARD_MIN_UNITS, SCORECARD_MIN_STOCK, BASE_SCORE, DECENT_MARGIN_PCT, PROMISE_GAP_PTS, PROMISE_DAYS, PROMISE_MIN_BUYS, CREEP_PCT, REFUND_BASE_PCT, IN_STOCK_FLOOR, IN_STOCK_MIN_RECORDED, COVER_DAYS_LONG, COVER_DAYS_VERY_LONG, TREND_FULL_PTS, SCORECARD_APPROVED_RE, SCORE_WEIGHTS, scorecardDay, scorecardParseDay, scorecardDaysBetween, scorecardShowDay, scorecardGradeWord, scorecardGrade, scorecardMargin, scorecardBuysByAsin, scorecardBankStats, scorecardInStockDays, scorecardCandidates, scorecardFeatures, scorecardEligible, scorecardContext, scorecardCoverDays, scorecardPie, scoreAsin, scoreAll, scorecardRanks, scorecardBadgeLabel };
 })();
 // ---- lib/donut-svg.js ----
 (function () {

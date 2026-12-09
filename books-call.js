@@ -7,7 +7,7 @@
   async function call(name, payload, opts) {
     const R = self.ShopperRemote;
     if (!R || !R.sendCommand) return { ok: false, why: "Not connected." };
-    if (R.laptopOnline && !R.laptopOnline()) return { ok: false, why: "The laptop isn't connected - nothing was sent." };
+    if (R.laptopOnline && !R.laptopOnline()) return { ok: false, why: (self.ShopperOfflineWords ? self.ShopperOfflineWords.say("nothing was sent.") : "The main computer hasn't checked in - nothing was sent.") };
     let id = null;
     try { id = await R.sendCommand(name, payload || {}); } catch (e) { id = null; }
     if (!id) return { ok: false, why: "Not sent - the phone could not reach the laptop's relay. Try again." };

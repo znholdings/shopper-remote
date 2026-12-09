@@ -35,7 +35,7 @@
   async function readNow() {
     const R = self.ShopperRemote;
     if (!R || !R.sendCommand || (pending && !pending.warn)) return;
-    if (R.laptopOnline && !R.laptopOnline()) { pending = { base: readAtOf(last.m && last.m.disbursement), at: Date.now(), warn: "The laptop isn't connected - nothing was sent." }; remount(); return; }
+    if (R.laptopOnline && !R.laptopOnline()) { pending = { base: readAtOf(last.m && last.m.disbursement), at: Date.now(), warn: (self.ShopperOfflineWords ? self.ShopperOfflineWords.say("nothing was sent.") : "The main computer hasn't checked in - nothing was sent.") }; remount(); return; }
     pending = { base: readAtOf(last.m && last.m.disbursement), at: Date.now(), warn: "", timer: null };
     const mine = pending;
     remount();

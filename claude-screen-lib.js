@@ -18,7 +18,7 @@ const __m = {};
 // projectClaudeScreensForRemote: {summary, writing, failure, againLeft, answers}.
 
 const CSX_KIND_LABELS = Object.freeze({ state: "Now", conclusion: "So", suggestion: "Try", estimate: "Ahead" });
-const CSX_OFFLINE_TEXT = "The laptop isn't connected - Claude can't be asked now.";
+const CSX_OFFLINE_TEXT = "The main computer hasn't checked in - Claude can't be asked now.";
 
 const CT_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" });
 const CT_TIME = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" });
@@ -55,7 +55,7 @@ function claudePanelModel(view, opts = {}) {
     againDisabled: !!(v.writing || againLeft <= 0 || opts.offline),
     againNote: `${againLeft} of ${caps.againPerScreen} left today`,
     askDisabled: !!(askLeft <= 0 || opts.offline),
-    askNote: opts.offline ? CSX_OFFLINE_TEXT : askLeft <= 0 ? `Ask Claude is used up for today (${caps.askTotal} of ${caps.askTotal}) - it starts again at midnight Central.` : `${askLeft} of ${caps.askTotal} questions left today (both screens)`,
+    askNote: opts.offline ? (opts.offlineText || CSX_OFFLINE_TEXT) : askLeft <= 0 ? `Ask Claude is used up for today (${caps.askTotal} of ${caps.askTotal}) - it starts again at midnight Central.` : `${askLeft} of ${caps.askTotal} questions left today (both screens)`,
     // B-2525: only today's answers (Central day they were asked); a thinking entry always stays.
     answers: (Array.isArray(v.answers) ? v.answers : []).filter((a) => a && (a.status === "thinking" || (Number(a.at) > 0 && CT_DAY.format(new Date(Number(a.at))) === (opts.today || CT_DAY.format(new Date(now)))))).map((a) => ({
       id: a.id,
