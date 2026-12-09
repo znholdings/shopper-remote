@@ -1,0 +1,126 @@
+/* B-2714 - executive charts: ONE polished chart look for lib/s-chart.js, s-chart-trend.js, s-chart-bars.js, amzinv-chart.js and the Keepa panels.
+   Imported by lib/shopper-polish.css; the phone links remote/chart-polish.css, a copy of THIS file (keep the two the same).
+   Tokens only (no raw colours). Series colours come from the .s-mark-N tokens; text is never in a series colour. */
+
+/* ---- the frame: hairline grid, tabular labels, finger-friendly ---- */
+svg.s-chart { touch-action: pan-y; overflow: visible; }
+svg.s-chart .grid { stroke: var(--s-line-soft); stroke-width: 1; stroke-dasharray: none; }
+svg.s-chart .grid.s-grid-zero { stroke: var(--s-line); }
+svg.s-chart .label { fill: var(--s-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg.s-chart .s-ref { stroke: var(--s-text-faint); stroke-dasharray: 3 3; stroke-width: 1; }
+
+/* ---- lines ---- */
+svg.s-chart .s-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+svg.s-chart .s-line.thin { stroke-width: 1.5; }
+svg.s-chart .s-line.dash { stroke-dasharray: 5 4; }
+
+/* the wash under the first solid line: a vertical fade of the series colour (22%, dark 30%) to 0 */
+svg.s-chart .s-wash { stroke: none; pointer-events: none; }
+.s-wash-stop-1 { stop-color: var(--s-violet); } .s-wash-stop-2 { stop-color: var(--s-magenta); } .s-wash-stop-3 { stop-color: var(--s-cyan); }
+.s-wash-stop-4 { stop-color: var(--s-green); } .s-wash-stop-5 { stop-color: var(--s-orange); }
+.s-wash-stop.s-wash-top { stop-opacity: 0.22; }
+.s-wash-stop.s-wash-bottom { stop-opacity: 0; }
+:root[data-theme="dark"] .s-wash-stop.s-wash-top { stop-opacity: 0.3; }
+
+/* ---- end point: a dot with a surface ring + the value above it ---- */
+svg.s-chart .s-end-dot, svg.s-chart .s-hover-dot, .ai-svg .s-end-dot, .ai-svg .s-hover-dot { stroke: var(--s-surface); stroke-width: 2; }
+svg.s-chart .s-end-dot.s-mark-1, svg.s-chart .s-hover-dot.s-mark-1 { fill: var(--s-violet); }
+svg.s-chart .s-end-dot.s-mark-2, svg.s-chart .s-hover-dot.s-mark-2 { fill: var(--s-magenta); }
+svg.s-chart .s-end-dot.s-mark-3, svg.s-chart .s-hover-dot.s-mark-3 { fill: var(--s-cyan); }
+svg.s-chart .s-end-dot.s-mark-4, svg.s-chart .s-hover-dot.s-mark-4 { fill: var(--s-green); }
+svg.s-chart .s-end-dot.s-mark-5, svg.s-chart .s-hover-dot.s-mark-5 { fill: var(--s-orange); }
+svg.s-chart .s-end-val, .ai-svg .s-end-val { fill: var(--s-text); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--s-surface); stroke-width: 3px; stroke-linejoin: round; }
+svg.s-chart .s-hover-dot, .ai-svg .s-hover-dot { pointer-events: none; }
+
+/* ---- bars: rounded at the data end, square at the baseline, a 2px cap in the full colour ---- */
+svg.s-chart path.s-bar { fill: color-mix(in srgb, var(--s-violet) 32%, transparent); } /* lead: day bars are context under the averages - recessive */
+svg.s-chart path.s-bar.neg { fill: color-mix(in srgb, var(--s-red) 55%, transparent); }
+svg.s-chart .s-bar-cap { fill: none; stroke: color-mix(in srgb, var(--s-violet) 70%, transparent); stroke-width: 1.5; stroke-linecap: round; }
+svg.s-chart .s-bar-cap.neg { stroke: var(--s-red); }
+svg.s-chart .s-bar-wrap.is-hot path.s-bar { fill: var(--s-violet); }
+svg.s-chart .s-bar-wrap.neg.is-hot path.s-bar { fill: var(--s-red); }
+svg.s-chart .s-bar-wrap { transition: opacity 120ms ease; }
+svg.s-chart path.s-gbar-1 { fill: color-mix(in srgb, var(--s-violet) 55%, transparent); } svg.s-chart .s-bar-cap.s-gbar-1 { stroke: var(--s-violet); }
+svg.s-chart path.s-gbar-2 { fill: color-mix(in srgb, var(--s-magenta) 55%, transparent); } svg.s-chart .s-bar-cap.s-gbar-2 { stroke: var(--s-magenta); }
+svg.s-chart path.s-gbar-3 { fill: color-mix(in srgb, var(--s-cyan) 55%, transparent); } svg.s-chart .s-bar-cap.s-gbar-3 { stroke: var(--s-cyan); }
+svg.s-chart path.s-gbar-4 { fill: color-mix(in srgb, var(--s-orange) 55%, transparent); } svg.s-chart .s-bar-cap.s-gbar-4 { stroke: var(--s-orange); }
+svg.s-chart path.s-gbar-6 { fill: color-mix(in srgb, var(--s-text-muted) 30%, var(--s-surface)); } svg.s-chart .s-bar-cap.s-gbar-6 { stroke: var(--s-text-muted); }
+svg.s-chart .s-gbar-group.is-hot path.s-gbar-1 { fill: var(--s-violet); } svg.s-chart .s-gbar-group.is-hot path.s-gbar-2 { fill: var(--s-magenta); }
+svg.s-chart .s-gbar-group.is-hot path.s-gbar-3 { fill: var(--s-cyan); } svg.s-chart .s-gbar-group.is-hot path.s-gbar-4 { fill: var(--s-orange); }
+svg.s-chart .s-sbar-col.is-hot .s-sbar, svg.s-chart .s-pipe-week.is-hot .s-vint { filter: brightness(1.08); }
+svg.s-chart .s-gbar-val { fill: var(--s-text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+svg.s-chart .s-gdot { stroke: var(--s-surface); stroke-width: 2; }
+
+/* ---- forecast zone: a light tint, a dashed divider and a caption ---- */
+svg.s-chart .s-forecast-zone { fill: color-mix(in srgb, var(--s-n2) 35%, transparent); }
+svg.s-chart .s-zone-line { stroke: var(--s-text-faint); stroke-width: 1; stroke-dasharray: 3 3; }
+svg.s-chart .s-zone-cap { font-size: 10px; font-style: normal; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; fill: var(--s-text-muted); }
+svg.s-chart .s-actual-zone { fill: color-mix(in srgb, var(--s-n2) 35%, transparent); }
+
+/* ---- the hover card ---- */
+svg.s-chart .s-tip { pointer-events: none; }
+svg.s-chart .s-tip-line { stroke: var(--s-text-faint); stroke-width: 1; stroke-dasharray: 3 3; }
+svg.s-chart .s-tip-card { filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--s-shadow) 18%, transparent)); }
+svg.s-chart .s-tip-box { fill: var(--s-surface); stroke: var(--s-line); stroke-width: 1; }
+svg.s-chart .s-tip-text { fill: var(--s-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+svg.s-chart .s-tip-head { font-weight: 700; }
+svg.s-chart .s-tip-label { fill: var(--s-text-muted); }
+svg.s-chart .s-tip-val { font-weight: 700; }
+svg.s-chart .s-tip-key { stroke: none; }
+svg.s-chart .s-tip-key.s-mark-1 { fill: var(--s-violet); } svg.s-chart .s-tip-key.s-mark-2 { fill: var(--s-magenta); } svg.s-chart .s-tip-key.s-mark-3 { fill: var(--s-cyan); }
+svg.s-chart .s-tip-key.s-mark-4 { fill: var(--s-green); } svg.s-chart .s-tip-key.s-mark-5 { fill: var(--s-orange); }
+svg.s-chart .s-tip-key-bar { fill: color-mix(in srgb, var(--s-violet) 55%, transparent); }
+svg.s-chart .s-tip-key-band { fill: color-mix(in srgb, var(--s-violet) 30%, transparent); }
+svg.s-chart .s-tip-key-dots { fill: color-mix(in srgb, var(--s-text-muted) 60%, transparent); }
+svg.s-chart .s-tip-key-same { fill: var(--s-green); }
+svg.s-chart .s-tip-key-total { fill: var(--s-text-muted); }
+svg.s-chart .s-tip-key-none { fill: none; }
+svg.s-chart .s-tip-key.s-gbar-1 { fill: var(--s-violet); }
+svg.s-chart .s-tip-key.s-gbar-2 { fill: var(--s-magenta); } svg.s-chart .s-tip-key.s-gbar-3, svg.s-chart .s-tip-key.s-sbar-2 { fill: var(--s-cyan); }
+svg.s-chart .s-tip-key.s-gbar-4 { fill: var(--s-orange); }
+svg.s-chart .s-tip-key.s-sbar-1 { fill: var(--s-green); } svg.s-chart .s-tip-key.s-sbar-3 { fill: var(--s-violet); }
+svg.s-chart .s-tip-key.s-vint-1 { fill: var(--s-n4); } svg.s-chart .s-tip-key.s-vint-2 { fill: var(--s-blue); } svg.s-chart .s-tip-key.s-vint-3 { fill: var(--s-cyan); }
+svg.s-chart .s-tip-key.s-vint-4 { fill: var(--s-green); } svg.s-chart .s-tip-key.s-vint-5 { fill: var(--s-yellow); }
+
+/* ---- Inventory Analysis "Over time" (lib/amzinv-chart.js): same wash / end dot; the HTML card gets the same polish ---- */
+.ai-svg .ai-grid { stroke: var(--s-line-soft); }
+.ai-svg .ai-axis { font-variant-numeric: tabular-nums; }
+.ai-svg .s-wash { stroke: none; pointer-events: none; }
+.ai-svg .ai-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ai-svg .ai-cross { stroke-dasharray: 3 3; }
+.ai-tip { background: var(--s-surface); border: 1px solid var(--s-line); border-radius: 10px; box-shadow: var(--s-elev-2); font-variant-numeric: tabular-nums; }
+.ai-tip-head { font-weight: 700; }
+.ai-tip-label { color: var(--s-text-muted); }
+.ai-tip-val { font-weight: 700; color: var(--s-text); }
+
+/* ---- Pricing (Keepa panels): a lighter frame, tabular axis text ---- */
+svg.kc-svg .kc-frame { stroke: var(--s-line-soft); }
+svg.kc-svg .kc-axis { font-variant-numeric: tabular-nums; }
+
+/* ---- legends as chips: 12px muted, a 10px dot / 14x3 line key, 14px between ---- */
+.cf-legend, .s-legend, .mg-legend, .ai-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--s-text-muted); margin-top: 8px; }
+.cf-legend > span, .s-legend > span, .mg-legend > span, .ai-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.s-legend i { margin-right: 0; border-radius: 2px; }
+.s-legend i.kbar, .s-legend i.kband { width: 14px; height: 10px; border-radius: 3px; }
+.ai-swatch { border-radius: 50%; width: 10px; height: 10px; }
+.ai-swatch-sub { border-radius: 3px; }
+
+/* ---- entry motion: lines draw in 450ms, bars grow from the baseline in 350ms; a redraw (resize) never replays ---- */
+@keyframes s-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes s-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes s-rise { from { opacity: 0; } to { opacity: 1; } }
+svg.s-chart:not(.s-chart-static) .s-line.s-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: s-draw 450ms ease-out backwards; }
+svg.s-chart:not(.s-chart-static) .s-line.dash { animation: s-rise 450ms ease-out backwards; }
+svg.s-chart:not(.s-chart-static) .s-wash, svg.s-chart:not(.s-chart-static) .s-end-dot, svg.s-chart:not(.s-chart-static) .s-end-val { animation: s-rise 450ms ease-out 200ms backwards; }
+svg.s-chart:not(.s-chart-static) .s-bar-wrap { transform-box: fill-box; transform-origin: bottom; animation: s-grow 350ms ease-out backwards; }
+svg.s-chart:not(.s-chart-static) .s-bar-wrap.neg { transform-origin: top; }
+@media (prefers-reduced-motion: reduce) {
+  svg.s-chart .s-line, svg.s-chart .s-wash, svg.s-chart .s-end-dot, svg.s-chart .s-end-val, svg.s-chart .s-bar-wrap { animation: none !important; }
+}
+
+/* ---- retro: the same geometry, square corners, a black 2px card border, a pixel font on the card header only ---- */
+:root[data-theme="retro"] svg.s-chart .s-tip-box { rx: 0; ry: 0; stroke: var(--s-text); stroke-width: 2; }
+:root[data-theme="retro"] svg.s-chart .s-tip-card { filter: none; }
+:root[data-theme="retro"] svg.s-chart .s-tip-head { font-family: var(--s-pixel, var(--s-mono)); font-weight: 400; }
+:root[data-theme="retro"] .ai-tip { border-radius: 0; border: 2px solid var(--s-text); box-shadow: none; }
+:root[data-theme="retro"] svg.s-chart .s-bar-cap { stroke-linecap: butt; }

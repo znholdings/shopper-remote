@@ -899,6 +899,16 @@ function tickLabel(t, hourly) {
   return hourly ? `${p.h}:00` : `${p.m}/${p.d}`;
 }
 
+// B-2714: a closed wash path under a line, one piece per unbroken run; yAt(p) = the line's y at a point (null = a gap), base = the baseline y.
+let washSeq = 0;
+function washD(points, x, yAt, base) {
+  let d = "", run = [];
+  const flush = () => { if (run.length > 1) d += `M${run[0][0].toFixed(1)},${base.toFixed(1)}` + run.map((q) => `L${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("") + `L${run[run.length - 1][0].toFixed(1)},${base.toFixed(1)}Z`; run = []; };
+  for (const p of points) { const yy = yAt(p); if (yy == null) flush(); else run.push([x(p.t), yy]); }
+  flush();
+  return d;
+}
+
 // ---- trend chart -------------------------------------------------------------
 function drawTrend(doc, { points, keys, measure, style, compare = null, markers = [], bands = [], hourly, lo, hi, width = 860, height = 300, showLines = true }) {
   const m = measure === "units" ? "units" : "value";
@@ -913,7 +923,8 @@ function drawTrend(doc, { points, keys, measure, style, compare = null, markers 
   const plan = stackPlan(keys);
   const shown = area ? [...plan.stack, ...plan.lines] : keys.filter((k) => SERIES_BY_KEY[k]);
   const lineOnly = new Set(area ? plan.lines : shown);
-  const pad = { l: 64, r: 16, t: 14, b: 28 };
+  // B-2714: a Lines chart ends its first line on a dot + value label; that needs room on the right.
+  const pad = { l: 64, r: !area && points.length ? 44 : 16, t: 14, b: 28 };
   const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
   // B-608 (v4.78): the axis starts at the first row on file, not at the
   // range's start - a 30d range with 4 days of history was 90% empty.
@@ -975,6 +986,7 @@ function drawTrend(doc, { points, keys, measure, style, compare = null, markers 
   // parts chosen and every row split) is neither drawn nor in the legend.
   const restIn = (k) => points.some((p) => restSplitAt(p, m, k, plan));
   const emptyRest = new Set(area ? Object.keys(plan.rest || {}).filter((k) => stacks.every((st) => !st[k] || !(st[k][1] - st[k][0] > 0))) : []);
+  const firstSolid = !area ? drawOrder.find((k) => !emptyRest.has(k) && !SERIES_BY_KEY[k].dash && points.some((p, i) => stacks[i][k][1] != null)) : null;
   for (const k of drawOrder) {
     if (emptyRest.has(k)) continue;
     const sep = lineOnly.has(k);
@@ -988,7 +1000,36 @@ function drawTrend(doc, { points, keys, measure, style, compare = null, markers 
     // B-515 (v4.63): on the Area chart the band edges are the trendlines and
     // can be turned off; on the Lines chart the lines ARE the chart.
     if (!area || sep || showLines !== false) {
+      // B-2714: a soft wash under the FIRST solid line of a Lines chart.
+      if (!area && firstSolid === k) {
+        const wash = washD(points, x, (p) => { const v = stacks[idx.get(p)][k][1]; return v == null ? null : y(v); }, y(0));
+        if (wash) {
+          const gid = `ai-wash-${++washSeq}`;
+          const grad = svg(doc, "linearGradient", { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, [svg(doc, "stop", { offset: "0%", "stop-color": s.color, class: "s-wash-stop s-wash-top" }), svg(doc, "stop", { offset: "100%", "stop-color": s.color, class: "s-wash-stop s-wash-bottom" })]);
+          root.append(svg(doc, "defs", {}, [grad]), svg(doc, "path", { d: wash, fill: `url(#${gid})`, class: "s-wash", "data-key": k }));
+        }
+      }
       root.append(svg(doc, "path", { d: top, stroke: s.color, "stroke-dasharray": s.dash || null, class: "ai-line", "data-key": k }));
+    }
+  }
+  // B-2714: every solid line ends on a dot with a surface ring; the first one also says its value.
+  const endDots = [];
+  if (!area) {
+    for (const k of drawOrder) {
+      if (emptyRest.has(k)) continue;
+      const s = SERIES_BY_KEY[k];
+      let last = -1;
+      points.forEach((p, i) => { if (stacks[i][k][1] != null) last = i; });
+      if (last < 0 || s.dash) continue;
+      const cx = x(points[last].t), cy = y(stacks[last][k][1]);
+      root.append(svg(doc, "circle", { class: "s-end-dot", cx, cy, r: 4, fill: s.color }));
+      if (k === firstSolid) {
+        const prevV = last > 0 ? stacks[last - 1][k][1] : null;
+        const below = (prevV != null && y(prevV) < cy - 4) || cy - 12 < pad.t + 8;
+        const lab = svg(doc, "text", { class: "s-end-val", x: Math.min(width - 4, cx + 8), y: below && cy + 20 < pad.t + H ? cy + 20 : cy - 11, "text-anchor": "end" });
+        lab.textContent = fmtAxis(stacks[last][k][1], m);
+        root.append(lab);
+      }
     }
   }
   // shipment markers
@@ -1006,7 +1047,9 @@ function drawTrend(doc, { points, keys, measure, style, compare = null, markers 
   // hover: crosshair + tooltip
   const cross = svg(doc, "line", { x1: 0, x2: 0, y1: pad.t, y2: pad.t + H, class: "ai-cross", visibility: "hidden" });
   const hit = svg(doc, "rect", { x: pad.l, y: pad.t, width: W, height: H, class: "ai-hit" });
-  root.append(cross, hit);
+  // B-2714: a dot on every line at the hovered day (Lines chart).
+  const hoverDots = !area ? shown.filter((k) => !emptyRest.has(k)).map((k) => [k, svg(doc, "circle", { class: "s-hover-dot", r: 4, fill: SERIES_BY_KEY[k].color, visibility: "hidden" })]) : [];
+  root.append(cross, ...hoverDots.map((d) => d[1]), hit);
   const tip = el(doc, "div", "ai-tip");
   tip.hidden = true;
   const show = (clientX) => {
@@ -1016,6 +1059,7 @@ function drawTrend(doc, { points, keys, measure, style, compare = null, markers 
     for (let i = 1; i < points.length; i++) if (Math.abs(x(points[i].t) - vx) < Math.abs(x(points[best].t) - vx)) best = i;
     const p = points[best];
     cross.setAttribute("x1", x(p.t)); cross.setAttribute("x2", x(p.t)); cross.setAttribute("visibility", "visible");
+    for (const [k, d] of hoverDots) { const v = stacks[best][k][1]; if (v == null) d.setAttribute("visibility", "hidden"); else { d.setAttribute("cx", x(p.t)); d.setAttribute("cy", y(v)); d.setAttribute("visibility", "visible"); } }
     tip.textContent = "";
     tip.append(el(doc, "div", "ai-tip-head", fmtCT(p.t, hourly ? "datetime" : "date")));
     for (const k of shown) {
@@ -1041,6 +1085,7 @@ function drawTrend(doc, { points, keys, measure, style, compare = null, markers 
     if (e && e.pointerType && e.pointerType !== "mouse") return;
     tip.hidden = true;
     cross.setAttribute("visibility", "hidden");
+    for (const [, d] of hoverDots) d.setAttribute("visibility", "hidden");
   });
 
   const legend = el(doc, "div", "ai-legend");

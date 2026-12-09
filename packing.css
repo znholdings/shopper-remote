@@ -288,3 +288,11 @@ body.pk-open { overflow: hidden; }
 @media (max-width: 520px) { .pk-actrow > .pk-sep { margin-left: 0; flex-basis: 100%; } }
 /* B-2285 (v2.0.199): the section head is the one heading - the drawn body's own h2 ("Box library" / "Packing rules") is not repeated under it. */
 .pk-section-body > h2.pk-h:first-child { display: none; }
+
+/* B-2715: Plan boxes fit and finish. */
+.pk-page, .pk-page .pk-svg text { font-family: var(--s-font); }
+@container pk (min-width: 800px) {
+  .pk-boxtable td.pk-c-sum { white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; max-height: 2.8em; line-height: 1.4; }
+}
+:root[data-theme="dark"] .pk-svg text[fill^="#1d"] { fill: var(--s-text-2); }
+:root[data-theme="dark"] .pk-item .pk-key { color: var(--s-n0); }

@@ -1,0 +1,52 @@
+/* B-2716: the phone's executive polish layer (twin of B-2713 / B-2714 / B-2715). Tokens only; restyle only - no id, handler or fold changes.
+   Protected: Pipeline / Arrival row colours, Disbursement card layout, section folds start closed (B-2658). */
+:root body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+::selection { background: color-mix(in srgb, var(--s-accent) 22%, transparent); }
+
+/* 1. Table headers: centred, never cut, a quiet band */
+:root body th { text-align: center; vertical-align: bottom; white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: normal; word-break: keep-all; hyphens: none; text-wrap: balance; }
+:root body th :is(.ctm-th-in, .th-inner, .sort-wrap) { justify-content: center; }
+:root body td { font-variant-numeric: tabular-nums; }
+:root:not([data-theme="retro"]) body th:not(.pg-lt-scen th) {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--s-text-muted);
+  background: color-mix(in srgb, var(--s-n2) 55%, var(--s-surface)); border-bottom: 1px solid var(--s-line); padding-top: 7px; padding-bottom: 7px;
+}
+:root:not([data-theme="retro"]) body :is(.ctm-table, .cfm-table, .inv-table, .mgm-mini, .mgm-trends, .bmm-offer-table, .fba-now-table) thead th:first-child { border-top-left-radius: var(--s-r-sm); }
+:root:not([data-theme="retro"]) body :is(.ctm-table, .cfm-table, .inv-table, .mgm-mini, .mgm-trends, .bmm-offer-table, .fba-now-table) thead th:last-child { border-top-right-radius: var(--s-r-sm); }
+
+/* 2. Card heads with a segmented control: the control drops to its own row */
+@media (max-width: 520px) {
+  :root body :is(.cfm-card-head, .fba-head, .bk-card-head):has(.cfm-tabs, [role="group"]) { flex-wrap: wrap; row-gap: 6px; }
+  :root body :is(.cfm-card-head, .fba-head, .bk-card-head):has(.cfm-tabs) > :is(h2, h3) { flex: 1 1 0; min-width: 0; }
+  :root body :is(.cfm-card-head, .fba-head, .bk-card-head) > .cfm-tabs { flex: 1 1 100%; order: 3; max-width: 100%; }
+}
+
+/* 3. Ask Shopper */
+:root body .l-actions > input[aria-label="Ask Shopper"] {
+  flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--s-line); border-radius: var(--s-r-sm, 8px);
+  background: var(--s-surface); font: 500 15px var(--s-font); color: var(--s-text);
+}
+:root body .l-actions > input[aria-label="Ask Shopper"]::placeholder { color: var(--s-text-muted); font-weight: 400; }
+:root body .l-actions > input[aria-label="Ask Shopper"]:focus { outline: 2px solid color-mix(in srgb, var(--s-accent) 70%, transparent); outline-offset: 1px; border-color: var(--s-accent); }
+:root[data-theme="retro"] body .l-actions > input[aria-label="Ask Shopper"] { border: 2px solid var(--s-n7); background: var(--s-n0); color: var(--s-text); box-shadow: inset 2px 2px 0 var(--s-n3); }
+
+/* 4. Stat tiles: eyebrow labels, nowrap values, a lone odd last tile spans the row */
+:root body :is(.dash-tile:not([data-tile^="sb"]) .t-label, .cfm-stat-label) { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--s-text-muted); }
+:root body :is(.dash-tile > b, .gl-num, .cfm-stat-value) { white-space: nowrap; letter-spacing: -0.015em; }
+:root body .gl-tiles > .dash-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+:root[data-theme="retro"] body :is(.dash-tile:not([data-tile^="sb"]) .t-label, .cfm-stat-label) { letter-spacing: 0; }
+
+/* 5. Cards: one radius, hairline, soft shadow (retro untouched) */
+:root:not([data-theme="retro"]) body :is(.cfm-card, .dash-tile, .cfm-stat, .bq-tile) {
+  border: 1px solid var(--s-line-soft); border-radius: var(--s-r-lg); box-shadow: var(--s-elev-1);
+}
+:root:not([data-theme="retro"]) body :is(.cfm-card-head, .fba-head) :is(h2, h3) { text-wrap: balance; letter-spacing: -0.01em; }
+
+/* 6. Text that was cut now wraps / clamps */
+:root body .inv-size-chip { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; overflow-wrap: anywhere; }
+:root body #bankPane .bank-what { white-space: normal; overflow: hidden; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+/* 8. Retro quiet links / buttons: readable contrast */
+:root[data-theme="retro"] body :is(.s-btn-quiet, .link-btn, .cfm-tab[aria-pressed="false"]) { color: var(--s-n7); }
+
+[hidden] { display: none !important; }

@@ -3479,6 +3479,10 @@ function drawPlanTab(body, o) {
   const S = { menu: new Set(), detOpen: null, det: null, simp: "", r: null, sel: "", forms: "", msg: "", stored: null, pick: null, check: null, edit: new Set(), batchPick: "", sums: new Map(), sumsFor: "", batchSel: null };
 
   function el(tag, cls, text) { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; }
+  // B-2715: titles from the Products tab can carry HTML entities (1&quot; x 10 ft); decoded for textContent only (never innerHTML).
+  function plainTitle(s) {
+    return String(s == null ? "" : s).replace(/&(amp|quot|#39|apos|lt|gt|nbsp);/g, (_, e) => ({ amp: "&", quot: '"', "#39": "'", apos: "'", lt: "<", gt: ">", nbsp: " " })[e]);
+  }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
   function btn(label, cls, onClick) { const b = el("button", "pk-btn " + (cls || ""), label); b.type = "button"; b.addEventListener("click", onClick); return b; }
   const say = (box, text, tone) => { box.textContent = text || ""; box.className = "pk-msg" + (tone ? " pk-msg-" + tone : ""); };
@@ -4183,7 +4187,7 @@ function drawPlanTab(body, o) {
       // B-1608: the whole title, then the ASIN and the FNSKU on their own line (wraps at phone width)
       const row = el("div", "pk-item");
       const tt = el("span", "pk-item-t");
-      tt.append(el("span", "pk-item-name", i.t + (i.e ? " (estimated size)" : "")), el("span", "pk-item-id", idLine(i.a, i.f)));
+      tt.append(el("span", "pk-item-name", plainTitle(i.t) + (i.e ? " (estimated size)" : "")), el("span", "pk-item-id", idLine(i.a, i.f)));
       const kids = [];
       if (asins.length) { // B-1836: the same number and colour the drawings use for this product
         const k = el("span", "pk-key", keyNo(asins, i.a));
@@ -4330,7 +4334,7 @@ function drawPlanTab(body, o) {
     if (x.fragile.length) {
       card.appendChild(el("div", "pk-lab", "Where the Fragile products went"));
       const g3 = el("div", "pk-cmp-grid");
-      for (const f of x.fragile) g3.append(el("div", "pk-cmp-k", `${f.title} (${f.level})`), el("div", "pk-cmp-v", f.plan), el("div", "pk-cmp-v", f.real));
+      for (const f of x.fragile) g3.append(el("div", "pk-cmp-k", `${plainTitle(f.title)} (${f.level})`), el("div", "pk-cmp-v", f.plan), el("div", "pk-cmp-v", f.real));
       card.appendChild(g3);
     }
   }

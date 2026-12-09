@@ -10,12 +10,18 @@
   const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   const wd = (d) => WD[new Date(d + "T12:00:00Z").getUTCDay()];
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
+  // B-2714: the same executive bars as the laptop's Cash Flow page (cashflow/disbursement.css): slim rounded columns, a gradient on the money Amazon holds,
+  // a quiet hatch for the estimate, a "Tonight" pill, and every 2nd amount / day label hidden (first and last kept) so labels never touch at 390 px.
   const STYLE = ".dsb-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:2px 0 4px}.dsb-label{opacity:.75;font-size:.9rem}.dsb-value{font-size:1.7rem;line-height:1.1}" +
-    ".dsb-bars{display:flex;align-items:flex-end;gap:3px;height:150px;margin:8px 0 4px}.dsb-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}" +
-    ".dsb-bar{display:flex;flex-direction:column;min-height:2px;width:100%;border-radius:3px 3px 0 0;overflow:hidden;margin-top:2px}.dsb-bar i{display:block;min-height:0}" +
-    ".dsb-solid,.dsb-key-solid{background:currentColor;color:#1f6f5c}.dsb-est,.dsb-key-est{background:repeating-linear-gradient(45deg,#1f6f5c 0 3px,transparent 3px 6px);outline:1px solid #1f6f5c;outline-offset:-1px}" +
+    ".dsb-bars{display:flex;align-items:flex-end;gap:3px;height:176px;margin:12px 0 4px}.dsb-col{position:relative;flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center}" +
+    ".dsb-bar{display:flex;flex-direction:column;flex:none;min-height:2px;width:100%;max-width:56px;height:calc(var(--p,1)*(100% - 44px)) !important;border-radius:6px 6px 2px 2px;overflow:hidden;margin-top:2px}.dsb-bar i{display:block;min-height:0}" +
+    ".dsb-solid,.dsb-key-solid{background:linear-gradient(to bottom,var(--s-accent,var(--s-violet)),color-mix(in srgb,var(--s-accent,var(--s-violet)) 80%,var(--s-surface)))}.dsb-est,.dsb-key-est{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--s-accent,var(--s-violet)) 45%,transparent) 0 3px,transparent 3px 6px)}" +
     ".dsb-read-now{font-size:.8rem;padding:4px 10px}.dsb-read-now:disabled{opacity:.6}.dsb-card .cfm-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}" +
-    ".dsb-key-solid,.dsb-key-est{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}.dsb-amt,.dsb-day{font-size:.58rem;white-space:nowrap;overflow:hidden}.dsb-day{opacity:.7}.dsb-warn{color:#9a5b00}";
+    ".dsb-key-solid,.dsb-key-est{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px;border-radius:3px}" +
+    ".dsb-amt,.dsb-day{flex:none;font-size:11px;line-height:16px;height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}.dsb-amt{font-weight:600}.dsb-day{opacity:.7;margin-top:2px}" +
+    ".dsb-bars .dsb-col:nth-child(even):not(:last-child) :is(.dsb-amt,.dsb-day),.dsb-bars .dsb-col:nth-last-child(2):not(:first-child) :is(.dsb-amt,.dsb-day){visibility:hidden}" +
+    ".dsb-tonight{position:absolute;left:0;bottom:calc(var(--p,1)*(100% - 44px) + 38px);z-index:1;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;padding:3px 6px;border-radius:999px;color:var(--s-accent,var(--s-violet));background:var(--s-surface);border:1px solid var(--s-accent,var(--s-violet));white-space:nowrap}" +
+    ":root[data-theme=retro] .dsb-bar,:root[data-theme=retro] .dsb-tonight{border-radius:0}.dsb-warn{color:var(--s-yellow-ink)}";
   function ensureStyle() {
     if (document.getElementById("dsbStyle")) return;
     const s = el("style"); s.id = "dsbStyle"; s.textContent = STYLE; document.head.append(s);
@@ -74,8 +80,9 @@
     const chart = el("div", "dsb-bars");
     chart.setAttribute("role", "img");
     chart.setAttribute("aria-label", "Disbursement forecast, next 14 nights");
-    for (const n of nights) {
+    nights.forEach((n, ni) => {
       const col = el("div", "dsb-col");
+      col.style.setProperty("--p", String(Math.max(0, n.cents) / max)); // B-2714: the bar's share of the column (CSS leaves room for the two labels)
       // review: solid = Amazon-dated (Main's amazonCents: exact times + the placeholder's own night); older copies: exact releases only. Same rule as lib/disbursement-view.js dsbBarParts.
       const total = Math.max(0, Math.round(Number(n.cents) || 0));
       const am = Number.isFinite(Number(n.amazonCents)) ? Number(n.amazonCents) : Number(n.parts && n.parts.released) || 0;
@@ -85,10 +92,11 @@
       if (solid) { const s = el("i", "dsb-solid"); s.style.flexGrow = String(solid); bar.append(s); }
       bar.style.height = Math.round((Math.max(0, n.cents) / max) * 100) + "%";
       col.title = [`${wd(n.day)} ${md(n.day)}: ${money(n.cents)}`].concat(Object.entries(n.parts).filter((p) => p[1]).map((p) => `${PART_LABEL[p[0]] || p[0]}: ${money(p[1])}`)).join("\n");
+      if (ni === 0) col.append(el("span", "dsb-tonight", "Tonight")); // B-2714
       col.append(el("span", "dsb-amt", short(n.cents).replace("$", "")), bar, // no "$" on the bar labels: "$3.2k" clipped at 390 px (B-2657 review)
         el("span", "dsb-day", md(n.day)));
       chart.append(col);
-    }
+    });
     c.append(chart);
     const lg = el("div", "s-legend");
     const a = el("span"); a.append(el("i", "dsb-key-solid"), document.createTextNode("Held by Amazon (timing by Shopper's rule)"));

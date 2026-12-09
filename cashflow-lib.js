@@ -8,14 +8,155 @@ const __m = {};
 "use strict";
 // Shopper 2 (v2.00, B-732/B-731): ONE plain-SVG chart style (no library - an
 // MV3 page cannot load a CDN). Colours come from CSS classes on the marks
-// (.s-mark-1 ... .s-mark-5, .s-band, .s-bar) defined in lib/shopper-ui.css,
-// so light and dark both work. Pure DOM; returns the <svg>.
+// (.s-mark-1 ... .s-mark-5, .s-band, .s-bar) defined in lib/shopper-ui.css and
+// lib/shopper-polish-charts.css, so light, dark and retro all work. Pure DOM; returns the <svg>.
 const NS = "http://www.w3.org/2000/svg";
 function el(name, attrs = {}, parent = null) {
   const n = document.createElementNS(NS, name);
   for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, String(v));
   if (parent) parent.appendChild(n);
   return n;
+}
+
+// ---- B-2714 (executive charts): the shared kit the three chart files draw with (the trend and bar files import it, so the phone bundle
+// carries it too). Pure geometry + DOM helpers; every colour comes from CSS classes (lib/shopper-polish-charts.css).
+let gradSeq = 0;
+function chartUid(prefix) { return `${prefix}-${++gradSeq}`; }
+// A container that already holds a chart keeps its look on a redraw (resize): the entry motion must not replay.
+function hadChart(container) { return !!(container && container.querySelector && container.querySelector("svg.s-chart")); }
+function markNum(cls, fallback = 1) { const m = /s-mark-(\d)/.exec(String(cls || "")); return m ? Number(m[1]) : fallback; }
+// Corner radius of a bar's data end: 4px, square in the retro theme.
+function barR() { try { return document.documentElement.getAttribute("data-theme") === "retro" ? 0 : 4; } catch { return 4; } }
+// A bar rounded at its data end (r px), square at the baseline: (x, y) top-left, h >= 0. `bottom` rounds the bottom (a negative bar).
+function roundTopRect(x, y, w, h, r, bottom = false) {
+  const rr = Math.max(0, Math.min(r, w / 2, h));
+  const f = (v) => +v.toFixed(2);
+  if (rr <= 0) return `M${f(x)},${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
+  if (!bottom) return `M${f(x)},${f(y + h)}V${f(y + rr)}A${f(rr)},${f(rr)} 0 0 1 ${f(x + rr)},${f(y)}H${f(x + w - rr)}A${f(rr)},${f(rr)} 0 0 1 ${f(x + w)},${f(y + rr)}V${f(y + h)}Z`;
+  return `M${f(x)},${f(y)}V${f(y + h - rr)}A${f(rr)},${f(rr)} 0 0 0 ${f(x + rr)},${f(y + h)}H${f(x + w - rr)}A${f(rr)},${f(rr)} 0 0 0 ${f(x + w)},${f(y + h - rr)}V${f(y)}Z`;
+}
+// The 2px solid cap that follows the rounded data end (stroke only), inset 1px so it stays inside the fill.
+function capPath(x, y, w, h, r, bottom = false) {
+  const f = (v) => +v.toFixed(2);
+  const ww = Math.max(0, w - 2), rr = Math.max(0, Math.min(r - 1, ww / 2, h - 1));
+  const x0 = x + 1;
+  if (rr <= 0.2) { const yy = bottom ? y + h - 1 : y + 1; return `M${f(x0)},${f(yy)}H${f(x0 + ww)}`; }
+  if (!bottom) return `M${f(x0)},${f(y + 1 + rr)}A${f(rr)},${f(rr)} 0 0 1 ${f(x0 + rr)},${f(y + 1)}H${f(x0 + ww - rr)}A${f(rr)},${f(rr)} 0 0 1 ${f(x0 + ww)},${f(y + 1 + rr)}`;
+  return `M${f(x0)},${f(y + h - 1 - rr)}A${f(rr)},${f(rr)} 0 0 0 ${f(x0 + rr)},${f(y + h - 1)}H${f(x0 + ww - rr)}A${f(rr)},${f(rr)} 0 0 0 ${f(x0 + ww)},${f(y + h - 1 - rr)}`;
+}
+// Rendered width of a <text> already in the svg; 6.2px a character when the browser cannot measure it (hidden / detached / test DOM).
+function textLen(node, perChar = 6.2) {
+  let l = 0;
+  try { l = node.getComputedTextLength(); } catch { l = 0; }
+  return l > 0 ? l : String(node.textContent || "").length * perChar;
+}
+// Date / tick labels along the bottom: [{ x, text }] left to right. A label that would touch the one before it is dropped (the ends win).
+function placeXLabels(svg, items, y, { gap = 8 } = {}) {
+  const els = items.map((it, k) => {
+    const anchor = k === 0 ? "start" : k === items.length - 1 ? "end" : "middle";
+    const t = el("text", { class: "label s-xlabel", x: it.x, y, "text-anchor": anchor }, svg);
+    t.textContent = it.text;
+    const w = textLen(t);
+    const left = anchor === "start" ? it.x : anchor === "end" ? it.x - w : it.x - w / 2;
+    return { t, left, right: left + w };
+  });
+  const keep = [];
+  els.forEach((e, k) => {
+    if (k === els.length - 1) while (keep.length > 1 && e.left < keep[keep.length - 1].right + gap) keep.pop().t.remove(); // the last date stays: middle ones give way
+    const prev = keep[keep.length - 1];
+    if (!prev || e.left >= prev.right + gap) keep.push(e); else e.t.remove();
+  });
+  return keep.length;
+}
+function setHot(node, on) { if (node && node.classList) node.classList.toggle("is-hot", !!on); }
+// The hover card: crosshair + hover dots + a card with a date header and one row per series (colour key, label left, value right).
+// geom = { W, H, pad }. show({ x, head, rows:[{ label, value, key:"dot"|"sq", cls }], dots:[{ cx, cy, cls }], line }) / hide().
+function makeTip(svg, { W, H, pad }) {
+  const tip = el("g", { class: "s-tip", visibility: "hidden" }, svg);
+  const vline = el("line", { class: "s-tip-line", y1: pad.t, y2: H - pad.b }, tip);
+  const dotsG = el("g", { class: "s-tip-dots" }, tip);
+  const card = el("g", { class: "s-tip-card" }, tip);
+  const box = el("rect", { class: "s-tip-box", rx: 8 }, card);
+  const head = el("text", { class: "s-tip-text s-tip-head" }, card);
+  const ROW = 18, HEAD = 26;
+  function show({ x, head: headText, rows, dots = [], line = true }) {
+    vline.setAttribute("visibility", line ? "visible" : "hidden");
+    vline.setAttribute("x1", x); vline.setAttribute("x2", x);
+    dotsG.textContent = "";
+    for (const d of dots) el("circle", { class: `s-hover-dot ${d.cls || ""}`, cx: d.cx, cy: d.cy, r: 4 }, dotsG);
+    for (const r of [...card.querySelectorAll(".s-tip-row")]) r.remove();
+    head.textContent = headText;
+    let need = textLen(head, 6.6) + 24;
+    const made = rows.map((r, k) => {
+      const g = el("g", { class: "s-tip-row" }, card);
+      const key = r.key === "sq" ? el("rect", { class: `s-tip-key s-tip-key-sq ${r.cls || ""}`, width: 8, height: 8, rx: 2 }, g) : el("circle", { class: `s-tip-key ${r.cls || ""}`, r: 4 }, g);
+      const lab = el("text", { class: "s-tip-text s-tip-label" }, g); lab.textContent = r.label;
+      const val = el("text", { class: "s-tip-text s-tip-val", "text-anchor": "end" }, g); val.textContent = r.value;
+      need = Math.max(need, 20 + textLen(lab) + 18 + textLen(val, 6.6) + 12);
+      return { key, lab, val, k };
+    });
+    const w = Math.round(Math.max(150, Math.min(260, need)));
+    const h = HEAD + rows.length * ROW + 8;
+    let bx = x + 14;
+    if (bx + w > W - 4) bx = x - 14 - w;
+    if (bx < 4) bx = 4;
+    const by = Math.max(2, Math.min(pad.t + 4, H - h - 2));
+    box.setAttribute("x", bx); box.setAttribute("y", by); box.setAttribute("width", w); box.setAttribute("height", h);
+    head.setAttribute("x", bx + 12); head.setAttribute("y", by + 19);
+    for (const m of made) {
+      const cy = by + HEAD + m.k * ROW + 10;
+      if (m.key.tagName === "circle") { m.key.setAttribute("cx", bx + 16); m.key.setAttribute("cy", cy - 4); } else { m.key.setAttribute("x", bx + 12); m.key.setAttribute("y", cy - 8); }
+      m.lab.setAttribute("x", bx + 28); m.lab.setAttribute("y", cy);
+      m.val.setAttribute("x", bx + w - 12); m.val.setAttribute("y", cy);
+    }
+    tip.setAttribute("visibility", "visible");
+  }
+  function hide() { tip.setAttribute("visibility", "hidden"); }
+  return { show, hide, g: tip };
+}
+// Pointer events (mouse, pen and finger): onMove(px in viewBox units, event); a finger lifting keeps the card up until the next touch.
+function bindPointer(svg, W, onMove, onLeave) {
+  const read = (ev) => { const r = svg.getBoundingClientRect(); if (r && r.width) onMove(((ev.clientX - r.left) / r.width) * W, ev); };
+  svg.addEventListener("pointermove", read);
+  svg.addEventListener("pointerdown", read);
+  svg.addEventListener("pointerleave", (ev) => { if (ev && ev.pointerType === "touch") return; onLeave(); });
+}
+// Where the forecast starts: lighter zone (the rect, drawn by the caller), a dashed divider and the caption.
+function zoneMarks(svg, sx, pad, H, W, caption = "Forecast") {
+  el("line", { class: "s-zone-line", x1: sx, x2: sx, y1: pad.t, y2: H - pad.b }, svg);
+  const t = el("text", { class: "label s-zone-label s-zone-cap", x: sx + 6, y: pad.t + 12 }, svg);
+  t.textContent = caption;
+}
+// A soft wash under a line: one closed path per unbroken run, filled with a vertical fade of the series colour (the stops take their
+// colour from CSS: .s-wash-stop-N). pts = [[x, y] | null]; base = y of the baseline.
+function washPath(svg, pts, base, num) {
+  let d = "", run = [];
+  const flush = () => { if (run.length > 1) d += `M${run[0][0].toFixed(1)},${base.toFixed(1)}` + run.map((p) => `L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("") + `L${run[run.length - 1][0].toFixed(1)},${base.toFixed(1)}Z`; run = []; };
+  for (const p of pts) { if (p) run.push(p); else flush(); }
+  flush();
+  if (!d) return null;
+  const id = chartUid("s-wash");
+  const defs = el("defs", {}, svg);
+  const g = el("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el("stop", { offset: "0%", class: `s-wash-stop s-wash-stop-${num} s-wash-top` }, g);
+  el("stop", { offset: "100%", class: `s-wash-stop s-wash-stop-${num} s-wash-bottom` }, g);
+  return el("path", { class: `s-wash s-wash-${num}`, d, fill: `url(#${id})` }, svg);
+}
+// The point a solid line ends on: a dot with a surface ring, and (first line only) its value just above, kept inside the plot.
+function endMark(svg, { cx, cy, prevY, num, text, W, pad, H }) {
+  el("circle", { class: `s-end-dot s-mark-${num}`, cx, cy, r: 4 }, svg);
+  if (text == null) return null;
+  const t = el("text", { class: "s-end-val" }, svg);
+  t.textContent = text;
+  const w = textLen(t, 6.8);
+  if (cx >= W - pad.r - 6 && cx + 9 + w <= W - 2) { // the line ends at the plot's right edge: the value sits in the room beside the dot
+    t.setAttribute("text-anchor", "start"); t.setAttribute("x", cx + 9); t.setAttribute("y", cy + 4);
+    return t;
+  }
+  const ty = cy + 20 < H - pad.b ? cy + 20 : cy - 11; // under the dot (the wash side is empty); above when there is no room below
+  t.setAttribute("text-anchor", "middle");
+  t.setAttribute("x", Math.max(pad.l + w / 2, Math.min(W - 4 - w / 2, cx))); t.setAttribute("y", ty);
+  return t;
 }
 
 function niceMax(v) {
@@ -49,51 +190,71 @@ function drawChart(container, opts) {
   }
   const W = Math.max(320, container.clientWidth || 900);
   const H = opts.height || 260;
-  const pad = { l: 56, r: 12, t: 12, b: 28 };
+  const lines = opts.lines || [];
+  // B-2714: the first solid line ends on a dot + value label; that needs room on the right.
+  const endIdx = lines.findIndex((l) => !l.dash && l.values.some((v) => v != null));
+  const pad = { l: 56, r: endIdx >= 0 ? 44 : 12, t: 12, b: 28 };
   const n = opts.days.length;
   const all = [];
   (opts.bars || []).forEach((v) => v != null && all.push(v));
-  (opts.lines || []).forEach((l) => l.values.forEach((v) => v != null && all.push(v)));
+  lines.forEach((l) => l.values.forEach((v) => v != null && all.push(v)));
   if (opts.band) opts.band.high.forEach((v) => v != null && all.push(v));
   if (opts.ref != null) all.push(opts.ref);
   const hi = niceMax(Math.max(0, ...all));
   const lo = opts.yMin != null ? opts.yMin : Math.min(0, ...all);
   const x = (i) => pad.l + (n <= 1 ? 0 : (i / (n - 1)) * (W - pad.l - pad.r));
-  const bw = Math.max(1, ((W - pad.l - pad.r) / Math.max(1, n)) * 0.72);
+  const slot = (W - pad.l - pad.r) / Math.max(1, n);
+  const bw = Math.max(1, Math.min(28, slot * 0.72));
   const y = (v) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (H - pad.t - pad.b);
   const fmt = opts.yFormat || fmtMoneyShort;
+  const again = hadChart(container);
   container.textContent = "";
-  const svg = el("svg", { class: "s-chart", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
+  const svg = el("svg", { class: "s-chart" + (again ? " s-chart-static" : ""), viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
+  let prevY = null; // B-2713 lead: a tiny range ($0 - $1) rounded every tick to "$0" / "$1" - a label equal to the one below it is not printed
   for (let k = 0; k <= 4; k++) {
     const v = lo + ((hi - lo) * k) / 4;
-    el("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
-    const t = el("text", { class: "label", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
-    t.textContent = fmt(v);
+    el("line", { class: "grid" + (Math.abs(v) < 1e-9 ? " s-grid-zero" : ""), x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
+    const label = fmt(v);
+    if (label === prevY) continue;
+    prevY = label;
+    const t = el("text", { class: "label s-ylabel", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
+    t.textContent = label;
   }
-  // v2.0.8 (B-765): about one date label per 64px, so a phone-width chart
-  // does not print them on top of each other.
+  // v2.0.8 (B-765): about one date label per 64px, so a phone-width chart does not print them on top of each other.
+  // B-2714: and a label that would still touch the one before it is dropped (measured).
   const ticks = Math.min(8, n, Math.max(2, Math.floor((W - pad.l - pad.r) / 64)));
-  for (let k = 0; k < ticks; k++) {
-    const i = Math.round((k * (n - 1)) / Math.max(1, ticks - 1));
-    const t = el("text", { class: "label", x: x(i), y: H - 8, "text-anchor": k === 0 ? "start" : k === ticks - 1 ? "end" : "middle" }, svg);
-    t.textContent = shortDay(opts.days[i]);
-  }
-  if (opts.split != null && opts.split > 0 && opts.split < n) {
-    el("rect", { class: "s-forecast-zone", x: x(opts.split), y: pad.t, width: W - pad.r - x(opts.split), height: H - pad.t - pad.b }, svg);
-  }
+  const xl = [];
+  for (let k = 0; k < ticks; k++) { const i = Math.round((k * (n - 1)) / Math.max(1, ticks - 1)); xl.push({ x: x(i), text: shortDay(opts.days[i]) }); }
+  placeXLabels(svg, xl, H - 8);
+  const hasZone = opts.split != null && opts.split > 0 && opts.split < n;
+  if (hasZone) el("rect", { class: "s-forecast-zone", x: x(opts.split), y: pad.t, width: W - pad.r - x(opts.split), height: H - pad.t - pad.b }, svg);
   if (opts.band) {
     const pts = [];
     opts.band.high.forEach((v, i) => v != null && pts.push(`${x(i)},${y(v)}`));
     for (let i = opts.band.low.length - 1; i >= 0; i--) if (opts.band.low[i] != null) pts.push(`${x(i)},${y(opts.band.low[i])}`);
     if (pts.length > 2) el("polygon", { class: "s-band", points: pts.join(" ") }, svg);
   }
+  // B-2714: bars rounded at the top (square at the baseline), a 2px cap in the full colour, grown from the baseline on entry.
+  const barEls = [];
   (opts.bars || []).forEach((v, i) => {
-    if (v == null) return;
+    if (v == null) { barEls.push(null); return; }
     const top = y(Math.max(0, v)), base = y(Math.min(0, v) || 0);
-    el("rect", { class: "s-bar" + (v < 0 ? " neg" : ""), x: x(i) - bw / 2, y: Math.min(top, base), width: bw, height: Math.max(0.5, Math.abs(base - top)) }, svg);
+    const bx = x(i) - bw / 2, by = Math.min(top, base), bh = Math.max(0.5, Math.abs(base - top));
+    const g = el("g", { class: "s-bar-wrap" + (v < 0 ? " neg" : "") }, svg);
+    el("path", { class: "s-bar" + (v < 0 ? " neg" : ""), d: roundTopRect(bx, by, bw, bh, barR(), v < 0), "data-i": i }, g);
+    el("path", { class: "s-bar-cap" + (v < 0 ? " neg" : ""), d: capPath(bx, by, bw, bh, barR(), v < 0) }, g);
+    barEls.push(g);
   });
   if (opts.ref != null) el("line", { class: "s-ref", x1: pad.l, x2: W - pad.r, y1: y(opts.ref), y2: y(opts.ref) }, svg);
-  for (const l of opts.lines || []) {
+  if (hasZone) zoneMarks(svg, x(opts.split), pad, H, W);
+  // B-2714: a soft wash under the FIRST solid line, only when nothing else carries the mass (no bars, no band).
+  if (endIdx >= 0 && !(opts.bars && opts.bars.length) && !opts.band) {
+    const l = lines[endIdx];
+    const base = lo < 0 ? y(0) : H - pad.b;
+    washPath(svg, l.values.map((v, i) => (v == null ? null : [x(i), y(v)])), base, markNum(l.cls));
+  }
+  const lineEls = [];
+  for (const l of lines) {
     let d = "";
     let pen = false;
     l.values.forEach((v, i) => {
@@ -101,28 +262,35 @@ function drawChart(container, opts) {
       d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
       pen = true;
     });
-    if (d) el("path", { class: `s-line ${l.cls || "s-mark-1"}${l.dash ? " dash" : ""}`, d }, svg);
+    if (d) el("path", { class: `s-line ${l.cls || "s-mark-1"}${l.dash ? " dash" : " s-draw"}`, d, pathLength: l.dash ? null : 1 }, svg);
   }
-  // Hover read-out: nearest day.
-  const tip = el("g", { class: "s-tip", visibility: "hidden" }, svg);
-  const vline = el("line", { class: "s-tip-line", y1: pad.t, y2: H - pad.b }, tip);
-  const box = el("rect", { class: "s-tip-box", rx: 6, height: 20 + 16 * ((opts.lines || []).length + (opts.bars ? 1 : 0)) }, tip);
-  const text = el("text", { class: "s-tip-text" }, tip);
-  svg.addEventListener("mousemove", (ev) => {
-    const r = svg.getBoundingClientRect();
-    const px = ((ev.clientX - r.left) / r.width) * W;
-    const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))));
-    vline.setAttribute("x1", x(i)); vline.setAttribute("x2", x(i));
-    text.textContent = "";
-    const rows = [shortDay(opts.days[i])];
-    if (opts.bars) rows.push(`${opts.barLabel || "Day"}: ${opts.bars[i] == null ? "-" : fmt(opts.bars[i])}`);
-    for (const l of opts.lines || []) rows.push(`${l.label}: ${l.values[i] == null ? "-" : fmt(l.values[i])}`);
-    const bx = x(i) + 10 + 190 > W ? x(i) - 200 : x(i) + 10;
-    rows.forEach((s, k) => { const t = el("tspan", { x: bx + 8, y: pad.t + 16 + k * 16 }, text); t.textContent = s; });
-    box.setAttribute("x", bx); box.setAttribute("y", pad.t); box.setAttribute("width", 190);
-    tip.setAttribute("visibility", "visible");
+  // B-2714: each solid line ends on a dot with a surface ring; the first one also says its value.
+  lines.forEach((l, li) => {
+    if (l.dash) return;
+    let last = -1;
+    l.values.forEach((v, i) => { if (v != null) last = i; });
+    if (last < 0) return;
+    const prev = last > 0 && l.values[last - 1] != null ? y(l.values[last - 1]) : null;
+    endMark(svg, { cx: x(last), cy: y(l.values[last]), prevY: prev, num: markNum(l.cls), text: li === endIdx ? fmt(l.values[last]) : null, W, pad, H });
   });
-  svg.addEventListener("mouseleave", () => tip.setAttribute("visibility", "hidden"));
+  // Hover read-out: nearest day - a crosshair, a dot on every line, a card with one row per series.
+  const tip = makeTip(svg, { W, H, pad });
+  let hotBar = null;
+  const show = (px) => {
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))));
+    const rows = [];
+    if (opts.bars) rows.push({ label: opts.barLabel || "Day", value: opts.bars[i] == null ? "-" : fmt(opts.bars[i]), key: "sq", cls: "s-tip-key-bar" });
+    const dots = [];
+    for (const l of lines) {
+      rows.push({ label: l.label, value: l.values[i] == null ? "-" : fmt(l.values[i]), key: l.dash ? "dot" : "dot", cls: `s-mark-${markNum(l.cls)}` });
+      if (l.values[i] != null) dots.push({ cx: x(i), cy: y(l.values[i]), cls: `s-mark-${markNum(l.cls)}` });
+    }
+    tip.show({ x: x(i), head: shortDay(opts.days[i]), rows, dots });
+    setHot(hotBar, false);
+    hotBar = barEls[i] || null;
+    setHot(hotBar, true);
+  };
+  bindPointer(svg, W, show, () => { tip.hide(); setHot(hotBar, false); hotBar = null; });
   return svg;
 }
 
@@ -137,20 +305,19 @@ function drawStacked(container, { days, series, height = 220, yFormat }) {
   const x = (i) => pad.l + (n <= 1 ? (W - pad.l - pad.r) / 2 : (i / (n - 1)) * (W - pad.l - pad.r));
   const y = (v) => pad.t + (1 - v / hi) * (H - pad.t - pad.b);
   const fmt = yFormat || fmtMoneyShort;
+  const again = hadChart(container);
   container.textContent = "";
-  const svg = el("svg", { class: "s-chart", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img" }, container);
+  const svg = el("svg", { class: "s-chart" + (again ? " s-chart-static" : ""), viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img" }, container);
   for (let k = 0; k <= 4; k++) {
     const v = (hi * k) / 4;
-    el("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
-    const t = el("text", { class: "label", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
+    el("line", { class: "grid" + (k === 0 ? " s-grid-zero" : ""), x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
+    const t = el("text", { class: "label s-ylabel", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
     t.textContent = fmt(v);
   }
   const ticks = Math.min(6, n, Math.max(2, Math.floor((W - pad.l - pad.r) / 64)));
-  for (let k = 0; k < ticks; k++) {
-    const i = Math.round((k * (n - 1)) / Math.max(1, ticks - 1));
-    const t = el("text", { class: "label", x: x(i), y: H - 8, "text-anchor": k === 0 ? "start" : k === ticks - 1 ? "end" : "middle" }, svg); // B-2552 §9: last label no longer cut
-    t.textContent = shortDay(days[i]);
-  }
+  const xl = [];
+  for (let k = 0; k < ticks; k++) { const i = Math.round((k * (n - 1)) / Math.max(1, ticks - 1)); xl.push({ x: x(i), text: shortDay(days[i]) }); } // B-2552 §9: last label no longer cut
+  placeXLabels(svg, xl, H - 8);
   const base = days.map(() => 0);
   series.forEach((se) => {
     const upper = base.map((b, i) => b + (Number(se.values[i]) || 0));
@@ -158,9 +325,17 @@ function drawStacked(container, { days, series, height = 220, yFormat }) {
     el("polygon", { class: `s-area ${se.cls}`, points: pts.join(" ") }, svg);
     upper.forEach((v, i) => (base[i] = v));
   });
+  // B-2714: hover card - newest layer on top, then the total.
+  const tip = makeTip(svg, { W, H, pad });
+  bindPointer(svg, W, (px) => {
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))));
+    const rows = series.slice().reverse().map((se) => ({ label: se.label || "", value: fmt(Number(se.values[i]) || 0), key: "sq", cls: `s-area ${se.cls}` }));
+    if (series.length > 1) rows.push({ label: "Total", value: fmt(tops[i]), key: "sq", cls: "s-tip-key-total" });
+    tip.show({ x: x(i), head: shortDay(days[i]), rows });
+  }, () => tip.hide());
   return svg;
 }
-__m["s-chart.js"] = { niceMax, fmtMoneyShort, drawChart, drawStacked };
+__m["s-chart.js"] = { chartUid, hadChart, markNum, barR, roundTopRect, capPath, textLen, placeXLabels, setHot, makeTip, bindPointer, zoneMarks, washPath, endMark, niceMax, fmtMoneyShort, drawChart, drawStacked };
 })();
 // ---- lib/s-chart-trend.js ----
 (function () {
@@ -168,6 +343,7 @@ __m["s-chart.js"] = { niceMax, fmtMoneyShort, drawChart, drawStacked };
 // lib/s-chart-trend.js - B-2398 (v2.0.211): the Margin tab's line chart (explicit round ticks, faint raw dots with outliers clamped to the
 // edge, a shaded future zone, a band, a reference line) and the tiny sparkline. Plain SVG like lib/s-chart.js; colours come from CSS classes
 // (.s-mark-N, .s-dots, .s-band, .s-ref, .s-forecast-zone from the page css, plus .s-clamp). Pure DOM; returns the <svg>.
+const { hadChart, markNum, placeXLabels, zoneMarks, washPath, endMark, makeTip, bindPointer } = __m["s-chart.js"];
 const NS_T = "http://www.w3.org/2000/svg";
 function elT(name, attrs = {}, parent = null) {
   const n = document.createElementNS(NS_T, name);
@@ -189,32 +365,32 @@ function drawTrendChart(container, opts) {
   }
   const W = Math.max(320, container.clientWidth || 900);
   const H = opts.height || 240;
-  const pad = { l: 52, r: 12, t: 12, b: 28 };
+  const lines = opts.lines || [];
+  // B-2714: the first solid line ends on a dot + value label; that needs room on the right.
+  const endIdx = lines.findIndex((l) => !l.dash && l.values.some((v) => v != null));
+  const pad = { l: 52, r: endIdx >= 0 ? 44 : 12, t: 12, b: 28 };
   const n = opts.days.length;
   const ticks = opts.ticks && opts.ticks.length > 1 ? opts.ticks : [0, 25, 50, 75, 100];
   const lo = opts.yMin != null ? opts.yMin : ticks[0], hi = opts.yMax != null ? opts.yMax : ticks[ticks.length - 1];
   const x = (i) => pad.l + (n <= 1 ? 0 : (i / (n - 1)) * (W - pad.l - pad.r));
   const y = (v) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (H - pad.t - pad.b);
+  const yc = (v) => Math.max(pad.t, Math.min(H - pad.b, y(v)));
   const fmt = opts.yFormat || ((v) => String(v));
+  const again = hadChart(container);
   container.textContent = "";
-  const svg = elT("svg", { class: "s-chart s-chart-trend", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
+  const svg = elT("svg", { class: "s-chart s-chart-trend" + (again ? " s-chart-static" : ""), viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
   for (const v of ticks) {
-    elT("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
-    const t = elT("text", { class: "label", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
+    elT("line", { class: "grid" + (v === 0 ? " s-grid-zero" : ""), x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
+    const t = elT("text", { class: "label s-ylabel", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
     t.textContent = fmt(v);
   }
   const nt = Math.min(8, n, Math.max(2, Math.floor((W - pad.l - pad.r) / 72)));
-  for (let k = 0; k < nt; k++) {
-    const i = Math.round((k * (n - 1)) / Math.max(1, nt - 1));
-    const t = elT("text", { class: "label", x: x(i), y: H - 8, "text-anchor": k === 0 ? "start" : k === nt - 1 ? "end" : "middle" }, svg);
-    t.textContent = dayTextT(opts.days[i]);
-  }
-  if (opts.split != null && opts.split > 0 && opts.split < n) {
-    const sx = x(opts.split - 0.5);
-    elT("rect", { class: "s-forecast-zone", x: sx, y: pad.t, width: W - pad.r - sx, height: H - pad.t - pad.b }, svg);
-    const t = elT("text", { class: "label s-zone-label", x: sx + 6, y: pad.t + 12 }, svg);
-    t.textContent = "forecast";
-  }
+  const xl = [];
+  for (let k = 0; k < nt; k++) { const i = Math.round((k * (n - 1)) / Math.max(1, nt - 1)); xl.push({ x: x(i), text: dayTextT(opts.days[i]) }); }
+  placeXLabels(svg, xl, H - 8);
+  const hasZone = opts.split != null && opts.split > 0 && opts.split < n;
+  const sx = hasZone ? x(opts.split - 0.5) : 0;
+  if (hasZone) elT("rect", { class: "s-forecast-zone", x: sx, y: pad.t, width: W - pad.r - sx, height: H - pad.t - pad.b }, svg);
   if (opts.band) {
     const pts = [];
     opts.band.high.forEach((v, i) => v != null && pts.push(`${x(i)},${y(v)}`));
@@ -222,6 +398,7 @@ function drawTrendChart(container, opts) {
     if (pts.length > 2) elT("polygon", { class: "s-band", points: pts.join(" ") }, svg);
   }
   if (opts.ref && opts.ref.value != null) elT("line", { class: "s-ref", x1: pad.l, x2: W - pad.r, y1: y(opts.ref.value), y2: y(opts.ref.value) }, svg);
+  if (hasZone) zoneMarks(svg, sx, pad, H, W);
   let clamped = 0;
   if (opts.dots) {
     const g = elT("g", { class: "s-dots " + (opts.dots.cls || "") }, svg);
@@ -235,41 +412,44 @@ function drawTrendChart(container, opts) {
       } else elT("circle", { cx: x(i), cy: y(v), r }, g);
     });
   }
-  for (const l of opts.lines || []) {
+  // B-2714: a soft wash under the FIRST solid line (a band carries its own shading, so none there).
+  if (endIdx >= 0 && !opts.band) {
+    const l = lines[endIdx];
+    washPath(svg, l.values.map((v, i) => (v == null ? null : [x(i), yc(v)])), lo < 0 && hi > 0 ? y(0) : H - pad.b, markNum(l.cls));
+  }
+  for (const l of lines) {
     let d = "";
     let pen = false;
     l.values.forEach((v, i) => {
       if (v == null) { pen = false; return; }
-      const yy = Math.max(pad.t, Math.min(H - pad.b, y(v)));
-      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${yy.toFixed(1)}`;
+      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${yc(v).toFixed(1)}`;
       pen = true;
     });
-    if (d) elT("path", { class: `s-line ${l.cls || "s-mark-1"}${l.dash ? " dash" : ""}${l.thin ? " thin" : ""}`, d }, svg);
+    if (d) elT("path", { class: `s-line ${l.cls || "s-mark-1"}${l.dash ? " dash" : " s-draw"}${l.thin ? " thin" : ""}`, d, pathLength: l.dash ? null : 1 }, svg);
   }
-  svg.dataset.clamped = String(clamped);
-  // Hover read-out: nearest day.
-  const tip = elT("g", { class: "s-tip", visibility: "hidden" }, svg);
-  const vline = elT("line", { class: "s-tip-line", y1: pad.t, y2: H - pad.b }, tip);
-  const rowsN = (opts.lines || []).length + (opts.dots ? 1 : 0) + (opts.band ? 1 : 0);
-  const box = elT("rect", { class: "s-tip-box", rx: 6, height: 24 + 16 * rowsN }, tip);
-  const text = elT("text", { class: "s-tip-text" }, tip);
-  svg.addEventListener("mousemove", (ev) => {
-    const r = svg.getBoundingClientRect();
-    const px = ((ev.clientX - r.left) / r.width) * W;
-    const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))));
-    vline.setAttribute("x1", x(i)); vline.setAttribute("x2", x(i));
-    text.textContent = "";
-    const rows = [dayTextT(opts.days[i])];
-    for (const l of opts.lines || []) if (l.values[i] != null) rows.push(`${l.label}: ${fmt(Math.round(l.values[i] * 10) / 10)}`);
-    if (opts.dots && opts.dots.values[i] != null) rows.push(`${opts.dots.label || "That day"}: ${fmt(Math.round(opts.dots.values[i] * 10) / 10)}`);
-    if (opts.band && opts.band.low[i] != null) rows.push(`80% range: ${fmt(Math.round(opts.band.low[i] * 10) / 10)} to ${fmt(Math.round(opts.band.high[i] * 10) / 10)}`);
-    box.setAttribute("height", 24 + 16 * (rows.length - 1));
-    const bx = x(i) + 10 + 210 > W ? x(i) - 220 : x(i) + 10;
-    rows.forEach((s, k) => { const t = elT("tspan", { x: bx + 8, y: pad.t + 16 + k * 16 }, text); t.textContent = s; });
-    box.setAttribute("x", bx); box.setAttribute("y", pad.t); box.setAttribute("width", 210);
-    tip.setAttribute("visibility", "visible");
+  lines.forEach((l, li) => {
+    if (l.dash) return;
+    let last = -1;
+    l.values.forEach((v, i) => { if (v != null) last = i; });
+    if (last < 0) return;
+    const prev = last > 0 && l.values[last - 1] != null ? yc(l.values[last - 1]) : null;
+    endMark(svg, { cx: x(last), cy: yc(l.values[last]), prevY: prev, num: markNum(l.cls), text: li === endIdx ? fmt(Math.round(l.values[last] * 10) / 10) : null, W, pad, H });
   });
-  svg.addEventListener("mouseleave", () => tip.setAttribute("visibility", "hidden"));
+  svg.dataset.clamped = String(clamped);
+  // Hover read-out: nearest day - crosshair, a dot on every line, a card with a colour key per row.
+  const tip = makeTip(svg, { W, H, pad });
+  const r1 = (v) => fmt(Math.round(v * 10) / 10);
+  bindPointer(svg, W, (px) => {
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))));
+    const rows = [], dots = [];
+    for (const l of lines) if (l.values[i] != null) {
+      rows.push({ label: l.label, value: r1(l.values[i]), key: "dot", cls: `s-mark-${markNum(l.cls)}` });
+      dots.push({ cx: x(i), cy: yc(l.values[i]), cls: `s-mark-${markNum(l.cls)}` });
+    }
+    if (opts.dots && opts.dots.values[i] != null) rows.push({ label: opts.dots.label || "That day", value: r1(opts.dots.values[i]), key: "dot", cls: "s-tip-key-dots" });
+    if (opts.band && opts.band.low[i] != null) rows.push({ label: "80% range", value: `${r1(opts.band.low[i])} to ${r1(opts.band.high[i])}`, key: "sq", cls: "s-tip-key-band" });
+    tip.show({ x: x(i), head: dayTextT(opts.days[i]), rows, dots });
+  }, () => tip.hide());
   return svg;
 }
 
@@ -296,6 +476,7 @@ __m["s-chart-trend.js"] = { drawTrendChart, sparkSvg };
 // lib/s-chart-bars.js - B-2398 (v2.0.211): grouped bars (earned per $100 at 30 / 60 / 90 days, one group per buy month, a dot for the same-mix
 // value, a hatched "not yet" stub where the month is not old enough) and 100% stacked bars (share of spend by month, percent labels).
 // lib/s-chart.js had neither. Plain SVG; colours from CSS classes (.s-gbar-1..3, .s-gbar-stub, .s-sbar-1..3, .s-gdot) in the page css.
+const { hadChart, roundTopRect, capPath, barR, makeTip, setHot } = __m["s-chart.js"];
 const NS_B = "http://www.w3.org/2000/svg";
 function elB(name, attrs = {}, parent = null) {
   const n = document.createElementNS(NS_B, name);
@@ -313,6 +494,34 @@ function axisB(max) {
   return { top, ticks };
 }
 let hatchSeq = 0;
+// B-2714: hover card for charts made of slots (a group, a month, a week): onSlot(i) -> { head, rows } | null; the slot's <g> lifts while hovered.
+function slotTip(svg, { W, H, pad, count, groups, onSlot }) {
+  const tip = makeTip(svg, { W, H, pad });
+  let hot = null;
+  const gw = (W - pad.l - pad.r) / Math.max(1, count);
+  const off = () => { tip.hide(); setHot(hot, false); hot = null; };
+  const read = (ev) => {
+    const r = svg.getBoundingClientRect();
+    if (!r || !r.width) return;
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    const i = Math.floor((px - pad.l) / gw);
+    if (i < 0 || i >= count) { off(); return; }
+    const d = onSlot(i);
+    if (!d) { off(); return; }
+    setHot(hot, false); hot = groups[i] || null; setHot(hot, true);
+    tip.show({ x: pad.l + gw * i + gw / 2, head: d.head, rows: d.rows, line: false });
+  };
+  svg.addEventListener("pointermove", read);
+  svg.addEventListener("pointerdown", read);
+  svg.addEventListener("pointerleave", (ev) => { if (ev && ev.pointerType === "touch") return; off(); });
+}
+// One bar: a path rounded at its data end (same class names as the old rect), and (when cap) a 2px full-colour cap line, in one <g> that grows from the baseline.
+function roundBar(parent, cls, x, y, w, h, { cap = true, extra = {} } = {}) {
+  const g = elB("g", { class: "s-bar-wrap" }, parent);
+  const p = elB("path", { class: cls, d: roundTopRect(x, y, w, h, barR()), ...extra }, g);
+  if (cap) elB("path", { class: "s-bar-cap " + cls.split(" ").filter((c) => /^s-(gbar|sbar|vint)-/.test(c)).join(" "), d: capPath(x, y, w, h, barR()) }, g);
+  return { g, p };
+}
 
 // opts: { groups:[{ label, name, bars:[{ age, value|null }], same:number|null }], yFormat, height, title, labels:true }
 function drawGroupedBars(container, opts) {
@@ -328,34 +537,36 @@ function drawGroupedBars(container, opts) {
   const { top, ticks } = axisB(Math.max(0, ...vals));
   const fmt = opts.yFormat || ((v) => "$" + Math.round(v));
   const y = (v) => pad.t + (1 - v / top) * (H - pad.t - pad.b);
+  const again = hadChart(container);
   container.textContent = "";
-  const svg = elB("svg", { class: "s-chart s-chart-bars", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
+  const svg = elB("svg", { class: "s-chart s-chart-bars" + (again ? " s-chart-static" : ""), viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
   const pid = "s-hatch-" + (++hatchSeq);
   const defs = elB("defs", {}, svg);
   const pat = elB("pattern", { id: pid, width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
   elB("line", { class: "s-hatch-line", x1: 0, y1: 0, x2: 0, y2: 5 }, pat);
   for (const v of ticks) {
-    elB("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
-    const t = elB("text", { class: "label", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
+    elB("line", { class: "grid" + (v === 0 ? " s-grid-zero" : ""), x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
+    const t = elB("text", { class: "label s-ylabel", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
     t.textContent = fmt(v);
   }
   const gw = (W - pad.l - pad.r) / Math.max(1, groups.length);
   const nb = Math.max(1, Math.max(0, ...groups.map((g) => g.bars.length)));
   const inner = Math.min(gw * 0.82, 64 * nb);
-  const bw = inner / nb - 3;
+  const slotW = inner / nb;
+  const bw = Math.max(2, Math.min(slotW - 3, 22)); // B-2714: at most 22px, centred in its slot
   const stubH = Math.max(14, (H - pad.t - pad.b) * 0.12);
   groups.forEach((g, gi) => {
     const cx = pad.l + gw * gi + gw / 2;
     const x0 = cx - inner / 2;
     const grp = elB("g", { class: "s-gbar-group", "data-month": g.month || g.label }, svg);
     g.bars.forEach((b, bi) => {
-      const bx = x0 + bi * (inner / nb) + 1.5;
+      const bx = x0 + bi * slotW + (slotW - bw) / 2;
       if (b.value == null) {
         elB("rect", { class: "s-gbar-stub", x: bx, y: y(0) - stubH, width: bw, height: stubH, fill: `url(#${pid})`, rx: 2 }, grp);
         return;
       }
       const top2 = y(Math.max(0, b.value));
-      elB("rect", { class: `s-gbar s-gbar-${b.k || bi + 1}`, x: bx, y: top2, width: bw, height: Math.max(1, y(0) - top2), rx: 2 }, grp);
+      roundBar(grp, `s-gbar s-gbar-${b.k || bi + 1}`, bx, top2, bw, Math.max(1, y(0) - top2));
       if (bw >= 16) { const t = elB("text", { class: "s-gbar-val", x: bx + bw / 2, y: top2 - 3, "text-anchor": "middle" }, grp); t.textContent = fmt(b.value); }
     });
     if (g.same != null) elB("circle", { class: "s-gdot", cx: cx, cy: y(g.same), r: 4.5 }, grp);
@@ -366,6 +577,13 @@ function drawGroupedBars(container, opts) {
     ttl.textContent = `${g.name || g.label} buys: ` + g.bars.map((b) => `${b.label || b.age + " days"} ${b.value == null ? (b.nullText || "not yet") : fmt(b.value)}`).join(", ") + (g.same != null ? `; same mix, 30 days ${fmt(g.same)}` : "") + (notYet.length ? "" : "");
   });
   svg.dataset.groups = String(groups.length);
+  const gEls = [...svg.querySelectorAll ? svg.querySelectorAll(".s-gbar-group") : []];
+  slotTip(svg, { W, H, pad, count: groups.length, groups: gEls, onSlot: (i) => {
+    const g = groups[i];
+    const rows = g.bars.map((b, bi) => ({ label: b.label || b.age + " days", value: b.value == null ? (b.nullText || "not yet") : fmt(b.value), key: "sq", cls: `s-gbar-${b.k || bi + 1}` }));
+    if (g.same != null) rows.push({ label: "Same mix, 30 days", value: fmt(g.same), key: "dot", cls: "s-tip-key-same" });
+    return { head: g.name || g.label, rows };
+  } });
   return svg;
 }
 
@@ -380,22 +598,32 @@ function drawStackedBars(container, opts) {
   const pad = { l: 46, r: 10, t: 12, b: 26 };
   const labels = opts.labels || [];
   const y = (v) => pad.t + (1 - v / 100) * (H - pad.t - pad.b);
+  const again = hadChart(container);
   container.textContent = "";
-  const svg = elB("svg", { class: "s-chart s-chart-sbars", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
+  const svg = elB("svg", { class: "s-chart s-chart-sbars" + (again ? " s-chart-static" : ""), viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
   for (const v of [0, 25, 50, 75, 100]) {
-    elB("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
-    const t = elB("text", { class: "label", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
+    elB("line", { class: "grid" + (v === 0 ? " s-grid-zero" : ""), x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
+    const t = elB("text", { class: "label s-ylabel", x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
     t.textContent = v + "%";
   }
   const gw = (W - pad.l - pad.r) / Math.max(1, labels.length);
-  const bw = Math.min(gw * 0.62, 90);
+  const bw = Math.min(gw * 0.62, 64);
+  const colEls = [];
   labels.forEach((lab, i) => {
     const cx = pad.l + gw * i + gw / 2;
     let acc = 0;
+    const col = elB("g", { class: "s-sbar-col s-bar-wrap" }, svg);
+    colEls.push(col);
+    const topSi = opts.series.reduce((t, se, si) => ((Number(se.values[i]) || 0) > 0 ? si : t), -1);
     opts.series.forEach((se, si) => {
       const v = Math.max(0, Number(se.values[i]) || 0);
       if (v <= 0) return;
-      const r = elB("rect", { class: `s-sbar s-sbar-${si + 1}`, x: cx - bw / 2, y: y(acc + v), width: bw, height: Math.max(0.5, y(acc) - y(acc + v)) }, svg);
+      // B-2714: a 1px surface gap between touching segments; only the top one is rounded.
+      const gap = acc > 0 ? 1 : 0, gapT = si === topSi ? 0 : 1;
+      const sy = y(acc + v) + gapT, sh = Math.max(0.5, y(acc) - y(acc + v) - gap - gapT);
+      const r = si === topSi
+        ? elB("path", { class: `s-sbar s-sbar-${si + 1}`, d: roundTopRect(cx - bw / 2, sy, bw, sh, barR()) }, col)
+        : elB("rect", { class: `s-sbar s-sbar-${si + 1}`, x: cx - bw / 2, y: sy, width: bw, height: sh }, col);
       const ttl = elB("title", {}, r);
       ttl.textContent = `${se.label || ""}: ${v.toFixed(1)}%`;
       if (v >= 7 && y(acc) - y(acc + v) >= 13) { const t = elB("text", { class: "s-sbar-val", x: cx, y: (y(acc) + y(acc + v)) / 2 + 4, "text-anchor": "middle" }, svg); t.textContent = Math.round(v) + "%"; }
@@ -405,6 +633,10 @@ function drawStackedBars(container, opts) {
     t.textContent = lab;
   });
   svg.dataset.bars = String(labels.length);
+  slotTip(svg, { W, H, pad, count: labels.length, groups: colEls, onSlot: (i) => ({
+    head: labels[i],
+    rows: opts.series.map((se, si) => ({ label: se.label || "", value: (Math.max(0, Number(se.values[i]) || 0)).toFixed(1) + "%", key: "sq", cls: `s-sbar-${si + 1}` })).reverse(),
+  }) });
   return svg;
 }
 
@@ -429,13 +661,14 @@ function drawPipelineBars(container, opts) {
   const yp = (v) => pad.t + (1 - (v - pa.min) / ((pa.max - pa.min) || 1)) * (H - pad.t - pad.b);
   const gw = (W - pad.l - pad.r) / Math.max(1, n);
   const cx = (i) => pad.l + gw * i + gw / 2;
-  const bw = Math.max(5, Math.min(gw * 0.7, 34));
+  const bw = Math.max(5, Math.min(gw * 0.7, 28)); // B-2714: at most 28px
+  const again = hadChart(container);
   container.textContent = "";
-  const svg = elB("svg", { class: "s-chart s-chart-pipeline", viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
+  const svg = elB("svg", { class: "s-chart s-chart-pipeline" + (again ? " s-chart-static" : ""), viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": opts.title || "chart" }, container);
   const ticksM = (opts.moneyAxis && opts.moneyAxis.ticks) || [0, top];
   for (const v of ticksM) {
-    elB("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
-    const t = elB("text", { class: "label", x: pad.l - 6, y: y(v) + 4, "text-anchor": "end" }, svg);
+    elB("line", { class: "grid" + (v === 0 ? " s-grid-zero" : ""), x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, svg);
+    const t = elB("text", { class: "label s-ylabel", x: pad.l - 6, y: y(v) + 4, "text-anchor": "end" }, svg);
     t.textContent = money(v);
   }
   for (const v of pa.ticks || []) {
@@ -448,16 +681,21 @@ function drawPipelineBars(container, opts) {
     const t = elB("text", { class: "label s-zone-label", x: zx + 4, y: pad.t + 11 }, svg);
     t.textContent = narrow ? "actual" : "actual margin";
   }
+  const weekEls = [];
   wk.forEach((w, j) => {
     const i = act.length + j;
     let acc = 0;
-    const g = elB("g", { class: "s-pipe-week", "data-week": w.week || w.label }, svg);
-    for (const p of w.parts || []) {
+    const g = elB("g", { class: "s-pipe-week s-bar-wrap", "data-week": w.week || w.label }, svg);
+    weekEls[i] = g;
+    const parts = (w.parts || []).filter((p) => Math.max(0, Number(p.value) || 0) > 0);
+    parts.forEach((p, pi) => {
       const v = Math.max(0, Number(p.value) || 0);
-      if (v <= 0) continue;
-      elB("rect", { class: `s-vint s-vint-${p.k || 1}`, "data-vintage": p.id, x: cx(i) - bw / 2, y: y(acc + v), width: bw, height: Math.max(0.5, y(acc) - y(acc + v)) }, g);
+      const top = pi === parts.length - 1, gap = acc > 0 ? 1 : 0;
+      const sy = y(acc + v) + (top ? 0 : 1), sh = Math.max(0.5, y(acc) - y(acc + v) - gap - (top ? 0 : 1));
+      if (top) elB("path", { class: `s-vint s-vint-${p.k || 1}`, "data-vintage": p.id, d: roundTopRect(cx(i) - bw / 2, sy, bw, sh, barR()) }, g); // B-2714: the top segment is rounded
+      else elB("rect", { class: `s-vint s-vint-${p.k || 1}`, "data-vintage": p.id, x: cx(i) - bw / 2, y: sy, width: bw, height: sh }, g);
       acc += v;
-    }
+    });
     const ttl = elB("title", {}, g);
     ttl.textContent = `Week of ${w.label}: ${money(w.total || acc)} expected sales` + ((w.parts || []).filter((p) => p.value > 0).map((p) => `; ${p.label} ${money(p.value)}`).join("")) + (w.marginPct != null ? `; margin ${Number(w.marginPct).toFixed(1)}%` : "");
   });
@@ -471,7 +709,7 @@ function drawPipelineBars(container, opts) {
   const seg = (vals, from, cls) => {
     let d = "", pen = false;
     vals.forEach((v, j) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${cx(from + j).toFixed(1)},${yp(v).toFixed(1)}`; pen = true; });
-    if (d) elB("path", { class: "s-line " + cls, d }, svg);
+    if (d) elB("path", { class: "s-line " + cls + (/\bdash\b/.test(cls) ? "" : " s-draw"), d, pathLength: /\bdash\b/.test(cls) ? null : 1 }, svg);
   };
   const aVals = act.map((a) => (a.marginPct == null ? null : Number(a.marginPct)));
   const eVals = wk.map((w) => (w.marginPct == null ? null : Number(w.marginPct)));
@@ -482,6 +720,14 @@ function drawPipelineBars(container, opts) {
   [[aVals, 0], [eVals, act.length]].forEach(([vals, from]) => vals.forEach((v, j) => { if (v != null) elB("circle", { class: "s-pipe-dot", cx: cx(from + j), cy: yp(v), r: 2.4 }, svg); }));
   svg.dataset.weeks = String(wk.length);
   svg.dataset.actual = String(act.length);
+  slotTip(svg, { W, H, pad: { ...pad, r: pad.r }, count: n, groups: weekEls, onSlot: (i) => {
+    if (i < act.length) { const a = act[i]; return a.marginPct == null ? null : { head: a.label, rows: [{ label: "Margin (actual)", value: Number(a.marginPct).toFixed(1) + "%", key: "dot", cls: "s-mark-2" }] }; }
+    const w = wk[i - act.length];
+    const rows = (w.parts || []).filter((p) => p.value > 0).map((p) => ({ label: p.label, value: money(p.value), key: "sq", cls: `s-vint-${p.k || 1}` })).reverse();
+    rows.unshift({ label: "Expected sales", value: money(w.total || (w.parts || []).reduce((a, p) => a + (Number(p.value) || 0), 0)), key: "sq", cls: "s-tip-key-none" });
+    if (w.marginPct != null) rows.push({ label: "Margin (expected)", value: Number(w.marginPct).toFixed(1) + "%", key: "dot", cls: "s-mark-1" });
+    return { head: "Week of " + w.label, rows };
+  } });
   return svg;
 }
 __m["s-chart-bars.js"] = { drawGroupedBars, drawStackedBars, drawPipelineBars };
