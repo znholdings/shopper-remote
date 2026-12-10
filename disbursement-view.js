@@ -75,25 +75,28 @@
     if (w.subText) det.append(el("p", "cfm-note cfm-keep", w.subText));
     for (const line of w.detailLines || []) det.append(el("p", "cfm-note cfm-keep dsb-detail", line));
     if (w.notReadText) c.append(el("p", "cfm-note cfm-keep dsb-warn", w.notReadText));
-    const nights = (d.nights || []).slice(0, 14);
-    const max = Math.max(1, ...nights.map((n) => Math.max(0, n.cents)));
+    // B-2722: tonight's own bar first (Main computes d.tonightBar - one definition); an older Main copy without it draws no tonight bar and NO pill
+    const nights = [...(d.tonightBar ? [d.tonightBar] : []), ...(d.nights || []).filter((n) => !d.tonightBar || n.day > d.tonightBar.day)].slice(0, 14); // review: never two columns with one date (quick read after midnight)
+    const max = Math.max(1, ...nights.map((n) => Math.max(0, n.cents || 0)));
     const chart = el("div", "dsb-bars");
     chart.setAttribute("role", "img");
-    chart.setAttribute("aria-label", "Disbursement forecast, next 14 nights");
-    nights.forEach((n, ni) => {
+    chart.setAttribute("aria-label", "Disbursement: tonight and the next 13 nights");
+    nights.forEach((n) => {
       const col = el("div", "dsb-col");
-      col.style.setProperty("--p", String(Math.max(0, n.cents) / max)); // B-2714: the bar's share of the column (CSS leaves room for the two labels)
+      const cents = n.cents == null ? 0 : n.cents;
+      col.style.setProperty("--p", String(Math.max(0, cents) / max)); // B-2714: the bar's share of the column (CSS leaves room for the two labels)
       // review: solid = Amazon-dated (Main's amazonCents: exact times + the placeholder's own night); older copies: exact releases only. Same rule as lib/disbursement-view.js dsbBarParts.
-      const total = Math.max(0, Math.round(Number(n.cents) || 0));
+      const total = Math.max(0, Math.round(Number(cents) || 0));
       const am = Number.isFinite(Number(n.amazonCents)) ? Number(n.amazonCents) : Number(n.parts && n.parts.released) || 0;
-      const solid = Math.min(total, Math.max(0, Math.round(am))), rest = total - solid;
+      const solid = n.isTonight ? n.solid : Math.min(total, Math.max(0, Math.round(am))), rest = n.isTonight ? n.rest : total - solid;
       const bar = el("div", "dsb-bar");
       if (rest) { const e = el("i", "dsb-est"); e.style.flexGrow = String(rest); bar.append(e); }
       if (solid) { const s = el("i", "dsb-solid"); s.style.flexGrow = String(solid); bar.append(s); }
-      bar.style.height = Math.round((Math.max(0, n.cents) / max) * 100) + "%";
-      col.title = [`${wd(n.day)} ${md(n.day)}: ${money(n.cents)}`].concat(Object.entries(n.parts).filter((p) => p[1]).map((p) => `${PART_LABEL[p[0]] || p[0]}: ${money(p[1])}`)).join("\n");
-      if (ni === 0) col.append(el("span", "dsb-tonight", "Tonight")); // B-2714
-      col.append(el("span", "dsb-amt", short(n.cents).replace("$", "")), bar, // no "$" on the bar labels: "$3.2k" clipped at 390 px (B-2657 review)
+      bar.style.height = Math.round((Math.max(0, cents) / max) * 100) + "%";
+      const first = n.unknown ? `${wd(n.day)} ${md(n.day)}: not read` : `${wd(n.day)} ${md(n.day)}: ${money(cents)}`;
+      col.title = [first].concat(n.isTonight ? (n.tip || []).map((p) => `${p[0]}: ${money(p[1])}`) : Object.entries(n.parts || {}).filter((p) => p[1]).map((p) => `${PART_LABEL[p[0]] || p[0]}: ${money(p[1])}`)).join("\n");
+      if (n.isTonight) col.append(el("span", "dsb-tonight", "Tonight")); // B-2714 / B-2722: only tonight's own column
+      col.append(el("span", "dsb-amt", n.unknown ? "—" : short(cents).replace("$", "")), bar, // no "$" on the bar labels: "$3.2k" clipped at 390 px (B-2657 review)
         el("span", "dsb-day", md(n.day)));
       chart.append(col);
     });
@@ -104,6 +107,7 @@
     lg.append(a, b);
     c.append(lg);
     det.append(el("p", "cfm-note cfm-keep", [w.lastRequestText, w.accuracyText, w.basisText].filter(Boolean).join(" · ")));
+    if (w.aheadText) det.append(el("p", "cfm-note cfm-keep dsb-ahead", w.aheadText)); // B-2725: under the accuracy line (Main computes the words)
     c.append(det);
     return c;
   }
