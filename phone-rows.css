@@ -45,3 +45,11 @@
 .ops-lp-row .ops-lp-cb, .ops-lp-bulk .ops-lp-all { width: 22px; height: 22px; }
 .ops-lp-del, .ops-lp-bulk-go { color: var(--s-red); }
 .ops-lp-typed { display: grid; gap: 6px; }
+/* B-2733: the fix verdict on the phone's Price fixes card. */
+.ops-fix-verdict { overflow-wrap: anywhere; }
+.ops-fix-verdict .ops-verdict-word { font-weight: 800; }
+.ops-verdict-ok .ops-verdict-word { color: var(--s-green-ink); }
+.ops-verdict-bad .ops-verdict-word { color: var(--s-red-ink); }
+.ops-verdict-active .ops-verdict-word { color: var(--s-blue-ink); }
+.ops-verdict-unknown .ops-verdict-word { color: var(--s-yellow-ink); }
+.ops-fix-next { overflow-wrap: anywhere; }

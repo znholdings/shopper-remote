@@ -335,7 +335,8 @@
   function drawRepricingOff(box, v) {
     const n = v ? Number(v.count) || 0 : 0;
     const unk = v ? Number(v.unknown) || 0 : 0;
-    if (!v || (n < 1 && unk < 1)) return false;
+    const tn = v ? Number(v.turnedOnCount) || 0 : 0; // B-2732: what Shopper turned on today
+    if (!v || (n < 1 && unk < 1 && tn < 1)) return false;
     box.append(el("h3", "ai-h2", `Repricing off (${n})`));
     if (unk > 0) box.append(el("p", "muted small", `${unk} ${unk === 1 ? "listing" : "listings"} with stock could not be told (no repricing flag on the row)`));
     box.append(el("p", "muted small" + (v.ok ? "" : " warn-text"), `Stock anywhere (available, inbound, FC transfer, reserved) with Seller Snap repricing turned off · read ${ago(v.rowsAt || v.checkedAt)}${v.capped ? " (first 2,500 only)" : ""}${v.ok ? "" : ` · the latest check failed: ${v.error || "no answer"}`}`));
@@ -348,9 +349,20 @@
       const cell = (label, value) => { const c = el("div", "lhm-num"); c.append(el("div", "t-label", label), el("div", "lhm-v", value)); return c; };
       nums.append(cell("Stock", r.stage || String(r.qty)), cell("Min", m2(r.min)), cell("Max", m2(r.max)), cell("Listed", m2(r.listed)));
       row.append(nums);
+      if (r.why) row.append(el("div", "small warn-text", r.why)); // B-2732: why Shopper left it off
       list.append(row);
     }
     box.append(list);
+    if (tn > 0) { // B-2732: "Turned on today (N)" - Shopper turned these on and read each back from Seller Snap
+      box.append(el("h4", "ai-h2", `Turned on today (${tn})`));
+      const done = el("div", "lhm-list");
+      for (const r of (Array.isArray(v.turnedOn) ? v.turnedOn : []).slice(0, 20)) {
+        const row = el("div", "lhm-row");
+        row.append(el("div", "lhm-name", `${r.asin || r.sku || ""} ${r.title || ""}`.trim()), el("div", "small is-good", r.stage ? `on - ${r.stage}` : "on"));
+        done.append(row);
+      }
+      box.append(done);
+    }
     if (rows.length > SHOW_FIRST) box.append(more(roffAll, rows.length, () => { roffAll = !roffAll; lastKey = ""; render(data); }));
     if (n > rows.length) box.append(el("p", "muted small", `${n - rows.length} more on the laptop's Pricing page.`));
     if (typeof v.listingsUrl === "string" && /^https:\/\//.test(v.listingsUrl)) { // the address rides in the payload (this file names no site)

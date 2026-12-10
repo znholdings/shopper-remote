@@ -274,6 +274,13 @@
     for (const r of rows.slice(0, 20)) {
       const line = el("div", "ops-line ops-fix-row");
       line.appendChild(el("div", "", clip(r.title || r.asin || r.sku, 80)));
+      if (r.verdict && r.verdict.word) { // B-2733: the same verdict as the desktop card
+        const vd = el("div", "ops-fix-verdict ops-verdict-" + clip(r.verdict.tone, 10));
+        vd.appendChild(el("strong", "ops-verdict-word", clip(r.verdict.word, 12)));
+        vd.appendChild(document.createTextNode(" " + clip(r.verdict.why, 240)));
+        line.appendChild(vd);
+        line.appendChild(el("div", "small ops-fix-next", "What to do: " + clip(r.verdict.next, 200)));
+      }
       line.appendChild(el("div", "muted small", [clip(r.mode, 20), "start " + money(r.start), "target " + money(r.target), "floor " + money(r.floor), clip(r.state, 30)].join(" · ")));
       if (r.canDismiss === true) { // B-2325: a finished fix that owes nothing - Dismiss hides its card (nothing changes in Seller Snap / Amazon)
         const d = btn("Dismiss", "ops-fix-dismiss");

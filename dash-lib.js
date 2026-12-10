@@ -295,6 +295,19 @@ function buildDoNext(input = {}) {
   const ro = input.repricingOff || null;
   const roItems = ro && Array.isArray(ro.items) ? ro.items.filter(Boolean) : [];
   const roCount = ro ? Math.max(Math.floor(num(ro.count) || 0), roItems.length) : 0;
+  const roDone = ro ? Math.max(0, Math.floor(num(ro.turnedOnCount) || 0)) : 0; // B-2732: what Shopper turned on today
+  if (roCount < 1 && roDone > 0) {
+    // B-2732: nothing left off, but Shopper turned some on today - a quiet done-style line (low, no button; `done` keeps it out of the Needs-you inbox)
+    add({
+      id: "repricingOff",
+      severity: "low",
+      done: true,
+      title: `Shopper turned repricing on: ${plural(roDone, "listing")} today`,
+      short: `Shopper turned repricing on: ${plural(roDone, "listing")} today`,
+      detail: linesDetail((Array.isArray(ro.turnedOn) ? ro.turnedOn : []).filter(Boolean).map((it) => `${it.asin || ""} ${it.title || ""} (${it.stage || "turned on"})`.trim()), roDone, "Pricing") + ". Each one was confirmed by reading it back from Seller Snap.",
+      count: 0,
+    });
+  }
   if (roCount > 0) {
     add({
       id: "repricingOff",
@@ -1570,6 +1583,7 @@ const VERB_START = /^(Review|Answer|Add|Fix|Open|Check|Mark)\b/;
 function doNextVerb(row) {
   const label = String((row && row.go && row.go.label) || "").trim();
   const id = row && row.id;
+  if (row && row.done) return ""; // B-2732: a done-style line has no button
   if (id && Object.prototype.hasOwnProperty.call(BY_ID, id)) return BY_ID[id];
   if (id && VERB_IDS.has(id)) return label;
   if (!label) return "";
@@ -1820,7 +1834,7 @@ function detailRowsFor(row, input = {}) {
       break;
     case "repricingOff": // B-2215 (v2.0.178)
       out = ((input.repricingOff && input.repricingOff.items) || []).filter(Boolean).map((it) => line({
-        asin: it.asin, title: it.title, figures: [it.stage || plural(num(it.qty) || 0, "unit")], reason: "Has stock (anywhere), Seller Snap repricing is turned off", // B-2702
+        asin: it.asin, title: it.title, figures: [it.stage || plural(num(it.qty) || 0, "unit")], reason: it.why || "Has stock (anywhere), Seller Snap repricing is turned off", // B-2702; B-2732: the reason Shopper left it off (snoozed / no min price / Seller Snap refused)
       }));
       break;
     case "cogs":
@@ -1904,7 +1918,8 @@ function detailFooterFor(row, input = {}) {
       return (fee > 0 ? `Amazon's estimate for the next monthly charge: ${money2(fee)}. ` : "") + "Lower the price or send a removal - the list is on the Pricing page.";
     }
     case "stranded": return "No active listing - Amazon holds them but cannot sell them. Fix the listing or send a removal.";
-    case "repricingOff": return "Shopper changed nothing - turn repricing back on in Seller Snap.";
+    case "repricingOff": // B-2732: with auto turn-on, a row carries the reason Shopper left it off; no reason on any row = auto is off (the old words)
+      return ((input.repricingOff && input.repricingOff.items) || []).some((it) => it && it.why) ? "Shopper turns repricing back on by itself; these were skipped or refused - turn on in Seller Snap." : "Shopper changed nothing - turn repricing back on in Seller Snap.";
     case "cogs": return "Nothing changes until you say Yes on the Pricing page (COGS check tab).";
     case "voc": {
       const pcx = num((input.voc || {}).pcxBadCount);
@@ -2602,7 +2617,7 @@ function explodeRows(rows, input = {}) {
   const seen = new Set();
   const push = (it) => { if (it && !seen.has(it.id)) { seen.add(it.id); out.push(it); } };
   for (const row of Array.isArray(rows) ? rows : []) {
-    if (!row || !row.id || !typeKnown(row.id)) continue;
+    if (!row || !row.id || !typeKnown(row.id) || row.done) continue; // B-2732: a done-style line ("Shopper turned repricing on") needs nothing from him
     const target = (row.go && row.go.target) || "dashboard";
     const rowTitle = row.short || row.title;
     if (Array.isArray(row.notifs) && row.notifs.length) {

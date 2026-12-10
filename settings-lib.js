@@ -283,6 +283,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   S({ key: "shopperRepricingOffSettings", group: "pricing", label: "Repricing-off check", kind: "object", phone: [
     { path: "enabled", label: "Daily repricing-off check", kind: "bool" },
     { path: "time", label: "Check time (CT)", kind: "time" },
+    { path: "autoTurnOn", label: "Turn repricing back on by itself", kind: "bool" }, // B-2732
   ] }),
   // ---- Pipeline / email --------------------------------------------------
   S({ key: "shopperPipelineTransitWindowDays", group: "pipeline", label: "Transit window (days)", kind: "number", min: 7, max: 3650, step: 1, phone: true }),
