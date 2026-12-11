@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.265";
+const APP_BUILD = "v2.0.266";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -973,6 +973,7 @@ const QUEUE_STATUS_LABELS = {
   bought: "Bought",
   assumed_met: "Assumed met",
   confirmed_bought: "Bought (confirmed)",
+  set_part_bought: "Set part bought", // B-2746
   needs_confirmation: "Needs confirmation",
   not_bought: "Not bought",
   partial: "Partial",
@@ -1202,6 +1203,7 @@ function renderLines(lines, total, truncated, progress) {
         `${l.vacChip ? ` · <span class="vac-chip">${escapeHtml(l.vacChip)}</span>` : ""}` + // B-2179
         `${l.sheetRow ? ` · sheet ${escapeHtml(String(l.sheetRow))}` : ""}</div>` +
         progressBarsHtml(l, progress) +
+        `${l.setForm && l.setForm.waiting ? `<div class="l-meta">${escapeHtml(l.setForm.waiting)}</div>` : ""}` + // B-2746
         `${l.orderNumber ? `<div class="l-meta">order ${escapeHtml(l.orderNumber)}</div>` : ""}` +
         syncHtml(l) +
         `${l.sourceUrl ? `<div class="l-meta"><a class="l-src" href="${escapeHtml(l.sourceUrl)}" target="_blank" rel="noopener noreferrer">source</a></div>` : ""}` +
@@ -1247,14 +1249,14 @@ function renderLines(lines, total, truncated, progress) {
         nb.addEventListener("click", () => { toast("Checking the confirmation mail first (up to a minute)…"); sendCommand("markNotBought", { lineId: l.lineId, asin: l.asin }); });
         actions.appendChild(nb);
       } else actions.appendChild(lineBtn("Not bought", "markNotBought", { lineId: l.lineId, asin: l.asin }));
-    } else if (PHONE_MARKABLE_STATUSES.has(l.status)) {
+    } else if (PHONE_MARKABLE_STATUSES.has(l.status) || (l.setForm && l.setForm.reopen)) { // B-2746: + a Bought set line a part is still short on
       // B-1038 (v2.0.51): a stopped line Zach finished by hand (the laptop's
       // "Mark as bought" - e.g. a Walmart line that placed 2 of 3 orders, or a
       // confirmation whose sheet write failed) - the same form, starting with
       // the units still to buy.
       const markBtn = document.createElement("button");
       markBtn.className = "mini-btn";
-      markBtn.textContent = "Mark as bought...";
+      markBtn.textContent = l.setForm && l.setForm.reopen && !PHONE_MARKABLE_STATUSES.has(l.status) ? "Add the other part..." : "Mark as bought...";
       markBtn.addEventListener("click", () => openBoughtForm(row, l));
       actions.appendChild(markBtn);
     }
@@ -1319,7 +1321,7 @@ function renderLines(lines, total, truncated, progress) {
 // B-1038 (v2.0.51): stopped lines that get "Mark as bought..." (the laptop
 // shows it on every run line not already bought; a line still buying or not
 // started yet is left to the laptop, which stops it first).
-const PHONE_MARKABLE_STATUSES = new Set(["failed", "partial", "skipped_by_user", "out_of_stock", "not_attempted", "skipped_no_url", "needs_approval", "needs_cap_approval"]);
+const PHONE_MARKABLE_STATUSES = new Set(["failed", "partial", "skipped_by_user", "out_of_stock", "not_attempted", "skipped_no_url", "needs_approval", "needs_cap_approval", "set_part_bought"]); // B-2746: + set_part_bought
 // B-1038 (v2.0.51): it starts with the same numbers and title as the laptop's
 // Mark as bought form (B-1025) - the units still to buy and a pro-rata amount
 // when earlier orders exist (remote/mark-bought-lib.js = lib/mark-bought-prior.js).
@@ -1337,20 +1339,54 @@ function boughtFormStart(l) {
 function openBoughtForm(row, l) {
   if (row.querySelector(".bought-form")) return;
   const start = boughtFormStart(l);
+  // B-2746: a SET line records one part - which part, its pieces, the set math under it (l.setForm comes from the laptop).
+  const setView = l.setForm && Array.isArray(l.setForm.parts) && l.setForm.parts.length >= 2 ? l.setForm : null;
+  const MBL = self.ShopperMarkBought || null;
+  let setK = setView ? Number(setView.prePick) || 1 : 0;
+  // a line marked bought WHOLE before parts were tracked: which part that mark was (pre-picked: the store Shopper can't buy)
+  let wholeK = setView && setView.legacy && setView.carried > 0 ? Number(setView.wholePick) || setView.parts[setView.parts.length - 1].k : 0;
+  const partShort = (k) => { const p = setView && setView.parts.find((x) => x.k === k); return p ? Math.max(0, setView.target - p.bought - (wholeK && p.k === wholeK ? setView.carried : 0)) * p.pieces : 0; };
   const form = document.createElement("div");
   form.className = "bought-form";
   form.innerHTML =
     `<div class="bf-title">${escapeHtml(start.title)}</div>` +
+    (setView
+      ? `<div class="bf-set" role="radiogroup" aria-label="Which part of the set">` +
+        (wholeK ? `<label class="bf-set-whole">The earlier mark of ${setView.carried} was <select class="bf-whole">${setView.parts.map((p) => `<option value="${p.k}"${p.k === wholeK ? " selected" : ""}>${escapeHtml(MBL && MBL.partWord ? MBL.partWord(p) : `part ${p.k}`)}</option>`).join("")}</select></label>` : "") +
+        `<div class="bf-set-q">Which part did you buy?</div>` +
+        setView.parts.map((p) => `<label class="bf-set-choice"><input type="radio" name="bf-set-${escapeHtml(l.lineId)}" value="${p.k}"${p.k === setK ? " checked" : ""} /><span>${escapeHtml(MBL && MBL.partWord ? MBL.partWord(p).replace(/^part/, "Part") : `Part ${p.k}`)}<small>${p.pieces} piece(s) per set - ${p.bought} set(s)' worth on file</small></span></label>`).join("") +
+        `</div>`
+      : "") +
     `<input class="bf-order" placeholder="Order number" />` +
-    `<input class="bf-qty" type="number" min="1" placeholder="Qty" value="${start.qty}" />` +
-    `<input class="bf-amt" type="number" min="0" step="0.01" placeholder="Total $" value="${start.amount}" />`;
+    `<input class="bf-qty" type="number" min="1" placeholder="${setView ? "Pieces" : "Qty"}" value="${setView ? partShort(setK) || "" : start.qty}" />` +
+    `<input class="bf-amt" type="number" min="0" step="0.01" placeholder="Total $" value="${setView ? "" : start.amount}" />` +
+    (setView ? `<ul class="bf-set-math" aria-live="polite"></ul>` : "");
+  const drawSetMath = () => {
+    if (!setView || !MBL || !MBL.setPartMath) return;
+    const m = MBL.setPartMath(setView, setK, Number(form.querySelector(".bf-qty").value) || 0, wholeK || null);
+    form.querySelector(".bf-set-math").innerHTML = m.lines.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+  };
+  if (setView) {
+    for (const r of form.querySelectorAll(".bf-set-choice input")) {
+      r.addEventListener("change", () => {
+        setK = Number(r.value);
+        const q = form.querySelector(".bf-qty");
+        if (q.dataset.typed !== "1") q.value = partShort(setK) || "";
+        drawSetMath();
+      });
+    }
+    form.querySelector(".bf-qty").addEventListener("input", (e) => { e.target.dataset.typed = "1"; drawSetMath(); });
+    const wsel = form.querySelector(".bf-whole");
+    if (wsel) wsel.addEventListener("change", () => { wholeK = Number(wsel.value); const q = form.querySelector(".bf-qty"); if (q.dataset.typed !== "1") q.value = partShort(setK) || ""; drawSetMath(); });
+    drawSetMath();
+  }
   const confirm = document.createElement("button");
   confirm.className = "primary-btn mini-btn";
   confirm.textContent = "Confirm bought";
   confirm.addEventListener("click", () => {
     const qty = Number(form.querySelector(".bf-qty").value);
     const amt = Number(form.querySelector(".bf-amt").value);
-    if (!(qty > 0) || !(amt >= 0) || Number.isNaN(amt)) {
+    if (!(qty > 0) || !(amt >= 0) || Number.isNaN(amt) || (setView && form.querySelector(".bf-amt").value === "")) {
       toast("Quantity and total are required - they go straight into your spend totals.", true);
       return;
     }
@@ -1360,6 +1396,8 @@ function openBoughtForm(row, l) {
       orderNumber: form.querySelector(".bf-order").value.trim(),
       actualQty: qty,
       actualDollarAmount: amt,
+      ...(setView ? { setPartK: setK } : {}), // B-2746: which part (actualQty = that part's pieces)
+      ...(setView && wholeK ? { setWholeK: wholeK } : {}), // B-2746: which part an earlier whole mark was
     });
     form.remove();
   });

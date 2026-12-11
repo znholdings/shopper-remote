@@ -268,6 +268,17 @@ button { font: inherit; cursor: pointer; }
    the columns may shrink below an input's own width (no sideways scroll at 390). */
 .bought-form { grid-template-columns: minmax(0, 1fr) 70px 90px; }
 .bought-form .bf-title { grid-column: 1 / -1; min-width: 0; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+/* B-2746: the set-part picker + the set math (full width rows; no sideways scroll at 390) */
+.bought-form .bf-set, .bought-form .bf-set-math { grid-column: 1 / -1; min-width: 0; }
+.bf-set { display: flex; flex-direction: column; gap: 6px; }
+.bf-set-q { font-size: 12px; font-weight: 600; color: var(--muted); }
+.bf-set-choice { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; overflow-wrap: anywhere; min-width: 0; }
+.bought-form .bf-set-choice input { padding: 0; margin: 3px 0 0 0; flex: none; width: auto; }
+.bf-set-choice small { display: block; color: var(--muted); font-size: 12px; }
+.bf-set-math { list-style: none; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--s-n0); border: 1px solid var(--line); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.bf-set-math li + li { margin-top: 3px; }
+.bf-set-whole { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+.bought-form .bf-set-whole select { min-width: 0; max-width: 100%; font-size: 16px; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--s-n0); color: var(--text); }
 
 /* ------------------------------------------------------------ v2.93 */
 /* P-25: progress + the laptop's own narration. */

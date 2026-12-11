@@ -345,6 +345,7 @@ const BY_STATUS = {
   confirmed_bought: "success",
   assumed_met: "success",
   partial: "partial",
+  set_part_bought: "partial", // B-2746: some sets' worth is in, the rest is not
   out_of_stock: "outOfStock",
   failed: "failed",
   error: "failed",
