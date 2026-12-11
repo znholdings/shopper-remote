@@ -426,6 +426,145 @@
     if (checkShown) renderFinalRows(f, box, f.ok ? "bx-ok bx-final" : "warn-text bx-final");
   }
 
+  // ---- B-2743: fix cards, Accept all, Tell Claude, Details ----------------------------------------------------------------------
+  const tellText = {}; // what is typed in a card's Tell Claude box (a redraw keeps it)
+  const tellOpen = {};
+  function sendAnswers(b, answers) {
+    if (!Object.keys(answers).length) return;
+    R().sendCommand("boxesAnswer", { id: b.id, answers });
+  }
+  // one Tell Claude box: a text box (the keyboard's microphone dictates into it) + Send. key = the card it belongs to ("" = the bottom one).
+  function tellBox(b, key, label) {
+    const wrap = node("div", "bx-tell");
+    const ta2 = node("textarea", "bx-tell-text");
+    ta2.rows = 2;
+    ta2.setAttribute("aria-label", "Tell Claude what is wrong");
+    ta2.placeholder = "Say or type what is wrong, e.g. \"the 42 in G are the wrapped liners\". Tap the keyboard's microphone to dictate.";
+    ta2.value = tellText[key] || "";
+    ta2.addEventListener("input", () => { tellText[key] = ta2.value; });
+    const go2 = btn(label || "Send to Claude", "primary-btn bx-tell-send", () => {
+      const text = ta2.value.trim();
+      if (!text) { say("Type what is wrong first, then tap " + (label || "Send to Claude") + "."); return; }
+      go2.disabled = true;
+      tellText[key] = "";
+      tellOpen[key] = false;
+      say("Claude is fixing it…");
+      R().sendCommand("boxesTell", { id: b.id, text, source: "phone-stock" });
+    });
+    wrap.appendChild(ta2);
+    wrap.appendChild(go2);
+    return wrap;
+  }
+  function renderFixCards(b, box) {
+    const d = b.draft;
+    const cards = [...(d.questions || []), ...(d.fixes || [])];
+    if (!cards.length) return;
+    const qs = node("div", "bx-questions bx-fixes");
+    qs.appendChild(node("h4", null, cards.length + " thing" + (cards.length === 1 ? "" : "s") + " to look at"));
+    const allPicked = cards.every((q) => q.pick);
+    if (allPicked) {
+      qs.appendChild(node("p", "muted small", "Each one has Shopper's best guess picked."));
+      const acc = btn("Accept all suggestions", "primary-btn bx-accept-all", async () => {
+        const answers = {};
+        for (const q of cards) answers[q.id] = q.pick;
+        // a pick that puts units in a box adds to what ScanPower is told - say so first
+        // the amount rides at the end of the pick ("box:G:8"): how many units go into boxes that were not said for them
+        let adds = 0;
+        for (const q of cards) { const m = /^box:.+:(\d+)$/.exec(String(q.pick)); if (m) adds += Number(m[1]); }
+        if (adds && !(await confirmStill(b, "Accept all " + cards.length + " suggestions? " + adds + " unit" + (adds === 1 ? "" : "s") + " go into boxes that were not said for them."))) return;
+        acc.disabled = true;
+        sendAnswers(b, answers);
+      });
+      qs.appendChild(acc);
+    }
+    for (const q of cards) {
+      const fix = q.kind === "short" || q.kind === "over" || q.kind === "noqty";
+      const card = node("div", "line bx-fix bx-fix-" + q.kind);
+      card.appendChild(node("div", "bx-fix-text", q.text));
+      if (fix || (q.options && q.pick)) {
+        const opts = q.options || [];
+        const boxOpts = opts.filter((o) => String(o.value).indexOf("box:") === 0);
+        const row = node("div", "bx-row bx-fix-row");
+        for (const o of opts) {
+          if (boxOpts.indexOf(o) >= 0) continue;
+          const isPick = String(o.value) === String(q.pick);
+          row.appendChild(btn((isPick ? "✓ " : "") + o.label, (isPick ? "primary-btn" : "ghost-btn") + " bx-fix-opt" + (isPick ? " bx-pick" : ""), () => sendAnswers(b, { [q.id]: o.value })));
+        }
+        if (boxOpts.length) {
+          const sel = node("select", "bx-pick bx-fix-box");
+          sel.setAttribute("aria-label", "Put them in a box");
+          const o0 = node("option", null, "Put them in box…");
+          o0.value = "";
+          sel.appendChild(o0);
+          for (const o of boxOpts) { const op = node("option", null, o.label); op.value = o.value; sel.appendChild(op); }
+          if (String(q.pick).indexOf("box:") === 0) sel.value = q.pick;
+          sel.addEventListener("change", () => { picks[q.id] = sel.value; });
+          const use = btn(String(q.pick).indexOf("box:") === 0 ? "✓ Use this box" : "Use this box", (String(q.pick).indexOf("box:") === 0 ? "primary-btn bx-pick" : "ghost-btn") + " bx-fix-use", () => {
+            const v = sel.value || (String(q.pick).indexOf("box:") === 0 ? q.pick : "");
+            if (!v) { say("Pick a box first."); return; }
+            sendAnswers(b, { [q.id]: v });
+          });
+          row.appendChild(sel);
+          row.appendChild(use);
+        }
+        if (q.number) {
+          const num = node("input", "bx-fix-num");
+          num.type = "number";
+          num.inputMode = "numeric";
+          num.min = "1";
+          num.placeholder = "How many";
+          num.setAttribute("aria-label", "How many");
+          num.value = picks[q.id] && /^\d+$/.test(picks[q.id]) ? picks[q.id] : "";
+          num.addEventListener("input", () => { picks[q.id] = num.value; });
+          row.appendChild(num);
+          row.appendChild(btn("Use this number", "ghost-btn bx-fix-opt", () => { if (num.value) sendAnswers(b, { [q.id]: num.value }); }));
+        }
+        card.appendChild(row);
+      } else {
+        // size / weight / which product with no best guess: the plain pick list (a pick is saved with "Save answers")
+        let input;
+        if (q.options) {
+          input = node("select", "bx-pick");
+          const o0 = node("option", null, "Pick one…");
+          o0.value = "";
+          input.appendChild(o0);
+          for (const o of q.options) { const op = node("option", null, o.label); op.value = o.value; input.appendChild(op); }
+        } else {
+          input = node("input", null);
+          input.type = "number";
+          input.inputMode = "decimal";
+        }
+        input.value = picks[q.id] || q.pick || "";
+        input.addEventListener("change", () => { picks[q.id] = input.value; });
+        card.appendChild(input);
+        card.appendChild(btn("Save answer", "secondary-btn", () => { const v = picks[q.id] || input.value; if (v) sendAnswers(b, { [q.id]: v }); }));
+      }
+      const open = !!tellOpen[q.id];
+      const tb = btn("Tell Claude", "ghost-btn bx-tell-open", () => { tellOpen[q.id] = !tellOpen[q.id]; render({ boxes: last }); });
+      card.appendChild(tb);
+      if (open) card.appendChild(tellBox(b, q.id, "Send to Claude"));
+      qs.appendChild(card);
+    }
+    const tellAll = node("div", "bx-tell-all");
+    tellAll.appendChild(node("h4", null, "Tell Claude what's wrong"));
+    tellAll.appendChild(tellBox(b, "", "Tell Claude"));
+    qs.appendChild(tellAll);
+    box.appendChild(qs);
+  }
+  const RECHECK = /^Box \S+: Claude re-checked/;
+  // The raw problem list (nothing removed): what Shopper found, the notes, and what Claude re-checked - closed until opened.
+  function renderDetails(b, box) {
+    const d = b.draft;
+    // a problem with no card, and what Claude re-checked, are shown above the fold - the fold keeps the rest
+    const cardRaw = new Set(d.cardBlocking || []);
+    const lines = [...d.blocking.filter((t) => cardRaw.has(t)).map((t) => "⛔ " + t), ...d.flags.filter((t) => !RECHECK.test(t)).map((t) => "⚠ " + t), ...(d.notes || []).map((t) => "Note: " + t)];
+    if (!lines.length) return;
+    const det = node("details", "bx-details");
+    det.appendChild(node("summary", null, "Details (" + lines.length + ")"));
+    for (const t of lines) det.appendChild(node("p", t.indexOf("⛔") === 0 ? "error-text" : "warn-text", t));
+    box.appendChild(det);
+  }
+
   function renderDraft(b, box) {
     const d = b.draft;
     box.appendChild(node("div", "bx-head", (b.batch ? b.batch.name : "?") + " · Pack group " + (b.packGroup || "?")));
@@ -442,40 +581,13 @@
     renderCheck(b, box);
     if (b.pending) renderPending(b, box, true);
 
-    if (d.questions.length) {
-      const qs = node("div", "bx-questions");
-      qs.appendChild(node("h4", null, "Questions"));
-      for (const q of d.questions) {
-        const wrap = node("label", "p-field");
-        wrap.appendChild(node("span", null, q.text));
-        let input;
-        if (q.options) {
-          input = node("select", "bx-pick");
-          const o0 = node("option", null, "Pick one…");
-          o0.value = "";
-          input.appendChild(o0);
-          for (const o of q.options) { const op = node("option", null, o.label); op.value = o.value; input.appendChild(op); }
-        } else {
-          input = node("input", null);
-          input.type = "number";
-          input.inputMode = "decimal";
-        }
-        input.value = picks[q.id] || "";
-        input.addEventListener("change", () => { picks[q.id] = input.value; });
-        wrap.appendChild(input);
-        qs.appendChild(wrap);
-      }
-      qs.appendChild(btn("Save answers", "secondary-btn", () => {
-        const answers = {};
-        for (const q of d.questions) if (picks[q.id]) answers[q.id] = picks[q.id];
-        if (!Object.keys(answers).length) return;
-        R().sendCommand("boxesAnswer", { id: b.id, answers });
-      }));
-      box.appendChild(qs);
-    }
-    for (const t of d.blocking) box.appendChild(node("p", "error-text", "⛔ " + t));
-    for (const t of d.flags) box.appendChild(node("p", "warn-text", "⚠ " + t));
-    for (const t of d.notes || []) box.appendChild(node("p", "muted", "Note: " + t));
+    // B-2743: every leftover problem is ONE card with Shopper's best guess pre-picked; the raw list sits in a closed Details fold.
+    for (const t of d.flags) if (RECHECK.test(t)) box.appendChild(node("p", "warn-text bx-rechecked", "⚠ " + t)); // what Claude changed is never hidden
+    if (b.tellNote) box.appendChild(node("p", "muted bx-tell-note", b.tellNote));
+    renderFixCards(b, box);
+    const cardRaw = new Set(d.cardBlocking || []);
+    for (const t of d.blocking) if (!cardRaw.has(t)) box.appendChild(node("p", "error-text", "⛔ " + t)); // a problem with no card stays on show
+    renderDetails(b, box);
     const placed = d.totals.reduce((s, t) => s + t.placed, 0);
     const expected = d.totals.reduce((s, t) => s + t.expected, 0);
     // B-895: counts run across every box - the ones already in ScanPower too.
@@ -483,6 +595,8 @@
     const kept = mode === "append" && b.prior && b.prior.known ? b.prior.count : 0;
     const total = kept + d.boxes.length;
     box.appendChild(node("p", "muted bx-placed", placed + " of " + expected + " units placed · " + total + " boxes" + (kept ? " (" + kept + " in ScanPower + " + d.boxes.length + " new)" : "")));
+    // B-2743: shorts answered "not shipping" are an Upload line, not a problem
+    for (const f of d.fewer || []) box.appendChild(node("p", "muted bx-fewer", f.text));
 
     // v2.0.55 review (B-1089): words this phone has not got to the laptop yet
     // (for this batch) go first - Upload waits for them, and says so.
@@ -568,6 +682,8 @@
   }
 
   function render(p) {
+    // B-2744: Settings -> "Names Shopper learned" (remote/box-names-view.js) rides the same poll - it must draw even when this page has nothing to show.
+    if (self.ShopperBoxNames) { try { self.ShopperBoxNames.render(p); } catch (e) { /* one card must not blank the boxes */ } }
     if (!build()) return;
     const b = p ? p.boxes : null;
     last = b;
@@ -587,7 +703,7 @@
     if (b && phase !== "review") renderStaged(b, statusEl);
     if (!b || phase === "idle") return;
     if (phase === "reading" || phase === "uploading") {
-      statusEl.appendChild(node("p", "bx-working", (phase === "reading" ? "Reading boxes… " : "Uploading… ") + (b.step || "")));
+      statusEl.appendChild(node("p", "bx-working", (phase === "reading" ? (b.tell ? "Claude is fixing it… " : "Reading boxes… ") : "Uploading… ") + (b.step || "")));
       if (b.pending) renderPending(b, statusEl, false);
       return;
     }

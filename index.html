@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="phone-shell.css" /><!-- B-2068 (v2.0.158) -->
   <link rel="stylesheet" href="info-tip.css" /><!-- B-2069 (v2.0.158) -->
   <link rel="stylesheet" href="phone-rows.css" /><!-- B-2071/B-2072 (v2.0.158) -->
+  <link rel="stylesheet" href="pending-lines.css" /><!-- B-2739: the small "saving" dot on a tapped Buy list card -->
   <link rel="stylesheet" href="margin.css" /><!-- B-2397 (v2.0.210): Cash | Margin -->
   <link rel="stylesheet" href="r6-phone.css" /><!-- v2.0.158 R6: folds, dark inputs, arrival stripes, Books rules -->
   <link rel="stylesheet" href="buy-tabs.css" /><!-- B-2359 (v2.0.205): the Buy page tab bar -->
@@ -519,6 +520,7 @@
       <!-- B-1501 (v2.0.104): the shared Settings - the same values on both computers and here (remote/settings-view.js draws it). -->
       <div id="settingsPane" hidden>
         <div id="stgBody"></div>
+        <div id="stgBoxNamesHost"></div><!-- B-2744: remote/box-names-view.js (Boxes: names Shopper learned) -->
         <div id="stgActionsHost"></div><!-- B-1798: remote/settings-actions-view.js (Actions card) -->
       </div>
 
@@ -726,6 +728,8 @@
   <script src="date-input.js"></script>
   <!-- B-1321 (v2.0.79): the one press helper (same file as lib/press-feedback.js). -->
   <script src="press-feedback.js"></script>
+  <script src="relay-realtime.js"></script><!-- B-2740: the phone hears the computer's answer the moment it is written (polling stays as the safety net) -->
+  <script src="pending-lines.js"></script><!-- B-2739: a tapped Buy list line stays as tapped until the computer's state agrees -->
   <script src="parity.js"></script>
   <!-- B-1056 (v2.0.52): the House list's expiry date. expiry-lib.js is GENERATED from lib/expiry-date.js +
        lib/house-expiry.js (test/_expiry-bundle.mjs); house-expiry-view.js draws it. -->
@@ -751,6 +755,7 @@
   <!-- B-1501 (v2.0.104): the shared Settings screen. -->
   <script src="settings-lib.js"></script>
   <script src="settings-view.js"></script>
+  <script src="box-names-view.js"></script><!-- B-2744 -->
   <!-- B-1792 (v2.0.135): the new pages, then the action views that need ShopperRemote / ShopperManualPrint / ShopperPhonePages / REMOTE_LABELS. -->
   <script src="manual-buy-view.js"></script>
   <script src="blacklist-view.js"></script>

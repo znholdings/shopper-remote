@@ -889,6 +889,7 @@ body { background: var(--s-bg); color: var(--s-text); font-family: var(--s-font)
 .wz-row-sub { font-size: 12px; color: var(--s-text-muted); overflow-wrap: anywhere; }
 .wz-row-text { font-size: 17px; color: var(--s-text); overflow-wrap: anywhere; }
 .wz-row-q { font-size: 17px; font-weight: 700; color: var(--s-text); }
+.wz .wz-select { min-width: 0; max-width: 100%; font-size: 16px; padding: 8px 10px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); } /* B-2743: the pick list of every box / product */
 .wz-row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .wz-input { min-width: 0; width: 140px; max-width: 100%; font-size: 17px; padding: 8px 10px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); }
 .wz-dictate { display: grid; gap: 8px; }

@@ -96,7 +96,7 @@
             payload.value = v;
           } else if (payload.ask) {
             if (!v) {
-              hint.textContent = b.action === "date" ? "Type the date first, then tap the button again." : b.action === "bag" ? "Type the bag size first, then tap Other again." : "Type the number first, then tap No again.";
+              hint.textContent = b.action === "date" ? "Type the date first, then tap the button again." : b.action === "bag" ? "Type the bag size first, then tap Other again." : b.action === "boxTell" ? "Type what is wrong first, then tap Tell Claude again." : b.action === "boxAnswer" ? "Type the number first, then tap Use this number again." : "Type the number first, then tap No again.";
               hint.hidden = false;
               input.focus();
               return;
@@ -116,13 +116,20 @@
     if ((screen.rows || []).length) {
       var list = el("div", "wz-rows");
       screen.rows.forEach(function (r) {
-        var row = el("div", "wz-row" + (r.done ? " is-done" : ""));
+        var row = el("div", "wz-row" + (r.done ? " is-done" : "") + (r.card ? " wz-row-card" : ""));
         var head = el("div", "wz-row-head");
         head.append(el("div", "wz-row-title", r.title || ""));
         if (r.sub) head.append(el("div", "wz-row-sub", r.sub));
         row.append(head);
         if (r.text) row.append(el("div", "wz-row-text", r.text));
         if (r.question) row.append(el("div", "wz-row-q", r.question));
+        // B-2743: a closed fold (the raw problem list - nothing removed, just out of the way)
+        if (r.fold && r.fold.length) {
+          var fold = el("details", "wz-fold");
+          fold.append(el("summary", "wz-fold-sum", r.foldTitle || "Details (" + r.fold.length + ")"));
+          r.fold.forEach(function (t) { fold.append(el("p", "wz-row-text", t)); });
+          row.append(fold);
+        }
         var input = null;
         var acts = el("div", "wz-row-actions");
         if (r.ask && (r.actions || []).some(function (b) { return b.payload && (b.payload.ask || b.action === "issue"); })) {
@@ -132,6 +139,34 @@
         (r.actions || []).forEach(function (b) {
           acts.append(button(b, press(b, input), busy));
         });
+        // B-2743 (review): a long list of choices (every box, every product + "Leave it out") is a pick list with ALL of them
+        if (r.select && (r.select.options || []).length) {
+          var sel = el("select", "wz-select");
+          sel.setAttribute("aria-label", r.select.placeholder || "Pick one");
+          var o0 = el("option", null, r.select.placeholder || "Pick one...");
+          o0.value = "";
+          sel.append(o0);
+          r.select.options.forEach(function (o) { var op = el("option", null, o.label); op.value = o.value; sel.append(op); });
+          var useB = el("button", "wz-btn", r.select.button || "Use this one");
+          useB.type = "button";
+          useB.disabled = busy;
+          useB.addEventListener("click", function () {
+            if (!sel.value) { hint.textContent = "Pick one from the list first, then tap " + (r.select.button || "Use this one") + " again."; hint.hidden = false; sel.focus(); return; }
+            var pl = {};
+            for (var kk in r.select.payload || {}) pl[kk] = r.select.payload[kk];
+            pl.value = sel.value;
+            hint.hidden = true;
+            Array.prototype.forEach.call(host.querySelectorAll("button"), function (x) { x.disabled = true; });
+            Promise.resolve(send(r.select.action, pl)).catch(function () {}).then(function () {
+              Array.prototype.forEach.call(host.querySelectorAll("button"), function (x) { x.disabled = false; });
+            });
+          });
+          // before the "Use this number" / "Tell Claude" buttons
+          var at = (r.actions || []).findIndex(function (a) { return a.action === "boxTell" || (a.payload && a.payload.ask); });
+          var ref = at >= 0 ? acts.childNodes[at + (input ? 1 : 0)] : null;
+          acts.insertBefore(sel, ref || null);
+          acts.insertBefore(useB, ref || null);
+        }
         if (acts.childNodes.length) row.append(acts);
         list.append(row);
       });

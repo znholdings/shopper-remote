@@ -1,0 +1,7 @@
+/* remote/pending-lines.css - B-2739: the small "saving" dot on a Buy list card whose tap is still on its way to the computer.
+   The badge itself reads as normal (Approved · 24); only this dot shows it is not saved yet. */
+#buylistItems .bl-saving-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; animation: bl-saving-pulse 1s ease-in-out infinite; }
+#buylistItems .l-top > .bl-saving-dot { margin-left: auto; align-self: center; color: var(--s-n4, #6b7280); }
+#buylistItems .l-status + .bl-saving-dot { margin-left: auto; }
+@keyframes bl-saving-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #buylistItems .bl-saving-dot { animation: none; opacity: 0.8; } }

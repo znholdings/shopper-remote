@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.264";
+const APP_BUILD = "v2.0.265";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -134,6 +134,7 @@ async function token() {
 }
 
 function signOut() {
+  stopPhoneLive(); // B-2740
   session = null;
   store.del("shopper_session");
   store.del("shopper_device");
@@ -216,14 +217,15 @@ async function sendCommand(name, payload = {}, opts = {}) {
       role: "active",
     }],
   });
-  if (!res.ok) { if (!quiet) toast(`Could not send: ${res.reason}`, true); return null; }
+  // B-2739: the Buy list's own caller says "Couldn't approve <line> - not sent" (it knows the line); and there is no "Sent" toast for it.
+  if (!res.ok) { if (!quiet && name !== "buylistAction") toast(`Could not send: ${res.reason}`, true); return null; }
   const row = Array.isArray(res.json) ? res.json[0] : null;
   if (quiet) return row && row.id ? row.id : null;
   if (row && row.id) {
     inFlight.set(row.id, { name, at: Date.now(), targetId: payload && payload.targetId ? String(payload.targetId) : "" }); // B-1955: where a Start was asked to run
     renderInFlight();
   }
-  toast("Sent");
+  if (name !== "buylistAction") toast("Sent"); // B-2739: Approve is already on the card (with its saving dot) - no toast on top
   // Poll straight away so the effect shows without waiting a full tick.
   setTimeout(poll, 400);
   // v4.74: the row id, so remote/parity.js can wait for the laptop's answer
@@ -252,7 +254,9 @@ function waitFast() {
   // Only alongside the page's own poll loop (signed in and polling) - never on its own.
   if (waitFastTimer || !pollTimer) return;
   waitFastTimer = setInterval(() => {
-    if (!waiters.size || Date.now() - waitFastSince > WAIT_FAST_FOR_MS) {
+    // B-2740: a Buy list tap in flight is read every second too (nobody waitFor()s it, but its card is waiting on the answer)
+    const blWaiting = [...inFlight.values()].some((c) => c.name === "buylistAction");
+    if ((!waiters.size && !blWaiting) || Date.now() - waitFastSince > WAIT_FAST_FOR_MS) {
       clearInterval(waitFastTimer);
       waitFastTimer = null;
       return;
@@ -360,6 +364,10 @@ async function pollCommandOutcomes() {
     settleWaiter(row.id, row.status);
     const label = (REMOTE_LABELS[pending.name] || pending.name);
     const fmt = OUTCOME_LABEL[row.status];
+    if (pending.name === "buylistAction") { // B-2739: a Buy list tap is answered on its own card
+      buylistOutcome(row, pending);
+      if (row.status !== "done") continue;
+    }
     if (row.status === "done") {
       // B-1569 (v2.0.115): an approve that was saved but could not resume the
       // run says so - otherwise the phone looked like nothing happened.
@@ -494,11 +502,14 @@ els.runOnSelect.addEventListener("change", () => fillRunOn(lastPayload && lastPa
 
 // ------------------------------------------------------------- polling
 async function poll() {
+  lastPollAt = Date.now();
   refreshPhoneRegistry().catch(() => {});
   if (!session || !deviceId) return;
   const res = await sb(`device_state?device_id=eq.${encodeURIComponent(deviceId)}&select=payload,updated_at,device_name&limit=1`);
   if (res.ok && Array.isArray(res.json) && res.json[0]) {
     lastPayload = res.json[0].payload || null;
+    // B-2739: this row was published BEFORE the computer ran a just-tapped line - keep the tapped guess on top of it (display only).
+    if (globalThis.ShopperPendingLines) globalThis.ShopperPendingLines.applyTo(lastPayload);
     deviceName = res.json[0].device_name || deviceName;
     lastUpdatedAt = res.json[0].updated_at || lastUpdatedAt;
     renderPayload();
@@ -508,12 +519,38 @@ async function poll() {
   renderLiveness(lastPayload && lastPayload.liveness);
   // P-28. Same tick, so an outcome never lags the state it produced.
   await pollCommandOutcomes().catch(() => {});
+  sweepPendingLines(); // B-2739: taps that were never answered / never showed up in the computer's state
 }
+
+// B-2740: while the live link is up the page's own check slows to every 10 s (the link says when something changed); it stays the
+// safety net, and goes back to 3 s the moment the link drops. If the link never opens, nothing here changes.
+const LIVE_POLL_MS = 10 * 1000;
+let lastPollAt = 0;
+let phoneLive = null;
+function startPhoneLive() {
+  const RT = globalThis.ShopperRealtime;
+  if (!RT || !session || !deviceId) return;
+  if (phoneLive && phoneLive.deviceId() === String(deviceId)) return;
+  stopPhoneLive();
+  try {
+    phoneLive = RT.createPhoneLive({
+      url: CFG.url, anonKey: CFG.anonKey, deviceId, getToken: token,
+      onState: () => { poll().catch(() => {}); }, // the computer wrote its state
+      onCommand: (rec) => { if (inFlight.size && (!rec || !rec.id || inFlight.has(String(rec.id)))) pollCommandOutcomes().then(sweepPendingLines).catch(() => {}); }, // one of this phone's taps moved
+    });
+    phoneLive.start();
+  } catch (e) { phoneLive = null; }
+}
+function stopPhoneLive() { if (phoneLive) { try { phoneLive.stop(); } catch (e) { /* ignore */ } phoneLive = null; } }
 
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
   poll();
-  pollTimer = setInterval(poll, POLL_MS);
+  pollTimer = setInterval(() => {
+    if (phoneLive && phoneLive.isUp() && Date.now() - lastPollAt < LIVE_POLL_MS) return;
+    poll();
+  }, POLL_MS);
+  startPhoneLive();
 }
 
 // Plain-language names for the whitelist keys, used in outcome toasts and
@@ -534,6 +571,7 @@ const REMOTE_LABELS = {
   boxesRead: "Read boxes", boxesAnswer: "Save answers", boxesUpload: "Upload boxes", boxesClear: "Start over", boxesRemove: "Remove box",
   // B-1089 (v2.0.55)
   boxesSend: "Send box words", boxesDupe: "Box said twice", boxesSwitch: "Switch back", boxesRestore: "Restore boxes", boxesReread: "Re-read all words",
+  boxesTell: "Tell Claude", boxesNamesRemove: "Remove a name", boxesNamesLearn: "Learn names from past lists", // B-2743 / B-2744
   boxesUploadAnyway: "Upload boxes anyway", // B-1326 (v2.0.79)
   boxesUploadShort: "Upload boxes anyway (differs from the batch)", // B-1554 (v2.0.114)
   screenAsk: "Ask Claude", screenSummaryWrite: "Write the summary again",
@@ -1408,11 +1446,124 @@ function optBtn(label, asin, action, before) {
   return b;
 }
 
-function buylistAction(asin, action, extra = {}) {
+// B-2739: Approve is instant and stays put. The tap paints at once and registers a pending entry (remote/pending-lines.js) that keeps the
+// guess on top of every device_state published before the computer ran the tap, until the computer's own state agrees. A tap that does not
+// take is said on the card's own words (buylistOutcome / sweepPendingLines below).
+const BL_VERB = { approve: "approve", unapprove: "unapprove", conditional: "set the quantity of", block: "block", push: "push", promote: "promote" };
+const BL_PAST = { approve: "approved", unapprove: "unapproved", conditional: "changed", block: "blocked", push: "pushed", promote: "promoted" };
+function blShort(title, asin) {
+  const t = String(title || "").replace(/\s+/g, " ").trim() || String(asin || "");
+  return t.length > 40 ? t.slice(0, 39).trimEnd() + "\u2026" : t;
+}
+function mainComputerName() {
+  const main = phoneComputerRows.find((v) => String(v.id) === String(deviceId)) || phoneComputerRows.find((v) => v.role !== "viewer" && v.payout !== true);
+  return String((main && main.name) || "").trim() || "The main computer";
+}
+// Put the card back to what the computer last said (the guess is taken off), then read the real state at once.
+function unpaintLine(e) {
+  const item = lastPayload && lastPayload.buylist && Array.isArray(lastPayload.buylist.items) ? lastPayload.buylist.items.find((x) => x.asin === e.asin) : null;
+  if (item) {
+    if (e.real) { item.decision = e.real.decision; item.conditional = e.real.conditional; item.qty = e.real.qty; }
+    delete item.pendingLocal;
+    if (!isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist);
+  }
+  poll().catch(() => {});
+}
+function buylistOutcome(row, pending) {
+  const PL = globalThis.ShopperPendingLines;
+  const L = pending.line || {};
+  const ctx = { now: Date.now(), deviceId };
+  if (row.status === "done") {
+    // B-2740 (C): the computer's own answer carries the line - paint it now (before any new device_state), and the tap's entry stops guessing
+    const line = row.result && typeof row.result === "object" ? row.result.line : null;
+    if (line && typeof line === "object" && line.asin && PL && PL.confirm(row.id, line, ctx)) { paintAnswerLine(line); return; }
+    const r = PL ? PL.settle(row.id, "done", null, ctx) : null;
+    if (r && r.kind === "cleared" && r.entry.decision !== undefined) { // it ran on the OTHER computer: this card goes back to what this phone's own computer says
+      unpaintLine(r.entry);
+      const other = phoneComputerRows.find((v) => String(v.id) === String(r.entry.target));
+      const short = blShort(r.entry.title, r.entry.asin);
+      toast(`${BL_PAST[r.entry.action] ? BL_PAST[r.entry.action].charAt(0).toUpperCase() + BL_PAST[r.entry.action].slice(1) : "Done"} ${short} on ${(other && other.name) || "the other computer"} - shows here when ${mainComputerName()} is back`);
+    }
+    return;
+  }
+  const r = PL ? PL.settle(row.id, row.status, row.reason, ctx) : null;
+  if (r) unpaintLine(r.entry);
+  const verb = BL_VERB[L.action] || "change";
+  toast(`Didn't take: ${verb.charAt(0).toUpperCase() + verb.slice(1)} ${blShort(L.title, L.asin)} - ${String(row.reason || (row.status === "cancelled" ? "it was cancelled" : "no reason given")).slice(0, 200)}`, true);
+}
+// B-2740 (C): write the computer's answer for one line into the shown list and redraw (no dot: this is no longer a guess).
+function paintAnswerLine(line) {
+  const items = lastPayload && lastPayload.buylist && Array.isArray(lastPayload.buylist.items) ? lastPayload.buylist.items : null;
+  const item = items ? items.find((x) => x.asin === line.asin) : null;
+  if (!item) return;
+  item.decision = line.decision == null ? null : line.decision;
+  item.conditional = !!line.conditional;
+  if (line.qty != null && Number.isFinite(Number(line.qty))) item.qty = Number(line.qty);
+  delete item.pendingLocal;
+  if (!isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist);
+}
+// B-2739 review: 60 s without an answer. The row may STILL run later (up to the command's max age), so "not approved" is only said when the tap was
+// taken back (atomic pending -> cancelled, the same call Manual Print uses). A command the computer already claimed ("running") is slow, not silent:
+// it keeps waiting. Anything else is left to the outcome poll.
+async function resolveSilentTap(e) {
+  const PL = globalThis.ShopperPendingLines;
+  try {
+    if (!e.cmdId) { e.checking = false; e.at = Date.now(); return; } // the send has not come back yet: look again in 60 s
+    const took = await cancelPending(e.cmdId, "the phone gave up waiting (nothing answered in 60 s)");
+    if (PL.get(e.asin) !== e) return;
+    if (took) {
+      PL.clear(e.asin);
+      inFlight.delete(e.cmdId); // no second "no response" toast at the 5-minute timeout for this tap
+      settleWaiter(e.cmdId, "cancelled");
+      renderInFlight();
+      unpaintLine(e);
+      const short = blShort(e.title, e.asin);
+      toast(mainQuiet() ? offlineWords(`${short} not ${BL_PAST[e.action] || "changed"}.`) : `${mainComputerName()} didn't answer - ${short} not ${BL_PAST[e.action] || "changed"}.`, true);
+      return;
+    }
+    const row = await readCommand(e.cmdId);
+    if (PL.get(e.asin) !== e) return;
+    e.checking = false;
+    if (row && row.status && row.status !== "pending" && row.status !== "running") {
+      // the computer DID answer (the outcome poll never saw it - e.g. the tap was already dropped from inFlight): settle it exactly as the poll would
+      inFlight.delete(e.cmdId);
+      settleWaiter(e.cmdId, row.status);
+      renderInFlight();
+      buylistOutcome({ ...row, id: e.cmdId }, { name: "buylistAction", line: { asin: e.asin, action: e.action, title: e.title } });
+      return;
+    }
+    // slow (running), still pending, or the row could not be read (offline): look again later, never every poll. A row that cannot be read backs off 30 s, 60 s ... 4 min on top of the 60 s.
+    if (row && row.status === "running") e.at = Date.now();
+    else { e.misses = (e.misses || 0) + 1; e.at = Date.now() + Math.min(240000, 30000 * Math.pow(2, e.misses - 1)); }
+  } catch (err) {
+    e.checking = false;
+    e.misses = (e.misses || 0) + 1;
+    e.at = Date.now() + Math.min(240000, 30000 * Math.pow(2, e.misses - 1));
+  }
+}
+function sweepPendingLines() {
+  const PL = globalThis.ShopperPendingLines;
+  if (!PL || !PL.size()) return;
+  for (const ev of PL.sweep(Date.now())) {
+    const e = ev.entry;
+    if (ev.kind === "silent") { resolveSilentTap(e); continue; }
+    unpaintLine(e);
+    const short = blShort(e.title, e.asin);
+    toast(`Didn't take on the computer: ${BL_VERB[e.action] || "change"} ${short}. Press it again.`, true);
+  }
+}
+
+async function buylistAction(asin, action, extra = {}) {
+  const PL = globalThis.ShopperPendingLines;
+  let entry = null;
+  let title = "";
   if (lastPayload && lastPayload.buylist && Array.isArray(lastPayload.buylist.items)) {
     const item = lastPayload.buylist.items.find((x) => x.asin === asin);
     if (item) {
-      if (Object.prototype.hasOwnProperty.call(OPTIMISTIC_DECISION, action)) {
+      title = item.title || "";
+      const before = { decision: item.decision, conditional: item.conditional, qty: item.qty };
+      const has = Object.prototype.hasOwnProperty.call(OPTIMISTIC_DECISION, action);
+      if (has) {
         item.decision = OPTIMISTIC_DECISION[action];
         item.conditional = false;
       }
@@ -1422,10 +1573,25 @@ function buylistAction(asin, action, extra = {}) {
         item.qty = extra.qty;
       }
       item.pendingLocal = true;
+      if (PL) { // promote moves SECTION, not decision: no guess to keep (decision undefined) - the entry only follows the answer
+        const guessed = has || (action === "conditional" && typeof extra.qty === "number");
+        entry = PL.add(asin, { action, decision: guessed ? item.decision : undefined, conditional: item.conditional, qty: action === "conditional" ? extra.qty : undefined, at: Date.now(), before, title });
+        if (!guessed) delete item.pendingLocal;
+      }
       if (!isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist);
     }
   }
-  sendCommand("buylistAction", { asin, action, ...extra });
+  const target = commandTarget("buylistAction", { asin, action, ...extra });
+  const id = await sendCommand("buylistAction", { asin, action, ...extra });
+  if (!id) { // not sent: take the guess back off and say which line
+    if (entry && PL && PL.get(asin) === entry) { PL.clear(asin); unpaintLine(entry); }
+    toast(`Couldn't ${BL_VERB[action] || "change"} ${blShort(title, asin)} \u2014 not sent. Try again.`, true);
+    return;
+  }
+  if (entry && PL) PL.bind(entry, id, target);
+  const f = inFlight.get(id);
+  if (f) f.line = { asin, action, title };
+  waitFast(); // B-2740: its answer is read every second for the next 30 s
 }
 
 // P-49 (2026-09-09): "we need to be able to see and change that" (Prep
@@ -1877,7 +2043,9 @@ function buylistCard(i) {
   headText.className = "bl-headtext";
   // B-2072 (v2.0.158): no "adjusted list" tag; only past 3x goal / Old Meat and the decision.
   // B-2166 (v2.0.172): an approved card carries a solid dark-green badge with the quantity ("Approved (qty N)" when conditional); the decision text is not repeated in .l-status.
-  const okBadge = i.decision === "approved" ? `<span class="bl-ok-badge">${i.conditional ? `Approved (qty ${fmtQty(i.qty)})` : `Approved \u00b7 ${fmtQty(i.qty)}`}</span>` : "";
+  // B-2739: a tap on its way to the computer keeps the badge as it will be, with a small "saving" dot (no white / green swap)
+  const savingDot = i.pendingLocal ? `<span class="bl-saving-dot" role="img" aria-label="Saving" title="Saving"></span>` : "";
+  const okBadge = i.decision === "approved" ? `<span class="bl-ok-badge">${i.conditional ? `Approved (qty ${fmtQty(i.qty)})` : `Approved \u00b7 ${fmtQty(i.qty)}`}${savingDot}</span>` : savingDot;
   const statusText = [i.pastGoal ? "past 3\u00d7 goal" : i.section === "offbeat" ? "Old Meat" : "", (i.decision === "approved" ? "" : decisionSuffix(i)).replace(/^ \u00b7 /, "")].filter(Boolean).join(" \u00b7 ");
   headText.innerHTML =
     `<div class="l-top"><span class="l-asin">${escapeHtml(i.asin)}</span>` +
@@ -1905,7 +2073,7 @@ function buylistCard(i) {
     statCell("Buy qty", fmtQty(i.qty)) +
     (i.v3Cover != null ? statCell("Cover", fmtQty(i.v3Cover) + "d") : "") + // B-1717 (v2.0.126): Quantity v3 days of cover
     statCell("30d mgn", fmtPct(i.sb30MarginPct)) + // B-2106 (v2.0.164): Sellerboard's last 30 days (net profit / sales)
-    statCell("30d ROI", fmtPct(i.sb30RoiPct)) +
+    statCell("60d mgn", fmtPct(i.sb60MarginPct)) + // B-2741 (Zach 12/10): 60-day margin on the card in place of 30d ROI
     statCell("RP mgn", fmtPct(i.rpMarginPct));
   if (i.usualText) { // B-2610: expected vs what this listing usually lands at (never a quantity)
     const usualEl = document.createElement("div");
@@ -1928,7 +2096,7 @@ function buylistCard(i) {
     (i.v3Ordered != null ? statCell("Ordered", fmtQty(i.v3Ordered)) : "") + // B-1806 (v2.0.137): Shopper's own ordered-not-delivered
     statCell("Rank", Number.isFinite(i.rank) ? String(Math.round(i.rank)) : "-") + // B-1740 (v2.0.127)
     statCell("Unit cost", i.unitCost != null ? money(i.unitCost) : "-") +
-    statCell("60d mgn", fmtPct(i.sb60MarginPct)) + // B-2106
+    statCell("30d ROI", fmtPct(i.sb30RoiPct)) + // B-2741: moved here from the card
     statCell("60d ROI", fmtPct(i.sb60RoiPct)) +
     statCell("RP ROI", fmtPct(i.rpRoiPct)) +
     statCell("SB vel", fmtQty(i.sbVelocity)) +
