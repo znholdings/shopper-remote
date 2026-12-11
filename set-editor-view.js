@@ -37,9 +37,10 @@
     return { ok: true, result: res };
   }
 
-  function addRow(url, pieces, pack) {
-    if (el.rows.children.length >= MAX) return;
-    var n = el.rows.children.length + 1;
+  // B-2753 (n1211): the row builder takes its container, so the phone's Tracked Leads "Set listing" box uses the SAME rows (exposed as ShopperSetEditorPhone.rowsKit).
+  function addRowTo(rowsEl, addBtn, url, pieces, pack) {
+    if (!rowsEl || rowsEl.children.length >= MAX) return;
+    var n = rowsEl.children.length + 1;
     var row = mk("div", "sev-row");
     row.appendChild(mk("div", "sev-row-head", "Listing " + n + (n === 1 ? " (becomes the Main source)" : "")));
     var u = mk("input", "sev-url"); u.type = "url"; u.setAttribute("inputmode", "url"); u.placeholder = "https://... (one listing of the set)"; u.value = url || ""; u.setAttribute("aria-label", "Listing " + n + " link"); u.autocapitalize = "off"; u.spellcheck = false;
@@ -50,20 +51,28 @@
     var k = mk("input", "sev-pack"); k.type = "number"; k.min = "1"; k.step = "1"; k.inputMode = "numeric"; k.value = String(pack == null ? 1 : pack); l2.appendChild(k);
     nums.appendChild(l1); nums.appendChild(l2);
     row.appendChild(u); row.appendChild(nums);
-    el.rows.appendChild(row);
-    el.add.hidden = el.rows.children.length >= MAX;
+    rowsEl.appendChild(row);
+    if (addBtn) addBtn.hidden = rowsEl.children.length >= MAX;
   }
-  function fill(parts) {
-    el.rows.textContent = "";
-    (parts || []).slice(0, MAX).forEach(function (p) { addRow(p.url, p.pieces, p.packOnListing); });
-    el.add.hidden = el.rows.children.length >= MAX;
+  function fillTo(rowsEl, addBtn, parts) {
+    rowsEl.textContent = "";
+    (parts || []).slice(0, MAX).forEach(function (p) { addRowTo(rowsEl, addBtn, p.url, p.pieces, p.packOnListing); });
+    if (addBtn) addBtn.hidden = rowsEl.children.length >= MAX;
   }
-  function readParts() {
-    return Array.prototype.map.call(el.rows.children, function (r) {
+  function readFrom(rowsEl) {
+    return Array.prototype.map.call(rowsEl ? rowsEl.children : [], function (r) {
       var pk = parseInt(r.querySelector(".sev-pack").value, 10);
       return { url: r.querySelector(".sev-url").value.trim(), pieces: parseInt(r.querySelector(".sev-pieces").value, 10), packOnListing: Number.isInteger(pk) && pk >= 1 ? pk : 1 };
     });
   }
+  // "" when the rows can be sent, else the words (the laptop checks again)
+  function checkParts(parts) {
+    var bad = !parts || parts.length < 2 || parts.some(function (p) { return !/^https:\/\//i.test(p.url) || !Number.isInteger(p.pieces) || p.pieces < 1; });
+    return bad ? "A set needs at least 2 listings, each with an https link and a whole number of pieces (1 or more)." : "";
+  }
+  function addRow(url, pieces, pack) { addRowTo(el.rows, el.add, url, pieces, pack); }
+  function fill(parts) { fillTo(el.rows, el.add, parts); }
+  function readParts() { return readFrom(el.rows); }
   function say(t, bad) { el.state.textContent = t || ""; el.state.classList.toggle("sev-bad", !!bad); }
   function list(ul, items, cls) { ul.textContent = ""; items.forEach(function (t) { ul.appendChild(mk("li", cls || "", t)); }); ul.hidden = !items.length; }
 
@@ -140,9 +149,9 @@
     if (busy) return;
     var asin = el.asin.value.trim().toUpperCase();
     var parts = readParts();
-    var bad = parts.length < 2 || parts.some(function (p) { return !/^https:\/\//i.test(p.url) || !Number.isInteger(p.pieces) || p.pieces < 1; });
+    var bad = checkParts(parts);
     if (!/^[A-Z0-9]{10}$/.test(asin)) { say("Type the 10-character ASIN.", true); return; }
-    if (bad) { say("A set needs at least 2 listings, each with an https link and a whole number of pieces (1 or more).", true); return; }
+    if (bad) { say(bad, true); return; }
     busy = true; el.save.disabled = true; say("Saving the set and the Source Database row...");
     var r = await run("multiSourceSave", { asin: asin, parts: parts });
     busy = false; el.save.disabled = false;
@@ -189,5 +198,7 @@
   }
   function close() { if (sheet) sheet.hidden = true; seq++; }
 
-  root.ShopperSetEditorPhone = Object.freeze({ open: open, close: close });
+  // B-2753: the row kit for the Tracked Leads add box (the same rows, the same check; the styles load with the first use)
+  var rowsKit = Object.freeze({ MAX: MAX, addRow: addRowTo, fill: fillTo, read: readFrom, check: checkParts, ensureCss: ensureCss });
+  root.ShopperSetEditorPhone = Object.freeze({ open: open, close: close, rowsKit: rowsKit });
 })(self);

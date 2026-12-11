@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.266";
+const APP_BUILD = "v2.0.267";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -91,12 +91,22 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
 
+// B-2757: a long error (a refusal that says what to fix) stays 8 s, and a tap on the toast closes it at once.
+const TOAST_MS = 3500;
+const TOAST_LONG_ERROR_MS = 8000;
+function toastMs(text, isError) {
+  return isError && String(text || "").length > 80 ? TOAST_LONG_ERROR_MS : TOAST_MS;
+}
 function toast(text, isError) {
   els.toast.textContent = text;
   els.toast.hidden = false;
   els.toast.classList.toggle("error", !!isError);
+  if (!els.toast._tapCloses) {
+    els.toast._tapCloses = true;
+    els.toast.addEventListener("click", () => { clearTimeout(toast._t); els.toast.hidden = true; });
+  }
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => { els.toast.hidden = true; }, 3500);
+  toast._t = setTimeout(() => { els.toast.hidden = true; }, toastMs(text, isError));
 }
 
 const money = (n) => `$${(Number(n) || 0).toFixed(2)}`;
@@ -842,6 +852,7 @@ function renderPayload() {
   // the end-of-queue report sheet (remote/run-view.js).
   if (self.ShopperRunViewPhone) self.ShopperRunViewPhone.render(p);
   if (self.ShopperBuyTabs) self.ShopperBuyTabs.render(p); // B-2359 (v2.0.205): the Buy page tab bar on both tabs
+  if (self.ShopperAmazonTrialPhone) self.ShopperAmazonTrialPhone.render(p.amazonTrial, { send: sendCommand }); // B-2752: the Amazon trial card
   maybePlaySounds(p);
   renderBuylistGen(p.buylistGen);
   if (!isBeingEdited(els.buylistItems)) renderBuylist(p.buylist);
@@ -2872,7 +2883,7 @@ function maybePlaySounds(p) {
 // 30 minutes, where he had scrolled to) - remembered on THIS phone only
 // (localStorage through store, which is try/catch'd: private mode = default tab).
 const LAST_VIEW_KEY = "shopperLastView";
-const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home)
+const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home)
 const LAST_VIEW_SCROLL_MS = 30 * 60000;
 let currentTab = "run";
 let pendingScrollY = null;

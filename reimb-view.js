@@ -1,0 +1,336 @@
+// remote/reimb-view.js - B-2748: the phone's Money > Reimbursements - what Amazon owes. The SAME page as the laptop's reimb/reimb.html:
+// the band, the monthly bars, then the sections (Ready to file, Needs evidence, Waiting, Filed, Paid, Denied / missed, Not a claim) folding closed with
+// their counts (B-2658). The list comes from Main's stored list (payload `reimb`, lib/reimb-store.js phoneView). Two commands only, both through Main:
+// reimbRunNow (no payload) and reimbNotClaim ({ id, reason }). B-2749: + the switch "File claims automatically" (writes the shared Settings row and tells Main:
+// reimbFileToggle { on }), "File now" on a ready claim (asks once more: reimbFileNow { id }) and "Test form" (read-only: reimbFileTest { id }). Main files - after
+// the pre-file gate and the caps; the phone never touches Amazon. The filing line comes on the payload (reimb.file). textContent only.
+(function (root) {
+  "use strict";
+  var P = root.ShopperPhonePages;
+  var doc = root.document;
+  var pane = doc.getElementById("reimbPane");
+  if (!P || !pane) return;
+  var U = P.ui;
+  try { if (typeof REMOTE_LABELS !== "undefined") { REMOTE_LABELS.reimbRunNow = "Run the reimbursement finder"; REMOTE_LABELS.reimbNotClaim = "Mark a reimbursement Not a claim"; REMOTE_LABELS.reimbCasesCheck = "Check the reimbursement cases"; REMOTE_LABELS.reimbFileNow = "File a reimbursement claim"; REMOTE_LABELS.reimbFileTest = "Test the reimbursement claim form"; REMOTE_LABELS.reimbFileToggle = "File reimbursement claims automatically on / off"; REMOTE_LABELS.reimbGetReceipts = "Get the reimbursement receipts"; } } catch (e) { /* labels are cosmetic */ }
+
+  var SECTIONS = [["ready", "Ready to file"], ["needs_evidence", "Needs evidence"], ["paperwork_needed", "Paperwork to collect"], ["waiting", "Waiting for the window"], ["filed", "Filed"], ["paid", "Paid"], ["denied", "Denied / missed the deadline"], ["skipped_no_paperwork", "Skipped - no paperwork (under $50)"], ["dismissed", "Not a claim"]];
+  var FOLD_KEY = { ready: "ready", needs_evidence: "needs", paperwork_needed: "paperwork", skipped_no_paperwork: "skipped", waiting: "waiting", filed: "filed", paid: "paid", denied: "denied", dismissed: "dismissed" };
+  var REASONS = ["Not mine", "Amazon already paid it", "Amazon found it", "Other"];
+  var data = null;
+  var drawnKey = "";
+  var openId = "";
+  var want = null, wantAt = 0; // B-2749: a switch tap just made wins over an older payload for 2 minutes
+  var FILE_KEY = "shopperReimbFileAuto";
+  var CASE_STATE = { filed: "Waiting for Amazon", amazon_replied: "Amazon replied", answered: "Answered - waiting for Amazon", paid: "Paid", denied_final: "Denied for good" }; // B-2750
+  var OUTCOME = { filed: "Filed", unclear: "Submitted - case ID not read", stopped: "Stopped", ineligible: "Amazon says not eligible yet", tested: "Test form read" };
+
+  function el(tag, cls, text) { return U.el(tag, cls, text); }
+  function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function money(n) {
+    var v = Number(n);
+    if (n == null || !isFinite(v)) return "$?";
+    var a = Math.abs(v);
+    return (v < 0 ? "-$" : "$") + (a < 100 ? a.toFixed(2) : group(Math.round(a)));
+  }
+  function when(ms) { try { return new Date(ms).toLocaleString("en-US", { timeZone: "America/Chicago", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
+  function dayShow(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || "")); return m ? (+m[2]) + "/" + (+m[3]) : ""; }
+  function chicagoToday() { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return ""; } }
+  // days from today (the phone's own Central day) to a YYYY-MM-DD; null when none
+  function daysTo(d) {
+    var a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || "")), b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chicagoToday());
+    if (!a || !b) return null;
+    return Math.round((Date.UTC(+a[1], +a[2] - 1, +a[3]) - Date.UTC(+b[1], +b[2] - 1, +b[3])) / 86400000);
+  }
+  function tick(v) { return v === 1 ? "✓" : v === 0 ? "✗" : "?"; }
+
+  // ---- the band --------------------------------------------------------------------------------------------------------------------------------
+  function tile(label, value, sub, cls) {
+    var t = el("div", "rb-tile" + (cls ? " " + cls : ""));
+    t.appendChild(el("span", "rb-tile-l", label));
+    t.appendChild(el("b", "rb-tile-v", value));
+    if (sub) t.appendChild(el("span", "rb-tile-s", sub));
+    return t;
+  }
+  function band(b) {
+    var g = el("div", "rb-band");
+    g.setAttribute("aria-label", "Reimbursement summary");
+    var rm = b.recovered.month, ry = b.recovered.year;
+    g.appendChild(tile("Recovered", money((rm.auto || 0) + (rm.shopper || 0)), "this month · " + money((ry.auto || 0) + (ry.shopper || 0)) + " this year · Amazon alone " + money(ry.auto || 0) + ", Shopper " + money(ry.shopper || 0)));
+    g.appendChild(tile("Owed & claimable", money(b.owed.value), b.owed.count + " claim" + (b.owed.count === 1 ? "" : "s") + (b.owed.unpriced ? " · " + b.owed.unpriced + " without a cost" : ""), "rb-tile-good"));
+    if (b.paperwork && b.paperwork.count) g.appendChild(tile("Paperwork to collect", money(b.paperwork.value), b.paperwork.count + " claim" + (b.paperwork.count === 1 ? "" : "s") + " over $50 - no order on file", "rb-tile-red")); // B-2758
+    g.appendChild(tile("Waiting for window", money(b.waiting.value), b.waiting.count + " claim" + (b.waiting.count === 1 ? "" : "s")));
+    g.appendChild(tile("Filed / open", money(b.filed.value), b.filed.count + " claim" + (b.filed.count === 1 ? "" : "s")));
+    g.appendChild(tile("Denied", money(b.denied.value), b.denied.count + " claim" + (b.denied.count === 1 ? "" : "s")));
+    g.appendChild(tile("Expiring in 14 days", money(b.expiring.value), b.expiring.count + " claim" + (b.expiring.count === 1 ? "" : "s"), b.expiring.count ? "rb-tile-red" : ""));
+    g.appendChild(tile("Lost to deadline", money(b.lost.value), "this year · " + b.lost.count + " claim" + (b.lost.count === 1 ? "" : "s"), b.lost.count ? "rb-tile-red" : ""));
+    var cb = b.cases; // B-2750: success rate + dollars (report-confirmed only)
+    if (cb) {
+      g.appendChild(tile("Claims paid", cb.filed ? cb.paid + " of " + cb.filed : "none filed yet", cb.rate == null ? "the success rate shows once a claim is filed" : cb.rate + "% of filed claims paid", cb.rate != null && cb.rate >= 50 ? "rb-tile-good" : ""));
+      g.appendChild(tile("Recovered of claimed", money(cb.recovered) + " of " + money(cb.claimed), cb.dollarRate == null ? "report-confirmed money only" : cb.dollarRate + "% of the dollars claimed"));
+    }
+    g.appendChild(tile("What GETIDA would have charged", money(b.getida.value), "25% of the " + money(b.getida.of) + " Shopper's own claims recovered this year"));
+    return g;
+  }
+  // monthly recovered $: Amazon auto-paid (grey-blue) vs Shopper's claims (green) - a table-labelled SVG
+  function chart(rows) {
+    var max = 0;
+    rows.forEach(function (r) { max = Math.max(max, (r.auto || 0) + (r.shopper || 0)); });
+    var wrap = el("div", "rb-chart");
+    wrap.setAttribute("role", "img");
+    wrap.setAttribute("aria-label", "Recovered dollars per month: " + rows.map(function (r) { return r.label + " " + money((r.auto || 0) + (r.shopper || 0)); }).join(", "));
+    if (!max) { wrap.appendChild(el("p", "muted small", "No reimbursements in the last 9 months yet.")); return wrap; }
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = doc.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 300 96");
+    svg.setAttribute("class", "rb-svg");
+    var bw = 22, gap = 11, base = 76, top = 8;
+    rows.forEach(function (r, i) {
+      var x = 6 + i * (bw + gap), h1 = Math.round(((r.auto || 0) / max) * (base - top)), h2 = Math.round(((r.shopper || 0) / max) * (base - top));
+      var a = doc.createElementNS(NS, "rect"); a.setAttribute("x", x); a.setAttribute("y", base - h1); a.setAttribute("width", bw); a.setAttribute("height", h1); a.setAttribute("class", "rb-bar-auto"); svg.appendChild(a);
+      var s = doc.createElementNS(NS, "rect"); s.setAttribute("x", x); s.setAttribute("y", base - h1 - h2); s.setAttribute("width", bw); s.setAttribute("height", h2); s.setAttribute("class", "rb-bar-shop"); svg.appendChild(s);
+      var t = doc.createElementNS(NS, "text"); t.setAttribute("x", x + bw / 2); t.setAttribute("y", 90); t.setAttribute("text-anchor", "middle"); t.setAttribute("class", "rb-axis"); t.textContent = r.label; svg.appendChild(t);
+    });
+    wrap.appendChild(svg);
+    var lg = el("p", "rb-legend small");
+    lg.appendChild(el("span", "rb-key rb-key-auto", "Amazon paid on its own"));
+    lg.appendChild(el("span", "rb-key rb-key-shop", "Shopper's claims"));
+    wrap.appendChild(lg);
+    return wrap;
+  }
+
+  // ---- a claim row -----------------------------------------------------------------------------------------------------------------------------
+  function dueChip(r) {
+    var d = r.closes ? daysTo(r.closes) : null;
+    if (r.status === "paid" || r.status === "dismissed" || d == null) return null;
+    var cls = d < 0 ? "rb-chip rb-chip-red" : d <= 14 ? "rb-chip rb-chip-red" : "rb-chip";
+    return el("span", cls, d < 0 ? "deadline passed " + dayShow(r.closes) : d === 0 ? "closes today" : "closes in " + d + " d (" + dayShow(r.closes) + ")");
+  }
+  function card(r) {
+    var c = el("div", "rb-card rb-st-" + r.status);
+    c.setAttribute("data-id", r.id);
+    var top = el("button", "rb-top");
+    top.type = "button";
+    top.setAttribute("aria-expanded", openId === r.id ? "true" : "false");
+    var l1 = el("span", "rb-l1");
+    l1.appendChild(el("span", "rb-kind", r.kindWords));
+    l1.appendChild(el("b", "rb-val", r.value == null ? (r.partValue ? "≥ " + money(r.partValue) : "$ unknown") : money(r.value)));
+    top.appendChild(l1);
+    top.appendChild(el("span", "rb-title", r.title));
+    top.appendChild(el("span", "rb-ref", (r.ref || "") + " · " + r.units + " unit" + (r.units === 1 ? "" : "s")));
+    var chips = el("span", "rb-chips");
+    var due = dueChip(r);
+    if (due) chips.appendChild(due);
+    if (r.checklist) {
+      ["Ownership", "Delivery", "Name bridge"].forEach(function (n, i) {
+        var v = r.checklist[i];
+        chips.appendChild(el("span", "rb-chip rb-ck-" + (v === 1 ? "ok" : v === 0 ? "no" : "na"), tick(v) + " " + n));
+      });
+    }
+    top.appendChild(chips);
+    var cs = r.case; // B-2750: Amazon's last reply + what Shopper did, one line each, under the title
+    if (cs) {
+      var cl = el("span", "rb-case");
+      cl.appendChild(el("span", "rb-chip rb-case-" + cs.state, CASE_STATE[cs.state] || cs.state));
+      if (cs.reply && cs.reply.line) cl.appendChild(el("span", "rb-case-line", "Amazon: " + cs.reply.line));
+      if (cs.did) cl.appendChild(el("span", "rb-case-line rb-case-did", "Shopper: " + cs.did));
+      top.appendChild(cl);
+    }
+    top.addEventListener("click", function () { openId = openId === r.id ? "" : r.id; drawnKey = ""; draw(); });
+    c.appendChild(top);
+    if (openId === r.id) {
+      var d = el("div", "rb-detail");
+      d.appendChild(el("p", "rb-reason", r.reason || ""));
+      if (r.opens && r.status === "waiting") d.appendChild(el("p", "muted small", "Window opens " + dayShow(r.opens) + "."));
+      (r.missing || []).forEach(function (m) { d.appendChild(el("p", "rb-missing small", "Missing: " + m.what + (m.where ? " - get it at " + m.where : ""))); });
+      if (r.paid) d.appendChild(el("p", "muted small", "Amazon paid " + r.paid.units + " unit(s)" + (r.paid.amount ? " (" + money(r.paid.amount) + ")" : "") + (r.paid.at ? " on " + dayShow(r.paid.at) : "") + "."));
+      paperworkLines(d, r); // B-2758
+      proofLines(d, r);
+      fileRow(d, r); // B-2749
+      if (r.status === "ready" || r.status === "needs_evidence" || r.status === "waiting" || r.status === "paperwork_needed" || r.status === "skipped_no_paperwork") {
+        var sel = el("select", "rb-reason-pick");
+        REASONS.forEach(function (x) { var o = el("option", "", x); o.value = x; sel.appendChild(o); });
+        sel.setAttribute("aria-label", "Why it is not a claim");
+        var nb = el("button", "mini-btn rb-notclaim", "Not a claim");
+        nb.type = "button";
+        nb.addEventListener("click", function () {
+          U.send("reimbNotClaim", { id: r.id, reason: sel.value }, nb).then(function (res) { U.say(res, "Marked Not a claim - it leaves the list after Main saves it"); });
+        });
+        var row = el("div", "rb-actions");
+        row.appendChild(sel); row.appendChild(nb);
+        d.appendChild(row);
+      }
+      c.appendChild(d);
+    }
+    return c;
+  }
+  // ---- B-2758: paperwork to collect (the files themselves are added on the laptop page - the Optiplex keeps them) ----------------------------------------
+  function paperworkLines(d, r) {
+    var pw = r.paperwork;
+    if (!pw) return;
+    (pw.lines || []).forEach(function (l) { d.appendChild(el("p", "small rb-pw-line", (l.units || "") + " x " + (l.title || l.sku || "") + [l.asin && " ASIN " + l.asin, l.fnsku && " FNSKU " + l.fnsku].filter(Boolean).join(" ·"))); });
+    d.appendChild(el("p", "small rb-pw-line", "Likely store: " + ((pw.stores || []).join(" / ") || "not in the Source Database") + (pw.from && pw.to ? ". Search " + dayShow(pw.from) + " to " + dayShow(pw.to) + "." : "")));
+    if (r.status === "paperwork_needed") d.appendChild(el("p", "muted small", "Add the receipt files on the laptop page (Add receipt files) - the files are kept on the Optiplex."));
+  }
+  // Zach 12/11: the three proofs per order - the store's printable receipt, the order e-mail, the delivery confirmation (the files stay on Main)
+  function proofLines(d, r) {
+    (r.proofs || []).forEach(function (p) {
+      var yn = function (v) { return v === 1 ? "yes" : v === 0 ? "not yet" : "n/a"; };
+      d.appendChild(el("p", "small rb-proof-line", (p.store || "Store") + " " + p.order + " - receipt: " + yn(p.receipt) + " · e-mail: " + yn(p.email) + " · delivery: " + yn(p.delivery) + (p.hand ? " · checked by hand" : "")));
+    });
+  }
+  function receiptsLine(d) {
+    var rc = d.receipts, pw = d.paperwork;
+    if (!rc) return null;
+    var bits = ["Receipts: " + rc.saved + " of " + rc.total + " saved as files."];
+    if (pw) bits.push(pw.tabOk ? "The Paperwork to collect tab holds " + pw.rows + " row" + (pw.rows === 1 ? "" : "s") + "." : "The Paperwork to collect tab was not written" + (pw.tabWhy ? ": " + pw.tabWhy : "") + ".");
+    return el("p", "muted small rb-receipts-line", bits.join(" "));
+  }
+  // ---- B-2749: filing ------------------------------------------------------------------------------------------------------------------------
+  function fileOn() { var f = data && data.file; if (want != null && Date.now() - wantAt < 120000) return want; return f ? f.on !== false : true; }
+  function fileRow(d, r) {
+    if (r.status !== "ready" && r.status !== "needs_evidence") return;
+    var row = el("div", "rb-actions rb-file-row");
+    if (r.status === "ready") {
+      var fb = el("button", "primary-btn mini-btn rb-file-now", "File now");
+      fb.type = "button";
+      fb.disabled = !fileOn();
+      if (!fileOn()) fb.title = "Turn on File claims automatically first";
+      fb.addEventListener("click", function () {
+        U.confirmSend("File this claim with Amazon now? Main checks everything again first.", "reimbFileNow", { id: r.id }, fb, "Sent - Main files it after every check. You get a push if it stops.");
+      });
+      row.appendChild(fb);
+    }
+    var tb = el("button", "mini-btn rb-file-test", "Test form");
+    tb.type = "button";
+    tb.addEventListener("click", function () {
+      U.send("reimbFileTest", { id: r.id }, tb).then(function (res) { U.say(res, "Sent - Main opens the form, reads it and files nothing."); });
+    });
+    row.appendChild(tb);
+    d.appendChild(row);
+  }
+  async function setFile(on, box) {
+    want = on; wantAt = Date.now();
+    var saved = false;
+    try { var V = root.ShopperSettingsView; if (V && V.writeValue) saved = !!(await V.writeValue(FILE_KEY, on)); } catch (e) { saved = false; }
+    var r = await U.send("reimbFileToggle", { on: on }, box);
+    if (!saved && !r.ok) { want = null; U.toast("Not saved - " + (r.reason || "the phone could not reach Shopper") + ". Try again.", true); }
+    else U.toast(on ? "Filing on - the computers take it within a minute." : "Filing off - nothing is filed.", false);
+    drawnKey = ""; draw();
+  }
+  function fileLine(f) {
+    var wrap = el("div", "rb-file");
+    var lab = el("label", "rb-file-switch");
+    var box = doc.createElement("input");
+    box.type = "checkbox"; box.setAttribute("role", "switch"); box.checked = fileOn(); box.className = "rb-file-auto";
+    box.addEventListener("change", function () { setFile(!!box.checked, null); });
+    lab.appendChild(box);
+    lab.appendChild(el("span", "", "File claims automatically"));
+    wrap.appendChild(lab);
+    var bits = [];
+    if (!fileOn()) bits.push("Off - nothing is filed.");
+    else if (f) {
+      bits.push(f.today + " of " + f.cap + " filed today.");
+      if (f.pause) bits.push("Automatic filing paused until " + when(f.pause.until) + " after a stop.");
+      else if (!f.canNow && f.why) bits.push("Next filing" + (f.nextAt ? " from " + when(f.nextAt) : "") + ": " + f.why + ".");
+    }
+    if (f && f.running) bits.push(f.running.test ? "Testing a form now." : "Filing now.");
+    if (f && f.last) bits.push("Last: " + (f.last.outcome === "filed" ? "Filed - case " + f.last.caseId : (OUTCOME[f.last.outcome] || f.last.outcome) + " - " + f.last.why) + (f.last.test ? " (Test form)" : "") + ", " + when(f.last.at) + ".");
+    wrap.appendChild(el("p", "muted small rb-file-line", bits.join(" ")));
+    return wrap;
+  }
+  // B-2750: when the cases were last read, how, whether the Support API role is on
+  function casesLine(c) {
+    var bits = [];
+    if (c.running) bits.push("Main is reading them now.");
+    else if (c.at) bits.push("Last read " + when(c.at) + " via " + (c.via === "api" ? "the Support API" : c.via === "page" ? "the Case Log page" : "-") + (c.read ? ", " + c.read + " case" + (c.read === 1 ? "" : "s") : "") + (c.acted ? ", " + c.acted + " answered" : "") + ".");
+    else bits.push("Not read yet - Main reads them every 4 hours.");
+    bits.push(c.role === "yes" ? "Support API role on." : c.role === "no" ? "Support API role not on yet - reading the Case Log page." : "");
+    if (c.dayOne) bits.push("First read: " + c.dayOne.read + " cases, " + c.dayOne.matched + " matched.");
+    if (c.pause) bits.push("Off Seller Central's pages until " + when(c.pause.until) + ".");
+    if (c.error && !c.running) bits.push("Problem: " + c.error);
+    return el("p", "muted small rb-cases-line", "Cases: " + bits.filter(Boolean).join(" "));
+  }
+  function fold(key, title, rows, more) {
+    var s = el("div", "section dash-sec rb-sec");
+    s.setAttribute("data-rb", FOLD_KEY[key]);
+    s.appendChild(el("h3", "", title));
+    var lines = el("div", "lines rb-lines");
+    if (!rows.length) lines.appendChild(el("p", "muted small", "Nothing here."));
+    rows.forEach(function (r) { lines.appendChild(card(r)); });
+    if (more > 0) lines.appendChild(el("p", "muted small", "and " + more + " more (on the laptop page)"));
+    s.appendChild(lines);
+    return s;
+  }
+
+  // ---- the pane --------------------------------------------------------------------------------------------------------------------------------
+  function statusLine(d) {
+    var run = d.run || {};
+    if (run.state === "running") return "Running: " + (run.step || "starting") + (run.total ? " (" + (run.done || 0) + " of " + run.total + ")" : "");
+    if (run.state === "error") return (run.error || "The last run failed") + "";
+    return d.builtAt ? "As of " + when(d.builtAt) : "Not run yet";
+  }
+  function draw() {
+    var key = JSON.stringify([data, openId, want]);
+    if (key === drawnKey) return;
+    drawnKey = key;
+    pane.textContent = "";
+    var head = el("div", "rb-head");
+    var rn = el("button", "primary-btn mini-btn rb-run", "Run now");
+    rn.type = "button";
+    rn.addEventListener("click", function () {
+      U.send("reimbRunNow", {}, rn).then(function (r) { U.say(r, "Started - Main is reading Amazon. It shows here as it goes."); });
+    });
+    head.appendChild(rn);
+    var ck = el("button", "mini-btn rb-cases-btn", data && data.cases && data.cases.running ? "Checking..." : "Check cases"); // B-2750
+    ck.type = "button";
+    ck.disabled = !data || !data.has || !!(data.cases && data.cases.running);
+    ck.addEventListener("click", function () {
+      U.send("reimbCasesCheck", {}, ck).then(function (r) { U.say(r, "Started - Main is reading the filed cases. It answers each at most once, and only with File claims automatically on."); });
+    });
+    head.appendChild(ck);
+    var gr = el("button", "mini-btn rb-receipts-btn", "Get receipts"); // B-2758: Main looks up the missing receipt files (Gmail + the Walmart page)
+    gr.type = "button";
+    gr.disabled = !data || !data.has;
+    gr.addEventListener("click", function () {
+      U.send("reimbGetReceipts", {}, gr).then(function (r) { U.say(r, "Started - Main is getting the receipts. The count updates as it saves them."); });
+    });
+    head.appendChild(gr);
+    var st = el("p", "muted small rb-status" + (data && data.run && data.run.state === "error" ? " rb-error" : ""), !data ? "Not read yet - press Run now (Main reads Amazon; the first time takes several minutes)." : !data.has ? "Not run yet - Main fills this in on its own after the update, or press Run now." : statusLine(data));
+    head.appendChild(st);
+    pane.appendChild(head);
+    if (data) pane.appendChild(fileLine(data.file || null)); // B-2749
+    if (data && data.has && data.cases) pane.appendChild(casesLine(data.cases)); // B-2750
+    if (data && data.has && data.receipts) pane.appendChild(receiptsLine(data)); // B-2758
+    if (root.ShopperReimbCostLine) pane.appendChild(root.ShopperReimbCostLine(data && data.cost ? data.cost : null)); // B-2751: Amazon's cost line (remote/reimb-cost-view.js)
+    if (!data || !data.has) return;
+    if (data.run && data.run.state === "running") {
+      var pr = el("div", "rb-progress");
+      pr.setAttribute("role", "progressbar");
+      pr.setAttribute("aria-valuemin", "0"); pr.setAttribute("aria-valuemax", String(data.run.total || 9)); pr.setAttribute("aria-valuenow", String(data.run.done || 0));
+      var fill = el("span", "rb-progress-fill");
+      fill.style.width = Math.min(100, Math.round(((data.run.done || 0) / (data.run.total || 9)) * 100)) + "%";
+      pr.appendChild(fill);
+      pane.appendChild(pr);
+      if (data.run.log && data.run.log.length) pane.appendChild(el("p", "muted small", data.run.log[data.run.log.length - 1]));
+    }
+    Object.keys(data.sources || {}).forEach(function (k) {
+      var s = data.sources[k];
+      if (s && s.error) pane.appendChild(el("p", "rb-source-err small", "Could not read " + k + ": " + s.error + (s.fix ? " Fix: " + s.fix : "")));
+    });
+    pane.appendChild(band(data.band));
+    pane.appendChild(chart(data.chart || []));
+    SECTIONS.forEach(function (sx) { pane.appendChild(fold(sx[0], sx[1], (data.sections && data.sections[sx[0]]) || [], data.more ? data.more[sx[0]] : 0)); });
+    if (data.unknownReasons && data.unknownReasons.length) pane.appendChild(el("p", "muted small", "Amazon reason codes Shopper does not know yet (listed, not guessed): " + data.unknownReasons.map(function (u) { return u.reason + " x" + u.rows; }).join(", ")));
+  }
+
+  root.ShopperReimbRedraw = function () { drawnKey = ""; draw(); }; // B-2751
+  P.register("reimb", {
+    pane: pane,
+    shown: function () { drawnKey = ""; draw(); },
+    left: function () { openId = ""; },
+    render: function (p) {
+      data = p && p.reimb && typeof p.reimb === "object" ? p.reimb : null;
+      draw();
+    }
+  });
+})(self);

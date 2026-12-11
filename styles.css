@@ -256,7 +256,9 @@ button { font: inherit; cursor: pointer; }
 .d-state.bad { color: var(--bad); }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom));
-  background: var(--panel); border: 1px solid var(--line); padding: 9px 14px; border-radius: 999px; font-size: 13px; }
+  background: var(--panel); border: 1px solid var(--line); padding: 9px 14px; font-size: 13px;
+  /* B-2757: a long refusal (Mark as bought's store check) uses the screen's width and wraps in a rounded box - a one-line toast is still a pill */
+  width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; border-radius: 20px; overflow-wrap: anywhere; }
 .toast.error { border-color: var(--bad); color: var(--bad); }
 .install-hint { margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 12px; }
 

@@ -20,3 +20,10 @@
 .buy-add-panel > h3 { grid-column: 1 / -1; margin: 0; font-size: 14px; }
 .buy-add-panel > select, .buy-add-panel > button, .buy-add-panel > .buy-add-status { grid-column: 1 / -1; }
 .buy-add-panel input, .buy-add-panel select { padding: 10px; border-radius: 8px; border: 1px solid var(--s-line); background: var(--s-n0); color: var(--s-text); font-size: 16px; min-width: 0; }
+
+/* B-2752: the Amazon trial card on the Buy Queue (remote/amazon-trial-view.js) */
+.azt-card .azt-title { margin: 0 0 4px; font-size: 1rem; }
+.azt-card .azt-line, .azt-card .azt-offer { margin: 4px 0; font-weight: 600; overflow-wrap: anywhere; }
+.azt-card .azt-sub, .azt-card .azt-last, .azt-card .azt-note { margin: 4px 0; overflow-wrap: anywhere; }
+.azt-card .azt-switch { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.azt-card .azt-actions { flex-wrap: wrap; gap: 8px; }

@@ -38,6 +38,7 @@
     books: { tab: "books", id: "tabBooks", legacy: true },
     cashflow: { tab: "cashflow", id: "tabCashFlow", legacy: true },
     asinscore: { tab: "asinscore", id: "tabAsinScore" }, // B-2701: Money > ASIN Scorecard
+    reimb: { tab: "reimb", id: "tabReimb" }, // B-2748: Money > Reimbursements
     "setup#accounts": { tab: "settings", id: "tabSettings", legacy: true, post: "settings", hash: "accounts", label: "Computer settings" }, // B-2285 item 2b: ONE drawer row for the computer-level pages
     "setup#buying": { tab: "settings", id: "tabSettings_buying", post: "settings", hash: "buying" },
     "setup#pipeline": { tab: "settings", id: "tabSettings_pipeline", post: "settings", hash: "pipeline" },

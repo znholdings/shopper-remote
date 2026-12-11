@@ -248,6 +248,12 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   S({ key: "shopperRankV3Params", group: "buying", label: "Ranking v3", kind: "object" }),
   S({ key: "shopperAdjustedQtyParams", group: "buying", label: "Adjusted list", kind: "object" }),
   S({ key: "shopperAmazonBuyMode", group: "buying", label: "Amazon buy mode", kind: "enum", options: [["link", "Link only"], ["button", "Button"], ["auto_tab", "Auto tab"], ["full", "Full"]], phone: true }),
+  // B-2752: the Amazon trial - "let Shopper buy the next N Amazon lines by itself" (labelled as a bot; every money gate stays). { on, n } - OFF until
+  // Zach turns it on, N = 5. The trial turns itself off when the N are done or Amazon pushes back twice (lib/amazon-trial.js).
+  S({ key: "shopperAmazonTrialSetting", group: "buying", label: "Amazon trial", kind: "object", phone: [
+    { path: "on", label: "Amazon trial: let Shopper buy the next N Amazon lines by itself (labelled as a bot)", kind: "bool" },
+    { path: "n", label: "N - how many Amazon lines", kind: "number", min: 1, max: 20, step: 1, placeholder: "5", def: 5 },
+  ], note: "Shopper opens the Amazon tab itself and says it is a bot (Agent/Shopper). Approval, the safety cap, the saved card and the business account all still apply. If Amazon pushes back, that line stops and comes to you; twice and the trial turns itself off." }),
   S({ key: "shopperTargetFiller", group: "buying", label: "Target filler", kind: "object" }),
   S({ key: "shopperFollowTheBuy", group: "buying", label: "Follow the buy", kind: "bool", phone: true }),
   // B-2439 (v2.0.219): Buy pacing - how long the added human-pacing pauses are (lib/buy-pace.js). Medium = how Shopper has always bought; page-load waits never change.
@@ -317,6 +323,12 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   // (lib/auto-payout.js AUTO_PAYOUT_DEFAULT_ON - the only place the default lives). Synced, but NO generic Settings control: it is switched on
   // the Disbursement card (Cash Flow page + phone), which asks once more before turning it on. Off on any screen stops it before the next call.
   S({ key: "shopperAutoPayout", group: "books", label: "Automatic Amazon payout", kind: "object" }),
+  // B-2749: Money > Reimbursements - Shopper files the claims in Seller Central by itself (caps: 5 a day, 10 minutes apart, none 11 PM - 6 AM; Main only).
+  // On until Zach turns it off (Zach 12/11 "ship it on"); one tap here, on the Reimbursements page (laptop + phone) or the phone's Settings.
+  S({ key: "shopperReimbFileAuto", group: "books", label: "File reimbursement claims automatically", kind: "bool", def: true, phone: true, note: "Shopper files ready claims in Seller Central itself - at most 5 a day, 10 minutes apart, never 11 PM - 6 AM, never without proof of ownership. Off = nothing is filed." }),
+  // B-2751: Money > Reimbursements - Shopper keeps Amazon's "Manage Your Manufacturing Cost" equal to Sellerboard's cost (one upload a day with an invoice for every SKU; none 11 PM - 6 AM; Main only).
+  // On until Zach turns it off (Zach 12/11 "ship it on"); one tap on the Reimbursements page (laptop + phone) or the phone's Settings.
+  S({ key: "shopperReimbCostAuto", group: "books", label: "Keep Amazon's cost in sync", kind: "bool", def: true, phone: true, note: "Shopper copies Sellerboard's cost into Amazon's Manage Your Manufacturing Cost - one upload a day, every SKU with its invoice, never 11 PM - 6 AM. Off = nothing is uploaded, and the page is read only when you press Sync costs now." }),
   // ---- Labels: the policy is shared, the hardware stays with its computer ---
   S({ key: "shopperLabelSettings", group: "labels", label: "Labels", kind: "object",
     fields: ["enabled", "labelSource", "fallbackToShopper", "cut", "headerLabel", "numberLabels", "watchPrinter", "copiesCap", "triggers", "schedule", "quiet", "which"], phone: [

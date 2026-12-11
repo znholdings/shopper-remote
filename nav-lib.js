@@ -35,6 +35,7 @@
       { id: "books", label: "Books", path: "books/books.html", open: "SHOPPER_OPEN_BOOKS_TAB", quick: true },
       { id: "cashflow", label: "Cash Flow", path: "cashflow/cashflow.html", open: "SHOPPER_OPEN_CASHFLOW_TAB", quick: true },
       { id: "asinscore", label: "ASIN Scorecard", path: "asins/asins.html" }, // B-2701: the best 15 / worst 15 ASINs by a holistic score (no `quick`: opens by URL)
+      { id: "reimb", label: "Reimbursements", path: "reimb/reimb.html" }, // B-2748: what Amazon owes - claims, evidence packs (no `quick`: opens by URL)
     ] },
     { group: "settings", label: "Settings", icon: "setup", items: [
       // The Settings children share id "setup"; only the setup.html ones carry the open message (the others open by URL).

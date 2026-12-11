@@ -168,4 +168,12 @@
 .pg-ld-sizing-lot { padding-left: 10px; }
 /* B-2597 (rest): the origin pill on a Tracked Lead card that came from the new-source intake */
 .pg-origin { display: inline-block; max-width: 100%; background: var(--s-accent-bg); color: var(--s-accent); border-radius: var(--s-r-pill); padding: 0 8px; font-size: var(--s-t1); font-weight: 800; white-space: nowrap; }
+/* B-2753 (n1211): Tracked Leads - the "Set listing" box in Add a lead, and a set lead's chip + part lines */
+.pg-field.pg-ld-setbox { flex-direction: row; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+.pg-ld-setbox input { width: 22px; height: 22px; min-height: 0; flex: 0 0 auto; }
+.pg-ld-set { min-width: 0; }
+.pg-ld-set .sev-rows { margin-top: 4px; }
+.pg-ld-setlines { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.pg-ld-setlines a { color: var(--s-accent); }
+.pg-ld-setchip { justify-self: start; background: var(--s-accent-bg); color: var(--s-accent); border-radius: var(--s-r-pill); padding: 0 8px; font-size: var(--s-t1); font-weight: 800; }
 [hidden] { display: none !important; }

@@ -1,0 +1,80 @@
+/* remote/reimb.css - B-2748: the phone's Money > Reimbursements (band, bars, claim cards). Tokens only (--s-*). */
+#reimbPane { min-width: 0; }
+.rb-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.rb-status { margin: 0; min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+.rb-error, .rb-source-err { color: var(--s-red-ink); overflow-wrap: anywhere; }
+.rb-source-err { margin: 4px 0; }
+.rb-progress { height: 8px; border-radius: 999px; background: var(--s-n2); overflow: hidden; margin: 6px 0; }
+.rb-progress-fill { display: block; height: 100%; background: var(--s-blue); }
+.rb-band { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; min-width: 0; }
+.rb-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; background: var(--s-surface); border: 1px solid var(--s-line); border-radius: 10px; }
+.rb-tile-good { border-left: 4px solid var(--s-green); }
+.rb-tile-red { border-left: 4px solid var(--s-red); }
+.rb-tile-l { color: var(--s-text-muted); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.rb-tile-v { font-size: 18px; font-variant-numeric: tabular-nums; }
+.rb-tile-red .rb-tile-v { color: var(--s-red-ink); }
+.rb-tile-s { color: var(--s-text-muted); font-size: 11px; overflow-wrap: anywhere; }
+.rb-chart { margin: 8px 0 10px; min-width: 0; }
+.rb-svg { display: block; width: 100%; height: auto; max-height: 130px; }
+.rb-bar-auto { fill: var(--s-n4); }
+.rb-bar-shop { fill: var(--s-green); }
+.rb-axis { font: 600 8px system-ui, sans-serif; fill: var(--s-text-muted); }
+.rb-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 2px 0 0; color: var(--s-text-muted); }
+.rb-key::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.rb-key-auto::before { background: var(--s-n4); }
+.rb-key-shop::before { background: var(--s-green); }
+.rb-lines { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rb-card { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; min-width: 0; background: var(--s-surface); border: 1px solid var(--s-line); border-left: 4px solid var(--s-n4); border-radius: 10px; padding: 8px 10px; }
+.rb-st-ready { border-left-color: var(--s-green); }
+.rb-st-needs_evidence { border-left-color: var(--s-orange); }
+.rb-st-waiting { border-left-color: var(--s-blue); }
+.rb-top { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; font: inherit; color: var(--s-text); background: none; border: 0; padding: 0; cursor: pointer; min-width: 0; }
+.rb-l1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.rb-kind { font-size: 12px; font-weight: 700; color: var(--s-text-muted); }
+.rb-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rb-title { font-weight: 600; overflow-wrap: anywhere; }
+.rb-ref { color: var(--s-text-muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.rb-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.rb-chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--s-line); }
+.rb-chip-red { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red-soft); }
+.rb-ck-ok { background: var(--s-green-bg); color: var(--s-green-ink); border-color: var(--s-green-soft); }
+.rb-ck-no { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red-soft); }
+.rb-ck-na { color: var(--s-text-muted); }
+.rb-detail { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--s-line-soft); padding-top: 6px; min-width: 0; }
+.rb-detail p { margin: 0; overflow-wrap: anywhere; }
+.rb-missing { color: var(--s-orange-ink, var(--s-red-ink)); }
+.rb-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rb-reason-pick { min-width: 0; flex: 1 1 140px; font: inherit; }
+/* B-2749: filing */
+.rb-file { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; min-width: 0; }
+.rb-file-switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.rb-file-switch input { appearance: none; width: 36px; height: 22px; border-radius: 999px; background: var(--s-n3); position: relative; margin: 0; flex: none; cursor: pointer; }
+.rb-file-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--s-n0); transition: transform .15s; }
+.rb-file-switch input:checked { background: var(--s-accent); }
+.rb-file-switch input:checked::after { transform: translateX(14px); }
+.rb-file-line { margin: 0; overflow-wrap: anywhere; }
+.rb-file-row { margin-top: 2px; }
+/* B-2750: the case follow-up */
+.rb-case { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; min-width: 0; align-items: flex-start; }
+.rb-case .rb-chip { white-space: normal; }
+.rb-case-line { font-size: 12px; color: var(--s-text-2, var(--s-text-muted)); overflow-wrap: anywhere; text-align: left; }
+.rb-case-did { color: var(--s-text); font-weight: 600; }
+.rb-case-amazon_replied, .rb-case-denied_final { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red-soft); }
+.rb-case-paid { background: var(--s-green-bg); color: var(--s-green-ink); border-color: var(--s-green-soft); }
+.rb-cases-line { margin: 0 0 8px; overflow-wrap: anywhere; }
+.rb-cases-btn { margin-left: 8px; }
+/* B-2751: Amazon's cost line on the phone */
+.rb-cost-switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.rb-cost-switch input { appearance: none; width: 36px; height: 22px; border-radius: 999px; background: var(--s-n3); position: relative; margin: 0; flex: none; cursor: pointer; }
+.rb-cost-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--s-n0); transition: transform .15s; }
+.rb-cost-switch input:checked { background: var(--s-accent); }
+.rb-cost-switch input:checked::after { transform: translateX(14px); }
+.rb-cost { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; min-width: 0; }
+.rb-cost-line { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rb-cost-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rb-cost-more, .rb-cost-rej { margin: 0; overflow-wrap: anywhere; }
+/* B-2758: Get receipts, the receipts line, Paperwork to collect (the files are added on the laptop page) */
+.rb-receipts-line { margin: 0 0 8px; overflow-wrap: anywhere; }
+.rb-pw-line { margin: 2px 0; overflow-wrap: anywhere; }
+.rb-st-paperwork_needed { border-left-color: var(--s-red); }
+.rb-st-skipped_no_paperwork { border-left-color: var(--s-n4); }

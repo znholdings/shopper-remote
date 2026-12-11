@@ -267,6 +267,14 @@
     // Retailer Source: the retailer + its Source link first, the price-change line, then what Auto-find found when there is no link / a plan
     var s2 = sec("Retailer Source");
     var line = U.el("div", "pg-ld-source");
+    if (r.set) { // B-2753: a set lead - the chip, one line per part (each links to its page), Edit set
+      var sx = U.el("div", "pg-ld-setlines");
+      var chip = U.el("span", "pg-ld-setchip", "Set of " + r.set.n); chip.title = "2 or more store listings bought together make ONE Amazon unit"; sx.appendChild(chip);
+      (r.set.lines || []).forEach(function (t, i) { var u = r.set.urls && r.set.urls[i]; var d = U.el("div", "small"); if (u && /^https?:\/\//i.test(u)) d.appendChild(link(t, u)); else d.textContent = t; sx.appendChild(d); });
+      if (r.set.note) { var sn = U.el("div", "small pg-ld-warn", r.set.note); sn.setAttribute("data-nosearch", "1"); sx.appendChild(sn); }
+      if (root.ShopperSetEditorPhone) sx.appendChild(U.btn("Edit set", "mini-btn sev-edit-set", function () { root.ShopperSetEditorPhone.open(r.asin); }));
+      line.appendChild(sx);
+    } else
     if (r.url) { line.appendChild(U.el("b", "", r.retailer ? (SHOPNAME[r.retailer] || r.retailer) : "Store")); line.appendChild(link("Source", r.url)); } else line.appendChild(U.el("b", "muted", "No source yet"));
     s2.appendChild(line);
     var sc = srcChangeLine(r); if (sc) s2.appendChild(U.el("div", "muted small pg-ld-help", sc));
@@ -338,17 +346,49 @@
     return c;
   }
 
+  // B-2753 (n1211): the "Set listing" box. Ticked: the Source URL field hides and 2 to 4 rows (link, pieces per Amazon unit, pack on the listing) show - the SAME rows as the
+  // phone's set editor (remote/set-editor-view.js rowsKit). The box and its rows live in the page so a redraw (new data) does not wipe them.
+  var setBox = { on: false, rows: null, add: null };
+  function setKit() { return root.ShopperSetEditorPhone && root.ShopperSetEditorPhone.rowsKit ? root.ShopperSetEditorPhone.rowsKit : null; }
+  function setBlankRows() { var K = setKit(); if (!K || !setBox.rows) return; setBox.rows.textContent = ""; K.addRow(setBox.rows, setBox.add); K.addRow(setBox.rows, setBox.add); }
   function addBox() {
     var s = U.section("Add a lead");
     f.asin = U.input("text", { placeholder: "ASIN (B0...)", autocapitalize: "characters", maxlength: "10" });
     f.url = U.input("url", { placeholder: "Source URL (or leave empty - Shopper looks in the morning)" });
     f.cost = U.input("text", { placeholder: "Cost per item (optional)", inputmode: "decimal" });
     f.sale = U.input("text", { placeholder: "Desired Sale Price (optional)", inputmode: "decimal" }); // B-2135
-    s.appendChild(U.field("ASIN", f.asin)); s.appendChild(U.field("Source URL", f.url)); s.appendChild(U.field("Cost (only if the page can't be read)", f.cost)); s.appendChild(U.field("Desired Sale Price (optional)", f.sale));
+    var K0 = setKit();
+    s.appendChild(U.field("ASIN", f.asin));
+    var chk = U.input("checkbox", {}); chk.className = "pg-check"; chk.checked = !!(setBox.on && K0); chk.setAttribute("aria-label", "Set listing");
+    var chkL = U.el("label", "pg-field pg-ld-setbox"); chkL.title = "This ASIN is 2+ store listings bought together"; chkL.appendChild(chk); chkL.appendChild(doc.createTextNode(" Set listing"));
+    if (K0) s.appendChild(chkL);
+    var urlF = U.field("Source URL", f.url);
+    var setWrap = U.el("div", "pg-ld-set");
+    if (K0) {
+      K0.ensureCss();
+      if (!setBox.rows) { setBox.rows = U.el("div", "sev-rows"); setBox.add = U.el("button", "secondary-btn sev-add", "+ Add listing"); setBox.add.type = "button"; setBox.add.addEventListener("click", function () { var K = setKit(); if (K) K.addRow(setBox.rows, setBox.add); }); setBlankRows(); }
+      setWrap.appendChild(setBox.rows); setWrap.appendChild(setBox.add);
+      setWrap.appendChild(U.el("p", "muted small", "One row per listing: its link, how many pieces of it make ONE Amazon unit, and the pack on that listing (1 unless it is itself a multi-pack). Listing 1 is the lead's Main source."));
+    }
+    var costF = U.field(setBox.on && K0 ? "Cost per Amazon unit - the whole set (optional)" : "Cost (only if the page can't be read)", f.cost);
+    function show() { var on = !!(chk.checked && setKit()); setBox.on = on; urlF.hidden = on; setWrap.hidden = !on; var cl = costF.children && costF.children[0]; if (cl) cl.textContent = on ? "Cost per Amazon unit - the whole set (optional)" : "Cost (only if the page can't be read)"; f.cost.placeholder = on ? "Whole set per Amazon unit (optional)" : "Cost per item (optional)"; }
+    chk.addEventListener("change", show);
+    s.appendChild(urlF); s.appendChild(setWrap); s.appendChild(costF); s.appendChild(U.field("Desired Sale Price (optional)", f.sale));
+    show();
     var b = U.btn("+ Add lead", "primary-btn", function () {
       var a = f.asin.value.trim(), u = f.url.value.trim();
       if (!a) { U.toast("Type the ASIN.", true); return; }
-      U.send("leadsAdd", { asin: a, url: u, cost: f.cost.value.trim() || null, salePrice: f.sale.value.trim() || null, origin: "hand" }, b).then(function (res) { U.say(res, "Tracked"); if (res.ok) { f.asin.value = ""; f.url.value = ""; f.cost.value = ""; f.sale.value = ""; } });
+      var payload = { asin: a, url: u, cost: f.cost.value.trim() || null, salePrice: f.sale.value.trim() || null, origin: "hand" }, isSet = !!(setBox.on && setKit());
+      if (isSet) { // B-2753: the set rides in the command ("set" is on the closed onlyFields list); the laptop checks it all again before anything is saved
+        var K = setKit(), parts = K.read(setBox.rows), why = K.check(parts);
+        if (why) { U.toast(why, true); return; }
+        payload.url = parts[0].url; payload.set = { parts: parts };
+      }
+      U.send("leadsAdd", payload, b).then(function (res) {
+        var ans = res && res.result && typeof res.result === "object" ? res.result : null;
+        U.say(res, isSet ? (ans && ans.text) || "Tracked as a set" : "Tracked");
+        if (res.ok) { f.asin.value = ""; f.url.value = ""; f.cost.value = ""; f.sale.value = ""; if (isSet) { chk.checked = false; setBox.on = false; setBlankRows(); show(); } }
+      });
     });
     s.appendChild(b);
     return s;
