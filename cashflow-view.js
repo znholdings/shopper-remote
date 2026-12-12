@@ -182,7 +182,7 @@
     if (!m.payouts) { c.append(empty("No Sellerboard days yet.")); return { c }; }
     const box = chartBox("cfmPayouts");
     c.append(box, legend([["k3", "7 days"], ["k1", "14 days"], ["k2", "30 days"]]));
-    return { c, draw: () => C.drawChart(box, { days: tail(m.days), height: 220, lines: [{ values: tail(m.payouts.p7), cls: "s-mark-3", label: "7 days" }, { values: tail(m.payouts.p14), cls: "s-mark-1", label: "14 days" }, { values: tail(m.payouts.p30), cls: "s-mark-2", label: "30 days" }] }) };
+    return { c, draw: () => C.drawChart(box, { days: tail(m.days), height: 220, lines: [{ values: tail(m.payouts.p7), cls: "s-mark-3", label: "7 days" }, { values: tail(m.payouts.p14), cls: "s-mark-1", label: "14 days" }, { values: tail(m.payouts.p30), cls: "s-mark-2", label: "30 days" }], peaks: { line: 2, count: 3, minGap: 14 } }) }; // B-2762: #1 / #2 / #3 on the 30-day line
   }
 
   function buyCard(m) {

@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.268";
+const APP_BUILD = "v2.0.269";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -4078,9 +4078,15 @@ function glTap(node, fn) {
 }
 
 function glTile(t) {
-  const n = invNode("div", "dash-tile gl-tile gl-tone-" + (t.tone || "flat") + (t.id === "stock" || t.id === "plaid" ? " wide" : "") + (t.id === "sustain" ? " wide" : ""));
+  const n = invNode("div", "dash-tile gl-tile gl-tone-" + (t.tone || "flat") + (t.id === "stock" || t.id === "plaid" || t.id === "disburse" ? " wide" : "") + (t.id === "sustain" ? " wide" : ""));
   n.dataset.tile = t.id;
   n.appendChild(invNode("span", "t-label", t.label));
+  if (t.id === "disburse") { // B-2761: tonight's payout big + the next nights as bars; the tile opens the Cash tab
+    const box = invNode("div", "gl-dsb");
+    if (self.ShopperDsbMini) self.ShopperDsbMini.render(box, t.mini);
+    n.appendChild(box);
+    return glTap(n, () => glGo(t.target));
+  }
   // B-944 (v2.0.36): the Bank Balances box - its three rows instead of one big number.
   if (!(Array.isArray(t.rows) && t.value === "")) n.appendChild(invNode("b", "gl-num", t.value));
   if (Array.isArray(t.rows)) {
@@ -4263,6 +4269,7 @@ function renderDashboard(d, p) {
     bank: d.spend.bankBalance,
     bankAsOf: d.spend.bankAsOf, // B-1854: "as of" under the Virtual Bank figure
     plaid: ex.plaid || null,
+    disburseMini: ex.disburse && ex.disburse.mini ? ex.disburse.mini : null, // B-2761: the small Disbursement card (replaces the Bank Balances tile)
     now: Date.now(),
     stranded: ex.stranded || null,
     cash: ex.cash || null,

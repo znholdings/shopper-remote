@@ -31,12 +31,19 @@
   let pending = null; // { base, at, warn, timer }
   let last = { body: null, m: null };
   const readAtOf = (d) => (d && Number.isFinite(Number(d.readAt)) ? Number(d.readAt) : 0);
-  function remount() { if (last.body) mount(last.body, last.m); }
-  async function readNow() {
+  const subs = []; // B-2761: the Home's small card follows the same Read now state
+  function remount() { if (last.body) mount(last.body, last.m); subs.forEach((f) => { try { f(); } catch (e) { /* display only */ } }); }
+  // B-2761: what the Read now button should say for a card whose stored read is `readAt` (the new read landing ends it).
+  function pendingFor(readAt) {
+    if (pending && (Number.isFinite(Number(readAt)) ? Number(readAt) : 0) !== pending.base) { clearTimeout(pending.timer); pending = null; }
+    return { reading: !!(pending && !pending.warn), warn: pending ? pending.warn : "" };
+  }
+  const baseOf = (b) => (b != null && Number.isFinite(Number(b)) ? Number(b) : readAtOf(last.m && last.m.disbursement));
+  async function readNow(baseReadAt) {
     const R = self.ShopperRemote;
     if (!R || !R.sendCommand || (pending && !pending.warn)) return;
-    if (R.laptopOnline && !R.laptopOnline()) { pending = { base: readAtOf(last.m && last.m.disbursement), at: Date.now(), warn: (self.ShopperOfflineWords ? self.ShopperOfflineWords.say("nothing was sent.") : "The main computer hasn't checked in - nothing was sent.") }; remount(); return; }
-    pending = { base: readAtOf(last.m && last.m.disbursement), at: Date.now(), warn: "", timer: null };
+    if (R.laptopOnline && !R.laptopOnline()) { pending = { base: baseOf(baseReadAt), at: Date.now(), warn: (self.ShopperOfflineWords ? self.ShopperOfflineWords.say("nothing was sent.") : "The main computer hasn't checked in - nothing was sent.") }; remount(); return; }
+    pending = { base: baseOf(baseReadAt), at: Date.now(), warn: "", timer: null };
     const mine = pending;
     remount();
     mine.timer = setTimeout(() => { if (pending === mine) { mine.warn = "No answer from the main computer yet"; mine.timer = null; remount(); } }, READ_NOW_WAIT_MS);
@@ -123,5 +130,5 @@
     for (const b of body.querySelectorAll(".cfm-tabs button")) if (b.textContent === "Est. payout") b.textContent = "Est. payout (sale day)";
     for (const h of body.querySelectorAll(".cfm-h")) if (h.textContent === "Payouts: 7 / 14 / 30 days") h.textContent = "Estimated payouts: 7 / 14 / 30 days";
   }
-  self.ShopperDisbursementView = { mount };
+  self.ShopperDisbursementView = { mount, readNow, pendingFor, onChange: (f) => { subs.push(f); } };
 })();

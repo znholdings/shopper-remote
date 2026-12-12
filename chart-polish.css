@@ -124,3 +124,12 @@ svg.s-chart:not(.s-chart-static) .s-bar-wrap.neg { transform-origin: top; }
 :root[data-theme="retro"] svg.s-chart .s-tip-head { font-family: var(--s-pixel, var(--s-mono)); font-weight: 400; }
 :root[data-theme="retro"] .ai-tip { border-radius: 0; border: 2px solid var(--s-text); box-shadow: none; }
 :root[data-theme="retro"] svg.s-chart .s-bar-cap { stroke-linecap: butt; }
+
+/* ---- B-2762: #1 / #2 / #3 peak badges (lib/s-chart-peaks.js): a ringed dot on the point, a pill above it. #1 filled in the accent, #2 / #3 outlined. ---- */
+svg.s-chart .s-peak-dot { stroke: var(--s-accent, var(--s-violet)); stroke-width: 2; fill: var(--s-surface); }
+svg.s-chart .s-peak-dot-1 { fill: var(--s-accent, var(--s-violet)); stroke: var(--s-surface); }
+svg.s-chart .s-peak-pill { fill: var(--s-surface); stroke: var(--s-accent, var(--s-violet)); stroke-width: 1.5; }
+svg.s-chart .s-peak-pill-1 { fill: var(--s-accent, var(--s-violet)); }
+svg.s-chart .s-peak-text { fill: var(--s-accent, var(--s-violet)); font-size: 10px; font-weight: 800; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; pointer-events: none; }
+svg.s-chart .s-peak-text-1 { fill: var(--s-on-accent, #fff); }
+:root[data-theme="retro"] svg.s-chart .s-peak-pill { rx: 0; }

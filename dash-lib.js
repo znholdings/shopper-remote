@@ -774,7 +774,8 @@ function buildTiles(input = {}) {
     target: "bank",
   });
 
-  out.push(plaidTile(i.plaid || null, num(i.now) || null));
+  // B-2761: the Bank Balances tile makes room for the small Disbursement card (tonight's payout). i.disburseMini = lib/disbursement-mini.js dsbMini() (built by the page / Main); plaidTile stays exported - the balances live on Settings -> Accounts and the phone Bank tab.
+  out.push({ id: "disburse", label: "Disbursement", target: "cashflow", value: "", wide: true, mini: i.disburseMini || null });
 
   // Cash in the next 30 days: the payout forecast; until the Cash Flow
   // summary carries it (one built before v2.0.18 does not), the sales
@@ -1534,7 +1535,7 @@ function dailyOverview(input = {}) {
     title: "Cash",
     rows: bank.concat([
       { label: "Virtual Bank", value: vb == null ? NR : money2(vb), dir: vb != null && vb < 0 ? "down" : "flat" },
-    ], i.disburse && i.disburse.value ? [{ label: "Disburse tonight", value: String(i.disburse.value), sub: i.disburse.sub ? String(i.disburse.sub) : "after 7 PM", dir: "flat" }] : [], po.rows, [ // B-2657: the phone Home's "Disburse tonight: $X" (Main's forecast), beside the payout rows
+    ], po.rows, [ // B-2761: tonight's disbursement now has its own small card on Home (it was a row here, B-2657)
       { label: "Est. Amazon payout yesterday", value: payY == null ? NR : money2(payY) },
       { label: "Amazon payout, next 30 days", value: pay ? money0(pay.total) : NR, sub: pay ? `projected · ${money0(pay.low)} to ${money0(pay.high)}` : "" },
     ]),
@@ -2559,11 +2560,13 @@ function booksNeedsItem(glance, now = Date.now()) {
 // that still sells is "an error to fix"; a listing whose only issues are another marketplace's ("Automatic Translation Failed
 // from US to [DE]") is NOT an item at all (the Pricing page lists it quietly under Other marketplaces). `kind` + `reason` ride on
 // the item so the Do next row can count the two kinds apart.
-function listingIssueItems(glance, now = Date.now()) {
+// B-2764: priceFixed = the Listing problems "Price fixed - another error left" rows (lib/listing-problems-fixes.js lpFixRows) - each is one
+// more BLOCKED listing in the Do next count (a SKU Amazon's own read already lists is not counted twice).
+function listingIssueItems(glance, now = Date.now(), priceFixed = []) {
   const g = glance && glance.known ? glance : null;
-  if (!g) return [];
   const out = [];
-  for (const l of (g.items || []).filter((x) => x && x.sku)) {
+  const seen = new Set();
+  for (const l of ((g && g.items) || []).filter((x) => x && x.sku)) {
     const c = classifyListing(l);
     if (c.kind === "other") continue;
     const reason = c.reasons.join(", ").slice(0, 120);
@@ -2578,6 +2581,23 @@ function listingIssueItems(glance, now = Date.now()) {
     });
     it.kind = c.kind;
     it.reasons = c.reasons;
+    seen.add(str(l.sku));
+    out.push(it);
+  }
+  for (const r of Array.isArray(priceFixed) ? priceFixed : []) {
+    if (!r || !r.sku || seen.has(str(r.sku))) continue;
+    seen.add(str(r.sku));
+    const name = str(r.title || r.asin || r.sku).slice(0, 100);
+    const it = mk("listingIssue", r.sku, {
+      severity: "high",
+      title: `${name} - price fixed, Amazon blocks it for another reason`,
+      text: str(r.message || "Amazon reports another error on this listing.").slice(0, 600),
+      count: 1,
+      target: "belowmin",
+      rowTitle: LISTING_KIND_LABEL.blocked,
+    });
+    it.kind = "blocked";
+    it.reasons = ["price fixed - another error left"];
     out.push(it);
   }
   return out;

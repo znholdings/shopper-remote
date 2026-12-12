@@ -160,13 +160,29 @@
   // B-2217 (v2.0.178): Listing problems - the laptop Pricing page's section (lib/listing-problems-view.js), read-only here:
   // blocked first (Amazon says not buyable on Amazon.com), then errors on listings that still sell. Each row: product, ASIN / SKU,
   // units, the reason in words, Amazon's message in full, and "Fix in Seller Central". Dismiss / snooze is on the laptop.
+  // B-2764: Restore min/max (the laptop reads Seller Snap first and writes only while it still shows the fix's figures) or Dismiss.
+  function fixBtns(line, r, own) {
+    const f = obj(r.fix);
+    const sku = clip(r.sku, 60);
+    if (f.restore) {
+      const b = btn("Restore min/max", "ops-lp-restore");
+      b.addEventListener("click", () => run({ name: "pricingFixStop", payload: { sku }, confirm: "Restore min/max? Your original min / max go back in Seller Snap.", btn: b, ok: "Restoring on the computer" }));
+      line.appendChild(b);
+    } else if (f.canDismiss === true) {
+      const b = btn("Dismiss", "ops-lp-dismiss");
+      b.addEventListener("click", () => run({ name: "pricingFixDismiss", payload: { sku }, btn: b, ok: "Dismissed", done: () => { if (own) line.remove(); else b.remove(); } }));
+      line.appendChild(b);
+    }
+  }
+
   function listingCard(lp, ctx) {
     const p = obj(lp);
     const blocked = arr(p.blocked), errors = arr(p.errors);
-    if (!blocked.length && !errors.length) return null;
+    const priceFixed = arr(p.priceFixed).filter((r) => r && r.sku); // B-2764
+    if (!blocked.length && !errors.length && !priceFixed.length) return null;
     const card = el("section", "ops-card ops-listing-problems");
     card.id = "lpPhone";
-    const inStock = [...blocked, ...errors].filter((r) => r && r.counted).length; // the count the laptop tab and Do next show: listings WITH stock; a zero-stock row is listed, not counted
+    const inStock = [...blocked, ...errors].filter((r) => r && r.counted).length + priceFixed.length; // the count the laptop tab and Do next show: listings WITH stock (a zero-stock row is listed, not counted) + B-2764's price-fixed rows
     card.appendChild(el("h3", "", "Listing problems (" + inStock + ")"));
     card.appendChild(el("p", "muted small", "Problems with the listing's details (not its price). Fix them in Seller Central."));
     // B-2345: Close & Delete Listing - a tick box + button per row, select all, one bulk button. Same words / checks as the laptop
@@ -241,6 +257,7 @@
           a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
           line.appendChild(a);
         }
+        if (r.fix && r.fix.line) { line.appendChild(el("div", "small ops-lp-fixline", clip(r.fix.line, 120))); fixBtns(line, r); } // B-2764: Amazon's row for a SKU whose price fix stopped this way
         const why = whyNot(r);
         const del = btn("Close & Delete Listing", "ops-lp-del");
         del.disabled = !!why;
@@ -259,6 +276,26 @@
         card.appendChild(line);
       }
     };
+    // B-2764: "Price fixed - another error left" first - Fix in Seller Central, Restore min/max (pricingFixStop) / Dismiss (pricingFixDismiss).
+    if (priceFixed.length) {
+      card.appendChild(el("h4", "ops-lp-h", "Price fixed - another error left (" + priceFixed.length + ")"));
+      for (const r of priceFixed.slice(0, 20)) {
+        const line = el("div", "ops-line ops-lp-row ops-lp-pricefixed");
+        line.dataset.needsId = clip(r.id, 100);
+        line.appendChild(el("div", "ops-lp-title", clip(r.title || r.asin || r.sku, 100)));
+        const units = r.units == null ? "stock not known" : r.units > 0 ? r.units + " in stock" : "no stock";
+        line.appendChild(el("div", "muted small", [clip(r.asin, 12), clip(r.sku, 40), units].filter(Boolean).join(" · ")));
+        if (r.message) line.appendChild(el("div", "muted small ops-lp-msg", clip(r.message, 600)));
+        if (r.fix && r.fix.words) line.appendChild(el("div", "small ops-lp-fixline", clip(r.fix.words, 300)));
+        if (/^https:\/\/sellercentral\.amazon\.com\//.test(String(r.url || ""))) {
+          const a = el("a", "ops-lp-fix", "Fix in Seller Central");
+          a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+          line.appendChild(a);
+        }
+        fixBtns(line, r, true);
+        card.appendChild(line);
+      }
+    }
     group(blocked, "Not buyable on Amazon.com");
     group(errors, "Errors to fix (still selling)");
     sync();
@@ -266,8 +303,34 @@
     return card;
   }
 
+  // B-2763: a HELD fix - "Lower floor $ [suggestion] [Plan with lower floor]". The tap only asks the laptop for the plan (the B-2326 custom-floor
+  // flow: pricingFixPlan with customFloor); the plan, the break-even tick and "Approve and start" are drawn by remote/pricing-fix-view.js.
+  const lowerTyped = {}; // sku:startedAt -> what was typed (kept across redraws)
+  function lowerFloorRow(r) {
+    const F = self.ShopperPhoneFix;
+    const sku = clip(r.sku, 60);
+    const tk = sku + ":" + (r.startedAt == null ? "" : r.startedAt);
+    const wrap = el("div", "ops-fix-lower");
+    const row = el("div", "ops-row");
+    const lab = el("label", "small", "Lower floor $ ");
+    const inp = el("input", "ops-in ops-fix-floor");
+    inp.type = "number"; inp.step = "0.01"; inp.min = "0.01";
+    inp.setAttribute("inputmode", "decimal");
+    inp.setAttribute("aria-label", "Lower floor price in dollars");
+    inp.value = lowerTyped[tk] != null ? lowerTyped[tk] : Number(r.lowerFloor).toFixed(2);
+    lab.appendChild(inp);
+    const go = btn("Plan with lower floor", "ops-fix-lower-go");
+    go.disabled = !inp.value.trim();
+    inp.addEventListener("input", () => { lowerTyped[tk] = inp.value; go.disabled = !inp.value.trim(); });
+    go.addEventListener("click", () => { const v = inp.value.trim(); if (v && !(F.busy && F.busy())) F.plan(sku, Number(v), v); });
+    row.append(lab, go);
+    wrap.appendChild(row);
+    wrap.appendChild(F.build(sku, { quiet: true }));
+    return wrap;
+  }
+
   function fixesCard(fx) {
-    const rows = arr(Array.isArray(fx) ? fx : obj(fx).rows);
+    const rows = arr(Array.isArray(fx) ? fx : obj(fx).rows).filter((r) => !(r && r.otherError === true)); // B-2764: an other-error stop shows under Listing problems
     if (!rows.length) return null;
     const card = el("section", "ops-card ops-pricing-fixes");
     card.appendChild(el("h3", "", "Price fixes (" + rows.length + ")"));
@@ -281,6 +344,7 @@
         line.appendChild(vd);
         line.appendChild(el("div", "small ops-fix-next", "What to do: " + clip(r.verdict.next, 200)));
       }
+      if (r.lowerFloor != null && Number(r.lowerFloor) > 0 && self.ShopperPhoneFix && self.ShopperPhoneFix.plan) line.appendChild(lowerFloorRow(r)); // B-2763
       line.appendChild(el("div", "muted small", [clip(r.mode, 20), "start " + money(r.start), "target " + money(r.target), "floor " + money(r.floor), clip(r.state, 30)].join(" · ")));
       if (r.canDismiss === true) { // B-2325: a finished fix that owes nothing - Dismiss hides its card (nothing changes in Seller Snap / Amazon)
         const d = btn("Dismiss", "ops-fix-dismiss");

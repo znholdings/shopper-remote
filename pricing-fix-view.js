@@ -8,7 +8,11 @@
 (function (root) {
   "use strict";
   const states = new Map(); // sku -> { phase: "reading"|"plan"|"starting"|"started"|"failed", plan, words, note, text, del }
-  const boxes = new Map(); // sku -> the newest node for that SKU (the list is redrawn by the page; the state survives)
+  // sku -> every live node for that SKU (the lists are redrawn by the pages; the state survives). B-2763 review: Home's Do next row and the
+  // Pricing tab's held-fix row can both hold a box for one SKU - each answer is drawn into EVERY box still on the page (a gone one is dropped),
+  // never only into the newest (which may be the hidden tab's).
+  const boxes = new Map();
+  const quiet = new WeakSet(); // B-2763: boxes built for the Price fixes card's "Lower floor $" row - no "Fix this one" button of their own
 
   function mk(tag, cls, text) {
     const n = document.createElement(tag);
@@ -35,14 +39,23 @@
   }
 
   function draw(sku) {
-    const box = boxes.get(sku);
-    if (!box) return;
+    const set = boxes.get(sku);
+    if (!set) return;
+    for (const box of [...set]) {
+      if (box.isConnected === false) { set.delete(box); continue; } // left the page (its list was redrawn) - draw() runs only after a tap, never between build and append
+      drawOne(sku, box);
+    }
+    if (!set.size) boxes.delete(sku);
+  }
+
+  function drawOne(sku, box) {
     const st = states.get(sku) || null;
     box.textContent = "";
     const off = busy();
     if (!st || st.phase === "failed" || st.phase === "started") {
       if (st && st.text) box.append(mk("div", "dnr-fix-note" + (st.phase === "failed" ? " dnr-fix-bad" : ""), st.text));
       if (st && st.phase === "started") return;
+      if (quiet.has(box)) return; // B-2763: the held fix's own "Lower floor $" row is the way to try again
       if (st && st.phase === "failed" && st.noLower) {
         const row = mk("div", "dnr-fix-bar");
         const lab = mk("label", "dnr-fix-note", "Your floor $ ");
@@ -146,12 +159,16 @@
     for (const k of boxes.keys()) draw(k);
   }
 
-  function build(sku) {
+  // opts.quiet (B-2763): only the plan / answer is drawn - no "Fix this one" button (the Price fixes card's held row has its own floor box).
+  function build(sku, opts) {
     const box = mk("div", "dnr-fix");
-    boxes.set(sku, box);
-    draw(sku);
+    if (opts && opts.quiet) quiet.add(box);
+    if (!boxes.has(sku)) boxes.set(sku, new Set());
+    boxes.get(sku).add(box);
+    drawOne(sku, box);
     return box;
   }
 
-  root.ShopperPhoneFix = Object.freeze({ build });
+  // B-2763: plan(sku, customFloor, typed) is the B-2326 custom-floor plan (pricingFixPlan with customFloor) - the held fix's "Plan with lower floor".
+  root.ShopperPhoneFix = Object.freeze({ build, plan, busy });
 })(self);
