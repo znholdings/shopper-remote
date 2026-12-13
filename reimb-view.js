@@ -13,8 +13,8 @@
   var U = P.ui;
   try { if (typeof REMOTE_LABELS !== "undefined") { REMOTE_LABELS.reimbRunNow = "Run the reimbursement finder"; REMOTE_LABELS.reimbNotClaim = "Mark a reimbursement Not a claim"; REMOTE_LABELS.reimbCasesCheck = "Check the reimbursement cases"; REMOTE_LABELS.reimbFileNow = "File a reimbursement claim"; REMOTE_LABELS.reimbFileTest = "Test the reimbursement claim form"; REMOTE_LABELS.reimbFileToggle = "File reimbursement claims automatically on / off"; REMOTE_LABELS.reimbGetReceipts = "Get the reimbursement receipts"; } } catch (e) { /* labels are cosmetic */ }
 
-  var SECTIONS = [["ready", "Ready to file"], ["needs_evidence", "Needs evidence"], ["paperwork_needed", "Paperwork to collect"], ["waiting", "Waiting for the window"], ["filed", "Filed"], ["paid", "Paid"], ["denied", "Denied / missed the deadline"], ["skipped_no_paperwork", "Skipped - no paperwork (under $50)"], ["dismissed", "Not a claim"]];
-  var FOLD_KEY = { ready: "ready", needs_evidence: "needs", paperwork_needed: "paperwork", skipped_no_paperwork: "skipped", waiting: "waiting", filed: "filed", paid: "paid", denied: "denied", dismissed: "dismissed" };
+  var SECTIONS = [["ready", "Ready to file"], ["needs_evidence", "Needs evidence"], ["paperwork_needed", "Paperwork to collect"], ["waiting", "Waiting for the window"], ["filed", "Filed"], ["paid", "Paid"], ["denied", "Denied / missed the deadline"], ["skipped_no_paperwork", "Skipped - no paperwork (under $50)"], ["skipped_small", "Too small to file (under $5)"], ["dismissed", "Not a claim"]];
+  var FOLD_KEY = { ready: "ready", needs_evidence: "needs", paperwork_needed: "paperwork", skipped_no_paperwork: "skipped", skipped_small: "small", waiting: "waiting", filed: "filed", paid: "paid", denied: "denied", dismissed: "dismissed" };
   var REASONS = ["Not mine", "Amazon already paid it", "Amazon found it", "Other"];
   var data = null;
   var drawnKey = "";
@@ -127,6 +127,8 @@
       });
     }
     top.appendChild(chips);
+    if (r.status === "ready" && r.fileable === false) top.appendChild(el("span", "rb-nofile muted small", "Shopper doesn't file this kind yet - Test form or file by hand")); // B-2769
+    if (r.note && (r.status === "ready" || r.status === "needs_evidence" || r.status === "skipped_small")) top.appendChild(el("span", "rb-kindnote muted small", r.note)); // B-2769
     var cs = r.case; // B-2750: Amazon's last reply + what Shopper did, one line each, under the title
     if (cs) {
       var cl = el("span", "rb-case");
@@ -146,7 +148,7 @@
       paperworkLines(d, r); // B-2758
       proofLines(d, r);
       fileRow(d, r); // B-2749
-      if (r.status === "ready" || r.status === "needs_evidence" || r.status === "waiting" || r.status === "paperwork_needed" || r.status === "skipped_no_paperwork") {
+      if (r.status === "ready" || r.status === "needs_evidence" || r.status === "waiting" || r.status === "paperwork_needed" || r.status === "skipped_no_paperwork" || r.status === "skipped_small") {
         var sel = el("select", "rb-reason-pick");
         REASONS.forEach(function (x) { var o = el("option", "", x); o.value = x; sel.appendChild(o); });
         sel.setAttribute("aria-label", "Why it is not a claim");
@@ -191,15 +193,18 @@
     if (r.status !== "ready" && r.status !== "needs_evidence") return;
     var row = el("div", "rb-actions rb-file-row");
     if (r.status === "ready") {
-      var fb = el("button", "primary-btn mini-btn rb-file-now", "File now");
+      var nofile = r.fileable === false; // B-2769: no measured filing path - the button is the Test form path
+      var fb = el("button", "primary-btn mini-btn rb-file-now", nofile ? "Open form" : "File now");
       fb.type = "button";
-      fb.disabled = !fileOn();
-      if (!fileOn()) fb.title = "Turn on File claims automatically first";
+      fb.disabled = !nofile && !fileOn();
+      if (!nofile && !fileOn()) fb.title = "Turn on File claims automatically first";
       fb.addEventListener("click", function () {
+        if (nofile) { U.send("reimbFileTest", { id: r.id }, fb).then(function (res) { U.say(res, "Sent - Main opens the form, reads it and files nothing."); }); return; }
         U.confirmSend("File this claim with Amazon now? Main checks everything again first.", "reimbFileNow", { id: r.id }, fb, "Sent - Main files it after every check. You get a push if it stops.");
       });
       row.appendChild(fb);
     }
+    if (r.status === "ready" && r.fileable === false) { d.appendChild(row); return; }
     var tb = el("button", "mini-btn rb-file-test", "Test form");
     tb.type = "button";
     tb.addEventListener("click", function () {
@@ -242,7 +247,7 @@
   function casesLine(c) {
     var bits = [];
     if (c.running) bits.push("Main is reading them now.");
-    else if (c.at) bits.push("Last read " + when(c.at) + " via " + (c.via === "api" ? "the Support API" : c.via === "page" ? "the Case Log page" : "-") + (c.read ? ", " + c.read + " case" + (c.read === 1 ? "" : "s") : "") + (c.acted ? ", " + c.acted + " answered" : "") + ".");
+    else if (c.at) bits.push((c.via === "api" || c.via === "page" ? "Last read " + when(c.at) + " via " + (c.via === "api" ? "the Support API" : "the Case Log page") : "Last try " + when(c.at) + " - failed") + (c.read ? ", " + c.read + " case" + (c.read === 1 ? "" : "s") : "") + (c.acted ? ", " + c.acted + " answered" : "") + ".");
     else bits.push("Not read yet - Main reads them every 4 hours.");
     bits.push(c.role === "yes" ? "Support API role on." : c.role === "no" ? "Support API role not on yet - reading the Case Log page." : "");
     if (c.dayOne) bits.push("First read: " + c.dayOne.read + " cases, " + c.dayOne.matched + " matched.");
@@ -315,7 +320,8 @@
     }
     Object.keys(data.sources || {}).forEach(function (k) {
       var s = data.sources[k];
-      if (s && s.error) pane.appendChild(el("p", "rb-source-err small", "Could not read " + k + ": " + s.error + (s.fix ? " Fix: " + s.fix : "")));
+      if (s && s.error && s.stale && s.stale.at) pane.appendChild(el("p", "rb-source-err small", k + ": Amazon could not build the report - using the copy from " + new Date(s.stale.at).toLocaleDateString() + "; Run now tries again")); // B-2770
+      else if (s && s.error) pane.appendChild(el("p", "rb-source-err small", "Could not read " + k + ": " + s.error + (s.fix ? " Fix: " + s.fix : "")));
     });
     pane.appendChild(band(data.band));
     pane.appendChild(chart(data.chart || []));

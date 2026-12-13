@@ -78,7 +78,7 @@
     el = $("#asinScorePane > div[data-asc=best]"); sec(el, "asinscore:best", count(el, ".asp-card")); // B-2701: the ASIN Scorecard (Best 15 / Worst 15)
     el = $("#asinScorePane > div[data-asc=worst]"); sec(el, "asinscore:worst", count(el, ".asp-card"));
     el = $("#asinScorePane > div[data-asc=off]"); sec(el, "asinscore:off", count(el, ".asp-card")); // B-2708: Not buying now
-    ["ready", "needs", "paperwork", "waiting", "filed", "paid", "denied", "skipped", "dismissed"].forEach((k) => { el = $("#reimbPane > div[data-rb=" + k + "]"); sec(el, "reimb:" + k, count(el, ".rb-card")); }); // B-2748: Money > Reimbursements
+    ["ready", "needs", "paperwork", "waiting", "filed", "paid", "denied", "skipped", "small", "dismissed"].forEach((k) => { el = $("#reimbPane > div[data-rb=" + k + "]"); sec(el, "reimb:" + k, count(el, ".rb-card")); }); // B-2748: Money > Reimbursements
     // Tracked Leads: the sections inside each lead card
     $$("#leadsPane section.pg-ld-sec").forEach((c) => { const h = c.querySelector(":scope > h3"); const t = h && h.firstChild ? String(h.firstChild.textContent).trim() : ""; sec(c, "leads:" + ({ "Amazon Listing": "listing", "Retailer Source": "source", Pricing: "pricing" }[t] || slug(t)), null); });
   }
