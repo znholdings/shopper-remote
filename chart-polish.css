@@ -133,3 +133,9 @@ svg.s-chart .s-peak-pill-1 { fill: var(--s-accent, var(--s-violet)); }
 svg.s-chart .s-peak-text { fill: var(--s-accent, var(--s-violet)); font-size: 10px; font-weight: 800; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; pointer-events: none; }
 svg.s-chart .s-peak-text-1 { fill: var(--s-on-accent, #fff); }
 :root[data-theme="retro"] svg.s-chart .s-peak-pill { rx: 0; }
+/* B-2717: sparklines (Cash Flow tiles, Virtual Bank, ASIN Scorecard) - the B-2714 look */
+svg.s-spark { display: block; overflow: visible; }
+svg.s-spark .s-spark-line { fill: none; stroke: var(--s-violet); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+svg.s-spark .s-spark-dot { fill: var(--s-violet); stroke: var(--s-surface); stroke-width: 1; }
+svg.s-spark .s-spark-zero { stroke: var(--s-line); stroke-width: 1; stroke-dasharray: 2 2; }
+svg.s-spark.s-spark-neg .s-spark-line { stroke: var(--s-red); } svg.s-spark.s-spark-neg .s-spark-dot { fill: var(--s-red); }

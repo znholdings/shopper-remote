@@ -49,4 +49,5 @@
 /* 8. Retro quiet links / buttons: readable contrast */
 :root[data-theme="retro"] body :is(.s-btn-quiet, .link-btn, .cfm-tab[aria-pressed="false"]) { color: var(--s-n7); }
 
+#cashPane .cfm-stat-spark, .cfm-stat .cfm-stat-spark { margin: 2px 0; max-width: 100%; overflow: hidden; } /* B-2717 */
 [hidden] { display: none !important; }

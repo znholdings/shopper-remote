@@ -63,7 +63,7 @@
     // B-2708: why it is (not) in play - { state, why, mark, buyAgain }
     var a = x.a || null;
     var activity = a ? { state: a.s === "w" ? "winding" : a.s === "r" ? "retired" : "active", why: a.w || "", mark: a.m === "k" ? "keep" : a.m === "r" ? "retire" : "", buyAgain: !!a.b } : null;
-    return { asin: x.asin, title: x.title, rank: x.rank, score: x.score, grade: x.grade, reasons: reasons, signals: sigs, pie: pie, stats: st, activity: activity };
+    return { asin: x.asin, title: x.title, rank: x.rank, score: x.score, grade: x.grade, reasons: reasons, signals: sigs, pie: pie, stats: st, activity: activity, spark: Array.isArray(x.sp) ? x.sp : null }; // B-2717
   }
   var inflated = null, inflatedSrc = null;
   function inflate(sc) {
@@ -115,7 +115,13 @@
     (x.reasons || []).slice(0, 3).forEach(function (r) { chips.appendChild(chip(r)); });
     b.appendChild(chips);
     var strip = el("span", "asp-strip");
-    strip.appendChild(A.miniBarsSvg(doc, { signals: x.signals || [], max: MAX_PTS, label: "Signal strengths: green up, red down" }));
+    // B-2717: the 90-day net profit sparkline (estimated: units sold a day x Sellerboard's profit per unit); the signal strip only until the next Recompute stores one
+    var CH = root.ShopperChart, sp = Array.isArray(x.spark) ? x.spark : null;
+    if (CH && CH.sparkSvg && sp && sp.filter(function (v) { return v != null; }).length >= 2) {
+      var neg = !!(x.stats && Number(x.stats.net90) < 0);
+      strip.appendChild(CH.sparkSvg(sp, { width: 170, height: 24, cls: "s-spark asp-spark" + (neg ? " s-spark-neg" : ""), label: "Net profit, last 90 days (estimated)", zero: true }));
+      strip.title = "Net profit, last 90 days - estimated from units sold each day x Sellerboard's profit per unit";
+    } else strip.appendChild(A.miniBarsSvg(doc, { signals: x.signals || [], max: MAX_PTS, label: "Signal strengths: green up, red down" }));
     b.appendChild(strip);
     b.addEventListener("click", function () { open(x.asin); });
     b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(x.asin); } });

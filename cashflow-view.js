@@ -103,6 +103,10 @@
     for (const t of m.tiles || []) {
       const d = el("div", "cfm-stat");
       d.append(el("div", "cfm-stat-label", t.label), el("div", "cfm-stat-value", t.value));
+      // B-2717: the tile's last 30 days (the Day by day bars), as on the laptop
+      const ds = m.daily && m.daily[t.key];
+      const sv = ds && Array.isArray(ds.bars) ? ds.bars.slice(-30) : [];
+      if (C && C.sparkSvg && sv.filter((v) => v != null).length >= 2) { const sp = el("div", "cfm-stat-spark"); sp.appendChild(C.sparkSvg(sv, { width: 120, height: 26, label: t.label.replace(/ · last 30 days$/, "") + ", day by day, last 30 days", zero: true })); d.append(sp); }
       const sub = el("div", "cfm-stat-sub");
       // B-1085 (v2.0.55): the change stays; "vs the 30 days before (a normal swing ...)" and the
       // 13-week trend line go behind Details (the Trends card says the trend).

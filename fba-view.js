@@ -105,13 +105,35 @@
     for (const a of F.fbaAlerts(points, s, { shipmentStalls: data.stall })) banner(host, a.text, "warn");
   }
 
+  // B-2717: the always-visible line on an empty Right now card (the note above hides with Details off). The Refresh button asks the laptop
+  // to read Amazon (the "spapiPull" command, the same one as Settings > Pull Amazon data); the figures show when the laptop answers.
+  function nowEmpty(show) {
+    let line = $("fbaNowEmpty");
+    if (!line) {
+      if (!show) return;
+      line = node("p", "ai-note fba-now-empty");
+      line.id = "fbaNowEmpty";
+      const note = $("fbaNowNote");
+      if (note && note.parentNode) note.parentNode.insertBefore(line, note.nextSibling); else return;
+    }
+    line.hidden = !show;
+    if (!show || line.querySelector("[data-busy]")) return; // a pull is running: keep its button
+    line.textContent = "";
+    if (data && data.connected === false) { line.textContent = F.NOW_NOT_CONNECTED_TEXT; return; }
+    line.append(document.createTextNode(F.NOW_NOT_READ_TEXT + " - "));
+    const A = self.ShopperSettingsActions;
+    if (A && A.spapiPullButton) line.append(A.spapiPullButton("Refresh"));
+  }
+
   function renderNow() {
     const bars = $("fbaBars");
     bars.textContent = "";
     // B-566 (v4.74): one full stack (same lib code as the laptop page).
     const p = F.withLiveParts(points.length ? points[points.length - 1] : null, data.ordered);
-    const nowSec = $("fbaNowSec"); if (nowSec) nowSec.hidden = !p;
-    if (!p) { $("fbaNowNote").textContent = data.noHistorySheet ? F.NO_HISTORY_SHEET_NOTE : "No history rows yet - the first one is written by the laptop's next Amazon pull."; if (nowSec && data.noHistorySheet) nowSec.hidden = false; return; }
+    const nowSec = $("fbaNowSec");
+    if (nowSec) nowSec.hidden = false; // B-2717: never a title-only card - an empty one says "Not read yet - Refresh"
+    if (!p) { $("fbaNowNote").textContent = data.noHistorySheet ? F.NO_HISTORY_SHEET_NOTE : "No history rows yet - the first one is written by the laptop's next Amazon pull."; nowEmpty(true); return; }
+    nowEmpty(false);
     const s = settings();
     const u = F.barSegments(p, "units", s.splitInboundInBars);
     const v = F.barSegments(p, "value", s.splitInboundInBars);

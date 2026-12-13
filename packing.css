@@ -275,7 +275,7 @@ body.pk-open { overflow: hidden; }
   :root[data-theme="retro"] .pk-boxtable .pk-badge { font-size: 11px !important; padding: 2px 6px; }
 }
 @container pk (min-width: 1000px) {
-  .pk-split { grid-template-columns: minmax(0, 1fr) minmax(300px, min(calc(100% - 740px), 45%)); align-items: start; }
+  .pk-split { grid-template-columns: minmax(0, 1fr) minmax(300px, min(calc(100% - 660px), 50%)); align-items: start; } /* B-2717: the box detail panel gets ~80 px more (the table keeps its 647 px Retro minimum + slack) */
   .pk-panel { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; }
   .pk-boxtable th:nth-child(3), .pk-boxtable td.pk-c-size { display: none; }
   .pk-table-host { overflow-x: auto; }

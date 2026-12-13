@@ -540,16 +540,17 @@ function drawTrendChart(container, opts) {
 }
 
 // A tiny line (no axes): values may hold nulls (a gap). Returns the <svg>.
-function sparkSvg(values, { width = 96, height = 26, cls = "s-spark" } = {}) {
-  const svg = elT("svg", { class: cls, viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": "12-week trend" });
+function sparkSvg(values, { width = 96, height = 26, cls = "s-spark", label = "12-week trend", zero = false } = {}) { // B-2717: label + zero line
+  const svg = elT("svg", { class: cls, viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": label });
   const v = values.filter((x) => x != null);
   if (v.length < 2) return svg;
   const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
   const n = values.length;
   const x = (i) => 2 + (n <= 1 ? 0 : (i / (n - 1)) * (width - 4));
-  const y = (val) => 3 + (1 - (val - lo) / span) * (height - 6);
+  const y = (val) => (hi === lo ? height / 2 : 3 + (1 - (val - lo) / span) * (height - 6)); // B-2717: a flat series sits mid-height, not on the floor
   let d = "", pen = false, lastI = -1;
   values.forEach((val, i) => { if (val == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(val).toFixed(1)}`; pen = true; lastI = i; });
+  if (zero && lo < 0 && hi > 0) elT("line", { class: "s-spark-zero", x1: 2, x2: width - 2, y1: y(0).toFixed(1), y2: y(0).toFixed(1) }, svg); // B-2717
   elT("path", { d, class: "s-spark-line" }, svg);
   if (lastI >= 0) elT("circle", { cx: x(lastI), cy: y(values[lastI]), r: 2.2, class: "s-spark-dot" }, svg);
   return svg;

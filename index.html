@@ -379,9 +379,11 @@
         <div class="section dash-sec">
           <h3>Virtual Bank</h3>
           <div class="dash-tile wide bank-balance"><span class="t-label">Balance</span><b id="bankBal">-</b><span id="bankAsOf" class="dash-money"></span></div>
+          <div id="bankChart" class="bank-chart" hidden></div><!-- B-2717: the 30-day balance line (in the never-folded balance section) -->
         </div>
         <div class="section dash-sec">
           <h3>Recent transactions <span id="bankCount" class="count"></span></h3>
+          <div id="bankHead" class="bank-row bank-head" hidden><span>Date</span><span>Item</span><span class="num">Change</span><span class="num">Balance</span></div><!-- B-2717 -->
           <div id="bankRows" class="lines"></div>
         </div>
         <!-- B-2700: the Underwater ASINs (remote/underwater-view.js) - a fold, closed, with its count (B-2658). -->
@@ -686,6 +688,7 @@
   <!-- B-2700: underwater-lib.js is GENERATED from lib/underwater-detail.js (test/_underwater-bundle.mjs); the Virtual Bank's Underwater ASINs + Fix. -->
   <script src="underwater-lib.js"></script>
   <script src="underwater-view.js"></script>
+  <script src="bank-chart-view.js"></script><!-- B-2717 -->
   <!-- B-1232 (v2.0.73): the Books section. -->
   <script src="books-view.js"></script>
   <!-- B-774 (v2.0.9): run-lib.js is GENERATED from lib/ (test/_run-bundle.mjs). -->

@@ -17,6 +17,7 @@
 .asp-chip-bad { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red-soft); }
 .asp-strip { display: block; min-width: 0; }
 .asp-strip .dn-mini { display: block; width: 100%; max-width: 170px; height: 20px; }
+.asp-strip .asp-spark { max-width: 100%; } /* B-2717 */
 
 /* the pictures (lib/donut-svg.js) */
 .dn-svg { display: block; width: 100%; height: auto; }

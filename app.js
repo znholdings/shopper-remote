@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.271";
+const APP_BUILD = "v2.0.272";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2943,6 +2943,7 @@ function switchTab(which) {
   if (which === "settings" && self.ShopperSettingsView) self.ShopperSettingsView.shown();
   // B-662 (v4.85): the Bank view is part of the Dashboard (no tab button of its own).
   els.bankPane.hidden = which !== "bank";
+  if (which === "bank" && self.ShopperBankChart) { try { self.ShopperBankChart.shown(); } catch (e) { /* B-2717 */ } }
   if (which === "bank") scrollAppTop();
   els.tabFba.classList.toggle("active", which === "fba");
   els.tabBelowMin.classList.toggle("active", which === "belowmin");
@@ -3994,25 +3995,31 @@ function renderBank(sp) {
   try { if (self.ShopperUnderwaterView) self.ShopperUnderwaterView.render(sp && Array.isArray(sp.underwater) ? sp.underwater : null); } catch (e) { /* the Underwater list (B-2700) is a nicety; the Bank view still draws */ }
   els.bankBal.textContent = dashMoney(sp && sp.bankBalance);
   els.bankAsOf.textContent = sp && sp.bankAsOf ? "read " + invAgo(new Date(sp.bankAsOf).toISOString()) : "";
+  const bankHead = document.getElementById("bankHead"); // B-2717 review: the heading row lives inside #bankRows (one grid - see styles.css)
   els.bankRows.textContent = "";
+  if (bankHead) els.bankRows.appendChild(bankHead);
+  try { if (self.ShopperBankChart) self.ShopperBankChart.render(sp && sp.bankDaily); } catch (e) { /* B-2717: the chart is a nicety */ }
   const rows = sp && Array.isArray(sp.bankRecent) ? sp.bankRecent : null;
   if (!rows) {
     els.bankCount.textContent = "";
+    if (bankHead) bankHead.hidden = true; // B-2717
     els.bankRows.appendChild(invNode("div", "muted", "Not read yet - refresh the Dashboard on the laptop."));
     return;
   }
   els.bankCount.textContent = "(" + rows.length + ")";
+  if (bankHead) bankHead.hidden = !rows.length; // B-2717
   if (!rows.length) els.bankRows.appendChild(invNode("div", "muted", "No transactions on the Bank tab."));
   for (const r of rows) {
+    // B-2717: four cells (date | item | change | balance), the same columns as the heading row above the list.
     const row = invNode("div", "line bank-row");
-    const top = invNode("div", "bank-top");
-    top.appendChild(invNode("span", "bank-what", r.title || r.asin || r.flag || "Entry"));
-    top.appendChild(invNode("b", "bank-amt", r.totalDollars == null ? "-" : (r.totalDollars < 0 ? "-" : "") + dashMoney(Math.abs(r.totalDollars))));
-    row.appendChild(top);
-    const meta = [r.date, r.units != null ? r.units + "u" : "", r.runningBalance != null ? "balance " + dashMoney(r.runningBalance) : "", plainNote(r.flag)]
-      .filter(Boolean)
-      .join(" · ");
-    if (meta) row.appendChild(invNode("div", "l-meta", meta));
+    row.appendChild(invNode("span", "bank-date", r.date || ""));
+    const item = invNode("div", "bank-item");
+    item.appendChild(invNode("span", "bank-what", r.title || r.asin || r.flag || "Entry"));
+    const meta = [r.units != null ? r.units + "u" : "", plainNote(r.flag)].filter(Boolean).join(" · ");
+    if (meta) item.appendChild(invNode("div", "l-meta", meta));
+    row.appendChild(item);
+    row.appendChild(invNode("b", "bank-amt", r.totalDollars == null ? "-" : (r.totalDollars < 0 ? "-" : "") + dashMoney(Math.abs(r.totalDollars))));
+    row.appendChild(invNode("span", "bank-bal", r.runningBalance == null ? "-" : dashMoney(r.runningBalance)));
     els.bankRows.appendChild(row);
   }
 }
@@ -4351,7 +4358,7 @@ function renderDashboard(d, p) {
   const dvStep = new Set(allRows.map((r) => r.id));
   const dvOff = (id) => !!dvKeep && dvStep.has(id) && !dvKeep.has(id);
   const rows = dn ? dn.rows.filter((r) => !(dvOff(r.id) || (r.id === "pricing" && Array.isArray(r.parts) && r.parts.length && r.parts.every((x) => dvOff(x.id))))) : [];
-  const key = JSON.stringify([tiles, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, (d.spend.underwater || []).map((u) => [u.asin, u.avg30, u.avg90, u.sourceDb, u.sbNow, u.bankEffect, u.margin30, u.margin90]) /* B-2700 */, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
+  const key = JSON.stringify([tiles, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, d.spend.bankDaily, (d.spend.underwater || []).map((u) => [u.asin, u.avg30, u.avg90, u.sourceDb, u.sbNow, u.bankEffect, u.margin30, u.margin90]) /* B-2700 */, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
   if (key === lastDashboardKey) return;
   lastDashboardKey = key;
   for (const k of ["dashTiles", "dashDoNext"]) els[k].textContent = "";

@@ -228,5 +228,12 @@
     return b;
   }
 
-  self.ShopperSettingsActions = Object.freeze({ render, card, leadTimeButton });
+  // B-2717: the FBA tab's empty "Right now" card - Not read yet - [Refresh] (the same spapiPull command as the Pulls row above).
+  function spapiPullButton(label) {
+    const b = btn(label || "Pull Amazon data", "ops-spapi-now");
+    b.addEventListener("click", () => run({ name: "spapiPull", payload: {}, btn: b, ok: "Asked the computer to read Amazon - the figures show when it answers" }));
+    return b;
+  }
+
+  self.ShopperSettingsActions = Object.freeze({ render, card, leadTimeButton, spapiPullButton });
 })();

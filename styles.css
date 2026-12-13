@@ -689,6 +689,7 @@ button { font: inherit; cursor: pointer; }
 /* B-603 (v4.78): FBA tab, phone pass. */
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 50; pointer-events: none; }
 html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+#fbaNowEmpty { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 600; } /* B-2717 */
 .fba-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fba-head-row .ai-h2 { margin: 0; }
 .fba-notes-btn { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--s-violet) 25%, transparent); background: var(--s-n7); color: var(--s-violet); }
@@ -734,9 +735,23 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 .dash-tile.dash-tap .dash-money { color: var(--accent); }
 .dash-banner.dash-tap::after { content: " \203A"; }
 .linkish { background: none; border: 0; color: var(--accent); padding: 6px 0; font-weight: 700; }
-.bank-row .bank-top { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
-.bank-row .bank-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bank-row .bank-amt { flex: none; font-variant-numeric: tabular-nums; }
+/* B-2717: the Bank list is four columns - Date | Item | Change | Balance - under a heading row (the laptop's Bank tab has the same). */
+.bank-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 68px 76px; gap: 6px; align-items: start; }
+.bank-head { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--s-line); padding: 4px 12px; } /* 12 = the row's 11 padding + 1 border, so the heads sit over their columns */
+.bank-head .num, .bank-row .bank-amt, .bank-row .bank-bal { text-align: right; font-variant-numeric: tabular-nums; }
+.bank-row .bank-date { font-size: 12px; color: var(--muted); }
+.bank-row .bank-item { min-width: 0; }
+.bank-row .bank-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; }
+.bank-chart { margin-top: 8px; min-height: 140px; }
+/* B-2717 review: a fixed 64 / 68 / 76 px split let a Retro date (12/12/2026) and a four-figure change or five-figure balance spill into the
+   next cell. #bankRows is one grid and renderBank moves the heading row into it (subgrid), so those three columns take their widest
+   value and Item takes the rest. Without subgrid the fixed split above stays. */
+.bank-row .bank-date, .bank-row .bank-amt, .bank-row .bank-bal { white-space: nowrap; }
+@supports (grid-template-columns: subgrid) {
+  #bankRows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: 6px; row-gap: 8px; }
+  #bankRows > .bank-row { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  #bankRows > :not(.bank-row) { grid-column: 1 / -1; }
+}
 
 /* ---------------------------------------------------------------------
    ⚠ THE `hidden` ATTRIBUTE MUST ALWAYS WIN. Added v2.94.

@@ -1507,6 +1507,8 @@ function costsAgeText(costsAsOf, fmtCT) {
 
 // B-2564 part 9: this computer has no history-workbook id, so the page is empty here (not "no rows yet").
 const NO_HISTORY_SHEET_NOTE = "This computer doesn't know the history workbook - its rows are on the Main computer (open Inventory Analysis there, or run an Amazon pull here to make one).";
+const NOW_NOT_READ_TEXT = "Not read yet"; // B-2717: the always-shown line on an empty Right now card (laptop + phone)
+const NOW_NOT_CONNECTED_TEXT = "Amazon is not connected - add the SP-API keys in Settings.";
 
 // B-2573 part 11: the ordered (bought, not at Amazon yet) units that have no cost on file. "" when none.
 // Words moved from amzinv.js orderedNote (the hidden explanation) so the warning stays visible.
@@ -1540,7 +1542,7 @@ function fcWarnText(stats) {
   if (stats.scanpowerError) parts.push(scanpowerWarnText(stats.scanpowerError));
   return parts.join(" ");
 }
-__m["fba-warnings.js"] = { COSTS_STALE_MS, unpricedText, costsAgeText, NO_HISTORY_SHEET_NOTE, orderedUnpricedText, nowWarnText, receiptsWarnText, scanpowerWarnText, fcWarnText };
+__m["fba-warnings.js"] = { COSTS_STALE_MS, unpricedText, costsAgeText, NO_HISTORY_SHEET_NOTE, NOW_NOT_READ_TEXT, NOW_NOT_CONNECTED_TEXT, orderedUnpricedText, nowWarnText, receiptsWarnText, scanpowerWarnText, fcWarnText };
 })();
 // ---- lib/remote-fba.js ----
 (function () {
