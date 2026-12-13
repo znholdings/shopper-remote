@@ -22,7 +22,7 @@
   var want = null, wantAt = 0; // B-2749: a switch tap just made wins over an older payload for 2 minutes
   var FILE_KEY = "shopperReimbFileAuto";
   var CASE_STATE = { filed: "Waiting for Amazon", amazon_replied: "Amazon replied", answered: "Answered - waiting for Amazon", paid: "Paid", denied_final: "Denied for good" }; // B-2750
-  var OUTCOME = { filed: "Filed", unclear: "Submitted - case ID not read", stopped: "Stopped", ineligible: "Amazon says not eligible yet", tested: "Test form read" };
+  var OUTCOME = { filed: "Filed", unclear: "Submitted - case ID not read", stopped: "Stopped", ineligible: "Amazon says not eligible yet", tested: "Test form read", refused: "Not filed" }; // B-2779 review: + refused (a shipment claim waiting on the unmeasured page)
 
   function el(tag, cls, text) { return U.el(tag, cls, text); }
   function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
@@ -117,8 +117,10 @@
     top.appendChild(l1);
     top.appendChild(el("span", "rb-title", r.title));
     top.appendChild(el("span", "rb-ref", (r.ref || "") + " · " + r.units + " unit" + (r.units === 1 ? "" : "s")));
+    if (r.amazon) top.appendChild(el("span", "rb-amazon muted small", r.amazon.text)); // B-2783: Amazon's own numbers
     var chips = el("span", "rb-chips");
     var due = dueChip(r);
+    if (r.urgent && due) chips.appendChild(el("span", "rb-chip rb-chip-red rb-urgent", "Urgent")); // B-2781
     if (due) chips.appendChild(due);
     if (r.checklist) {
       ["Ownership", "Delivery", "Name bridge"].forEach(function (n, i) {
@@ -135,6 +137,7 @@
       cl.appendChild(el("span", "rb-chip rb-case-" + cs.state, CASE_STATE[cs.state] || cs.state));
       if (cs.reply && cs.reply.line) cl.appendChild(el("span", "rb-case-line", "Amazon: " + cs.reply.line));
       if (cs.did) cl.appendChild(el("span", "rb-case-line rb-case-did", "Shopper: " + cs.did));
+      if (cs.round) cl.appendChild(el("span", "rb-case-line rb-case-round", cs.nextTry ? "Round " + cs.round + " - next try " + dayShow(cs.nextTry) : "Round " + cs.round)); // B-2782
       top.appendChild(cl);
     }
     top.addEventListener("click", function () { openId = openId === r.id ? "" : r.id; drawnKey = ""; draw(); });
@@ -142,6 +145,9 @@
     if (openId === r.id) {
       var d = el("div", "rb-detail");
       d.appendChild(el("p", "rb-reason", r.reason || ""));
+      if (r.amazon && r.amazon.at) d.appendChild(el("p", "muted small", "Amazon's reconcile numbers read " + when(r.amazon.at) + (r.amazon.eligible === false ? " - Amazon says not eligible yet" + (r.amazon.wait ? " (about " + r.amazon.wait + " more day" + (r.amazon.wait === 1 ? "" : "s") + ")" : "") : "") + "."));
+      (r.amazon && r.amazon.lines || []).forEach(function (t) { d.appendChild(el("p", "muted small rb-amazon-line", t)); });
+      if (r.amazonCaseId) d.appendChild(el("p", "muted small", "Amazon already has case " + r.amazonCaseId + " open for this shipment."));
       if (r.opens && r.status === "waiting") d.appendChild(el("p", "muted small", "Window opens " + dayShow(r.opens) + "."));
       (r.missing || []).forEach(function (m) { d.appendChild(el("p", "rb-missing small", "Missing: " + m.what + (m.where ? " - get it at " + m.where : ""))); });
       if (r.paid) d.appendChild(el("p", "muted small", "Amazon paid " + r.paid.units + " unit(s)" + (r.paid.amount ? " (" + money(r.paid.amount) + ")" : "") + (r.paid.at ? " on " + dayShow(r.paid.at) : "") + "."));

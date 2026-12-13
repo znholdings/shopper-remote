@@ -78,3 +78,6 @@
 .rb-pw-line { margin: 2px 0; overflow-wrap: anywhere; }
 .rb-st-paperwork_needed { border-left-color: var(--s-red); }
 .rb-st-skipped_no_paperwork { border-left-color: var(--s-n4); }
+.rb-urgent { text-transform: uppercase; letter-spacing: .02em; }
+.rb-case-round { color: var(--s-text-2, var(--s-text-muted)); }
+.rb-amazon, .rb-amazon-line { overflow-wrap: anywhere; min-width: 0; }
