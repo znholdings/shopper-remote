@@ -297,6 +297,18 @@
   // (lib/walmart-vacation-days.js normalizeVacationSetting, in settings-lib.js) so the phone never saves what a computer would refuse,
   // and what it saves is already cleaned (skip days outside the range dropped).
   const VACATION = "shopperWalmartVacation";
+  // B-2772: "Day starts at ..." under the Daily cushion - from the shared row's own values and stamps.
+  const CUSHION = "shopperCushionDays";
+  function cushionStartLine() {
+    const c = row && row.entries[CUSHION];
+    const p = row && row.entries[SPEC.STAR_PIN_KEY];
+    return SPEC.resolveCushionStar({
+      cushion: c && c.v !== undefined ? c.v : undefined,
+      cushionAt: c ? Number(c.at) || null : null,
+      pin: p && p.v !== undefined ? p.v : null,
+      pinAt: p ? Number(p.at) || null : null,
+    }).line;
+  }
   // B-2262 (1): turning vacation on (or moving its earliest day while on) runs the computers' own save check - the earliest day must be after today.
   function vacationRefusal(base, next) {
     if (!isObj(next) || next.on !== true) return "";
@@ -416,6 +428,8 @@
         }
         // B-2249 / B-2251: what the vacation setting means right now (the computers' own sentence; the "last seen" day lives on the computer that buys).
         if (spec.key === VACATION) card.appendChild(el("p", "small muted stg-vac-status", SPEC.vacationStatusLine(entryValue(spec), Date.now(), SPEC.newestVacationSeen(computers.map((c) => c.vacationSeen)))));
+        // B-2772: the goal-button star on the computers is this same setting (lib/cushion-star.js, in settings-lib.js) - or a newer 7-Day Min star stands.
+        if (spec.key === CUSHION) card.appendChild(el("p", "small muted stg-cushion-start", cushionStartLine()));
         // the card-level line carries the final Saved / refusal; "Saving…" shows in the tapped row when there is one
         const shownInRow = n && n.busy && controlsOf(spec).some((c) => (c.path || "") === n.path);
         if (text && !single && !shownInRow) card.appendChild(el("p", bad ? "small stg-bad" : "small muted", text));
