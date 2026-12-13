@@ -181,6 +181,7 @@
   }
   // Zach 12/11: the three proofs per order - the store's printable receipt, the order e-mail, the delivery confirmation (the files stay on Main)
   function proofLines(d, r) {
+    if (r.packet && r.packet.orders) d.appendChild(el("p", "small rb-packet-line", "Packet: " + r.packet.pages + " page" + (r.packet.pages === 1 ? "" : "s") + ", " + r.packet.orders + " order" + (r.packet.orders === 1 ? "" : "s") + (r.packet.parts > 1 ? " in " + r.packet.parts + " parts" : ""))); // B-2788: no download here - the files stay on Main
     (r.proofs || []).forEach(function (p) {
       var yn = function (v) { return v === 1 ? "yes" : v === 0 ? "not yet" : "n/a"; };
       d.appendChild(el("p", "small rb-proof-line", (p.store || "Store") + " " + p.order + " - receipt: " + yn(p.receipt) + " · e-mail: " + yn(p.email) + " · delivery: " + yn(p.delivery) + (p.hand ? " · checked by hand" : "")));
