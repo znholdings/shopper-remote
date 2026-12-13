@@ -74,6 +74,15 @@
 .mgm-panel-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 12px; border-bottom: 1px solid var(--s-line-soft); padding: 2px 0; }
 .mgm-panel-v { text-align: right; font-variant-numeric: tabular-nums; }
 .mgm-panel-v.mgm-early { flex-basis: 100%; color: var(--s-text-muted); font-style: italic; }
+/* B-2774: the weekly buy read - four compact columns, never a sideways scroll at phone width */
+.mgm-weeks-head { margin-top: 10px; }
+.mgm-weeks-table { width: 100%; table-layout: auto; font-size: 12px; }
+.mgm-weeks-table th { text-align: center; white-space: normal; padding-left: 4px; padding-right: 4px; }
+.mgm-weeks-table td { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; padding-left: 4px; padding-right: 4px; }
+.mgm-weeks-table td:first-child { text-align: left; }
+.mgm-weeks-table tr.mgm-partial td { font-style: italic; opacity: .75; }
+.mgm-weeks-note, .mgm-panels-head { margin: 4px 0 0; }
+.mgm-panels-head { margin-top: 10px; font-weight: 600; }
 /* B-2560 (v2.0.232): the phone's Goal view (remote/goal-view.js). Theme variables only; nothing wider than the pane. */
 .gvm-head { display: flex; gap: 8px; margin: 10px 0 6px; }
 .gvm-head .ai-banner { margin: 0; font-weight: 700; }

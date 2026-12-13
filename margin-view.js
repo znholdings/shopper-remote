@@ -78,6 +78,17 @@
       if (c.ready && c.key) d.append(el("div", "cfm-stat-value mgm-key", c.key), el("div", "cfm-stat-sub", c.keyLabel));
       d.append(el("p", c.ready ? "cfm-note cfm-keep mgm-sentence" : "cfm-note mgm-sentence", c.sentence));
       if (c.note) d.append(el("p", "cfm-note cfm-keep mgm-note", c.note));
+      if (c.weekTable && c.weekTable.phoneRows && c.weekTable.phoneRows.length) { // B-2774: the weekly buy read, above the confirmed monthly panels
+        if (c.weekTable.title) d.append(el("h4", "mgm-panel-head mgm-weeks-head cfm-keep", c.weekTable.title));
+        const tw = el("div", "mgm-table-wrap cfm-keep");
+        const wt = miniTable(c.weekTable.phoneHead || [], c.weekTable.phoneRows, "mgm-weeks-table");
+        wt.id = "mgmBuyWeeks";
+        (c.weekTable.partial || []).forEach((p, i) => { if (p && wt.tBodies[0].rows[i]) wt.tBodies[0].rows[i].classList.add("mgm-partial"); });
+        tw.append(wt);
+        d.append(tw);
+        if (c.weekTable.note) d.append(el("p", "cfm-note cfm-keep mgm-weeks-note", c.weekTable.note));
+      }
+      if (c.panelsHead && c.panels) d.append(el("p", "cfm-note cfm-keep mgm-panels-head", c.panelsHead));
       if (c.panels) {
         const grid = el("div", "mgm-panels cfm-keep");
         for (const pn of c.panels) {
