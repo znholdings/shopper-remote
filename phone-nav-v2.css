@@ -1,0 +1,92 @@
+/* B-2790: V2 pilot - the navy phone menu. Light theme only. Same look as the desktop V2 sheet in lib/.
+   The phone sets data-theme only when one was chosen, so Light = data-theme="light" (block A)
+   OR no data-theme while the system is not dark (block B). The two blocks are the same rules.
+   Off switch = delete the one <link> line in remote/index.html. Colours only; widths, heights, paddings untouched. */
+:root[data-theme="light"] {
+  --s-v2nav-rail: linear-gradient(180deg, #111E35 0%, #0C192D 50%, #101E37 100%);
+  --s-v2nav-solid: #0C192D;
+  --s-v2nav-active: linear-gradient(90deg, #3558EF, #2B4AD5);
+  --s-v2nav-radius: 9px;
+  --s-v2nav-text-on: #FFFFFF;
+  --s-v2nav-text: #D2DDEC;
+  --s-v2nav-child: #A0B2CD;
+  --s-v2nav-icon: #BCCAE3;
+  --s-v2nav-muted: #8F9FB9;
+  --s-v2nav-marker: #89B8FF;
+  --s-v2nav-divider: #2B3951;
+  --s-v2nav-badge: rgba(255,255,255,.09);
+  --s-v2nav-badge-on: rgba(255,255,255,.16);
+  --s-v2nav-hover: rgba(255,255,255,.07);
+}
+
+/* block A: data-theme="light" */
+:root[data-theme="light"] .pn-drawer.pn-drawer { background: var(--s-v2nav-rail); color: var(--s-v2nav-text); border-right: 1px solid var(--s-v2nav-solid); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-word { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--s-v2nav-text-on); -webkit-text-fill-color: currentColor; }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-close { color: var(--s-v2nav-icon); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab,
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab-icon,
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab:active,
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active,
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-comp-row { color: var(--s-v2nav-muted); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-foot { border-top-color: var(--s-v2nav-divider); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-foot .app-footer .ghost-btn,
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-foot .app-footer .pn-actlog-btn { color: var(--s-v2nav-muted); }
+:root[data-theme="light"] #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active),
+:root[data-theme="light"] #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active):hover:not(:disabled) { color: var(--s-v2nav-muted) !important; }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-foot .app-footer .ghost-btn.active { color: var(--s-v2nav-marker); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-version { color: var(--s-v2nav-muted); }
+:root[data-theme="light"] .pn-drawer.pn-drawer .pn-actlog { border-top-color: var(--s-v2nav-divider); }
+
+/* block B: no data-theme, system not dark */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --s-v2nav-rail: linear-gradient(180deg, #111E35 0%, #0C192D 50%, #101E37 100%);
+    --s-v2nav-solid: #0C192D;
+    --s-v2nav-active: linear-gradient(90deg, #3558EF, #2B4AD5);
+    --s-v2nav-radius: 9px;
+    --s-v2nav-text-on: #FFFFFF;
+    --s-v2nav-text: #D2DDEC;
+    --s-v2nav-child: #A0B2CD;
+    --s-v2nav-icon: #BCCAE3;
+    --s-v2nav-muted: #8F9FB9;
+    --s-v2nav-marker: #89B8FF;
+    --s-v2nav-divider: #2B3951;
+    --s-v2nav-badge: rgba(255,255,255,.09);
+    --s-v2nav-badge-on: rgba(255,255,255,.16);
+    --s-v2nav-hover: rgba(255,255,255,.07);
+  }
+  :root:not([data-theme]) .pn-drawer.pn-drawer { background: var(--s-v2nav-rail); color: var(--s-v2nav-text); border-right: 1px solid var(--s-v2nav-solid); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-word { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--s-v2nav-text-on); -webkit-text-fill-color: currentColor; }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-close { color: var(--s-v2nav-icon); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab,
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab-icon,
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab:active,
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active,
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-comp-row { color: var(--s-v2nav-muted); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-foot { border-top-color: var(--s-v2nav-divider); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-foot .app-footer .ghost-btn,
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-foot .app-footer .pn-actlog-btn { color: var(--s-v2nav-muted); }
+  :root:not([data-theme]) #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active),
+  :root:not([data-theme]) #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active):hover:not(:disabled) { color: var(--s-v2nav-muted) !important; }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-foot .app-footer .ghost-btn.active { color: var(--s-v2nav-marker); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-version { color: var(--s-v2nav-muted); }
+  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-actlog { border-top-color: var(--s-v2nav-divider); }
+}
