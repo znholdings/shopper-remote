@@ -285,7 +285,11 @@
     return " (" + (Math.round(v * 100) / 100).toLocaleString("en-US") + " pcs)";
   }
   function fill(body, r, h, units) {
-    body.append(node("div", "l-meta", [r.asin, "House " + units(r.house) + pcsText(r.house, r.packOf), "Prep " + units(r.prep), "Transit " + units(r.inTransit)].join(" · ")));
+    const meta = node("div", "l-meta", [r.asin, "House " + units(r.house) + pcsText(r.house, r.packOf), "Prep " + units(r.prep), "Transit " + units(r.inTransit)].join(" · "));
+    // B-2802: the small copy button after the line (lib/copy-button.js, the phone copy bundled in catalog-lib.js / belowmin-lib.js).
+    const lib = root.ShopperCatalog || root.ShopperPrice;
+    if (r.asin && lib && typeof lib.makeCopyButton === "function") meta.append(lib.makeCopyButton(document, { value: String(r.asin), what: "ASIN", className: "s-plain-btn" }));
+    body.append(meta);
     const tools = node("div", "controls need-actions s55-prod-tools");
     if (h && typeof h.receiveButton === "function" && root.ShopperReceive) tools.append(h.receiveButton(r));
     if (root.ShopperManualPrint) {

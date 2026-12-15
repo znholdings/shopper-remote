@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.278";
+const APP_BUILD = "v2.0.279";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -160,7 +160,12 @@ async function sb(path, { method = "GET", body, prefer, timeoutMs = 0 } = {}) { 
   const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
   try {
     const resp = await fetch(`${CFG.url}/rest/v1/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), ...(ac ? { signal: ac.signal } : {}) }).catch(() => null);
-    if (!resp || !resp.ok) return { ok: false, json: null, reason: resp ? `HTTP ${resp.status}` : ac && ac.signal.aborted ? "timed out" : "network error" };
+    if (!resp || !resp.ok) {
+      // B-2804: status + the body's error code ride along (the bell tells "the table is not there yet" - 404 PGRST205 - from every other failure); reason is unchanged
+      let code = "";
+      if (resp && typeof resp.json === "function") { try { const j = await resp.json(); code = j && typeof j.code === "string" ? j.code : ""; } catch (e) { /* no body */ } }
+      return { ok: false, json: null, reason: resp ? `HTTP ${resp.status}` : ac && ac.signal.aborted ? "timed out" : "network error", status: resp ? resp.status : 0, code };
+    }
     const json = await resp.json().catch(() => null);
     if (ac && ac.signal.aborted) return { ok: false, json: null, reason: "timed out" };
     return { ok: true, json };
@@ -328,7 +333,7 @@ async function cancelPending(id, reason) {
   });
   return !!(res.ok && Array.isArray(res.json) && res.json.length === 1);
 }
-self.ShopperRemote = Object.freeze({ sendCommand: (name, payload) => sendCommand(name, payload), switchTab: (w) => switchTab(w), toast: (t, bad) => toast(t, !!bad), sb: (p, o) => sb(p, o), waitFor, commandRow: readCommand, sendQuiet: (name, payload) => sendCommand(name, payload, { quiet: true }), newLabelRoll: (anchor) => labelNewRollConfirm(anchor), readCommand, cancelPending, laptopOnline, offlineWords, printerName, sendQuietFollow: (name, payload) => sendCommand(name, payload, { quiet: true, followPick: true }), followsPick: () => !!deviceId && commandTarget("preview", {}) !== deviceId, pickDevice: () => (deviceId && commandTarget("preview", {}) !== deviceId ? String(commandTarget("preview", {})) : "") }); // B-1947: sendQuietFollow / followsPick; B-1961: pickDevice
+self.ShopperRemote = Object.freeze({ sendCommand: (name, payload) => sendCommand(name, payload), go: (t, o) => glGo(t, o), currentTab: () => currentTab, livePrompt: () => (lastPayload ? lastPayload.prompt || null : undefined), computerNames: () => Object.fromEntries(phoneComputerRows.map((v) => [String(v.id), String(v.name || "")])), /* B-2804: the bell */ switchTab: (w) => switchTab(w), toast: (t, bad) => toast(t, !!bad), sb: (p, o) => sb(p, o), waitFor, commandRow: readCommand, sendQuiet: (name, payload) => sendCommand(name, payload, { quiet: true }), newLabelRoll: (anchor) => labelNewRollConfirm(anchor), readCommand, cancelPending, laptopOnline, offlineWords, printerName, sendQuietFollow: (name, payload) => sendCommand(name, payload, { quiet: true, followPick: true }), followsPick: () => !!deviceId && commandTarget("preview", {}) !== deviceId, pickDevice: () => (deviceId && commandTarget("preview", {}) !== deviceId ? String(commandTarget("preview", {})) : "") }); // B-1947: sendQuietFollow / followsPick; B-1961: pickDevice
 
 // ------------------------------------------------------- command outcomes
 //
@@ -2883,7 +2888,7 @@ function maybePlaySounds(p) {
 // 30 minutes, where he had scrolled to) - remembered on THIS phone only
 // (localStorage through store, which is try/catch'd: private mode = default tab).
 const LAST_VIEW_KEY = "shopperLastView";
-const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home)
+const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb", "notifs"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home) /* B-2804: + the bell's Notifications page (notifs). */
 const LAST_VIEW_SCROLL_MS = 30 * 60000;
 let currentTab = "run";
 let pendingScrollY = null;
@@ -2893,6 +2898,7 @@ function rememberView() {
 function restoreLastView(now = Date.now()) {
   const v = store.get(LAST_VIEW_KEY);
   if (!v || typeof v !== "object" || !LAST_VIEW_TABS.includes(v.tab)) return null;
+  if (v.tab === "notifs") { let seen = ""; try { seen = localStorage.getItem("shopperBellSeen") || ""; } catch (e) { /* none */ } if (seen !== "1") return null; } // B-2804: this phone never saw the bell's table (it is not there yet) = no way into its page
   const y = Number(v.y) || 0;
   const fresh = Number(v.at) > 0 && now - Number(v.at) < LAST_VIEW_SCROLL_MS;
   switchTab(v.tab);
@@ -2969,6 +2975,14 @@ function switchTab(which) {
 // changes, so the 3-second poll never fights the filter box.
 let lastInventoryKey = "";
 
+// B-2802: the small copy button beside an ASIN (lib/copy-button.js - the phone copy bundled in catalog-lib.js / belowmin-lib.js, no third copy).
+// A sibling of / next to the ASIN text, never part of it. null when there is no ASIN or the helper is not loaded.
+function invCopyAsin(asin) {
+  const a = String(asin == null ? "" : asin).trim();
+  const lib = self.ShopperCatalog || self.ShopperPrice;
+  if (!a || !lib || typeof lib.makeCopyButton !== "function") return null;
+  return lib.makeCopyButton(document, { value: a, what: "ASIN", className: "s-plain-btn" });
+}
 function invNode(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -3166,7 +3180,9 @@ function renderInventory(inv) {
     nums.appendChild(invNode("span", "inv-n inv-prep" + (r.prep < 0 ? " inv-neg" : ""), "Prep " + invUnits(r.prep)));
     nums.appendChild(invNode("span", "inv-n inv-transit", "Transit " + invUnits(r.inTransit)));
     row.appendChild(nums);
-    row.appendChild(invNode("div", "l-meta", r.asin));
+    const meta = invNode("div", "l-meta", r.asin);
+    { const cb = invCopyAsin(r.asin); if (cb) meta.appendChild(cb); } // B-2802
+    row.appendChild(meta);
     // v4.74 (B-570/B-571): pencil count + house expiry date.
     if (self.ShopperParity) self.ShopperParity.decorateProduct(row, r);
     els.invRows.appendChild(row);
@@ -3463,6 +3479,7 @@ async function invOpenReceive(r) {
     mode,
     onModeChange: invRememberReceiveMode,
     asin: r.asin,
+    asinCopy: invCopyAsin, // B-2802: the copy button beside the ASIN in the pop-up header
     title: r.title || r.asin,
     expected: r.house,
     expectedText: invUnits(r.house),
@@ -3652,6 +3669,7 @@ function renderInvBucket(inv) {
     }
     tr.appendChild(cell);
     const asinCell = invNode("td", "inv-asin", r.asin);
+    { const cb = invCopyAsin(r.asin); if (cb) asinCell.appendChild(cb); } // B-2802: the copy button right after the ASIN text (before the Pack Of bubble)
     // B-2488: the laptop's Pack Of value as a small bubble under the ASIN (same value, never assumed 1).
     if (typeof r.packText === "string" && r.packText) {
       let bubble;
@@ -3695,6 +3713,7 @@ async function invInvestigate(info) {
   // "no direct response" = the laptop's 30 s dispatcher gave up waiting: no link, no row - unknown, never "Claude is on it".
   if (status === "done" && res && res.note === "no direct response" && !res.sessionUrl && !res.row) return { ok: false, error: "Not sure it was sent - check the Investigations tab before trying again." };
   if (status === "done" && res && res.ok !== false) return { ok: true, duplicate: !!res.duplicate, minutesAgo: res.minutesAgo, sessionUrl: res.sessionUrl };
+  if (res && res.waiting && res.error) return { ok: false, waiting: true, error: res.error }; // B-2801: the laptop keeps the case and retries by itself
   return { ok: false, error: (res && res.error) || (row && row.reason) || invReceiveError(status) };
 }
 
@@ -4030,7 +4049,7 @@ function renderBank(sp) {
 // this app's own tabs. Nothing here works out a figure.
 let glOpen = new Set(); // Do next rows opened in place (read-only on the phone)
 
-function glGo(target) {
+function glGo(target, opts) {
   const go = {
     buylist: () => switchTab("buylist"),
     buyqueue: () => switchTab("run"),
@@ -4058,11 +4077,29 @@ function glGo(target) {
     voc: () => window.open("https://sellercentral.amazon.com/voice-of-the-customer", "_blank", "noopener"),
     // B-1101 (v2.0.57): Seller Central's Account Health page.
     health: () => window.open("https://sellercentral.amazon.com/performance/account/health", "_blank", "noopener"),
+    // B-2804: the bell's places (remote/notifs-view.js). An outside page opens inside the tap, so iOS lets it.
+    disbursement: () => { switchTab("cashflow"); setTimeout(() => { const c = document.querySelector("#cfmBody .dsb-card"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" }); }, 350); },
+    reimb: () => switchTab("reimb"),
+    competitors: () => switchTab("competitors"),
+    endofrun: () => { switchTab("run"); setTimeout(() => { const c = els.reportCard; if (c && !c.hidden && c.scrollIntoView) c.scrollIntoView({ block: "start" }); }, 250); },
+    walmartSignIn: () => window.open("https://www.walmart.com/orders", "_blank", "noopener"),
+    samsSignIn: () => window.open("https://www.samsclub.com/orders", "_blank", "noopener"),
+    amazonSignIn: () => window.open("https://www.amazon.com/gp/css/order-history", "_blank", "noopener"),
     // B-1319 (v2.0.78): the phone never writes to ScanPower - it shows the House list; the
     // row's detail says to press Update ScanPower batch on the laptop.
     updatebatch: () => openInventoryView("house"),
   }[target];
   if (go) go();
+  // B-2804: { focus: "<asin>" } - the Pricing card for that ASIN is scrolled to once it is drawn (best effort, 5 s)
+  if (go && opts && opts.focus) {
+    let n = 0;
+    const t = setInterval(() => {
+      n++;
+      const e = [...document.querySelectorAll("[data-needs-id]")].find((x) => x.dataset.needsId === opts.focus);
+      if (e) { clearInterval(t); try { e.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) { e.scrollIntoView(); } e.classList.add("needs-focus"); setTimeout(() => e.classList.remove("needs-focus"), 3000); }
+      else if (n >= 12) clearInterval(t);
+    }, 400);
+  }
 }
 // B-1773: the notification targets that have a phone page (the rest: the row is Mark done / Dismiss only).
 const GL_NOTIF_GO = ["voc", "pipeline", "arrivals", "buyqueue", "runreviews", "wizard", "accounts", "setup", "plaid"];

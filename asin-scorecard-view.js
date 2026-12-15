@@ -63,14 +63,14 @@
     // B-2708: why it is (not) in play - { state, why, mark, buyAgain }
     var a = x.a || null;
     var activity = a ? { state: a.s === "w" ? "winding" : a.s === "r" ? "retired" : "active", why: a.w || "", mark: a.m === "k" ? "keep" : a.m === "r" ? "retire" : "", buyAgain: !!a.b } : null;
-    return { asin: x.asin, title: x.title, rank: x.rank, score: x.score, grade: x.grade, reasons: reasons, signals: sigs, pie: pie, stats: st, activity: activity, spark: Array.isArray(x.sp) ? x.sp : null }; // B-2717
+    return { asin: x.asin, title: x.title, rank: x.rank, score: x.score, grade: x.grade, reasons: reasons, signals: sigs, pie: pie, stats: st, activity: activity, early: x.e ? { why: String(x.e) } : null, spark: Array.isArray(x.sp) ? x.sp : null }; // B-2717
   }
   var inflated = null, inflatedSrc = null;
   function inflate(sc) {
     if (!sc || !Array.isArray(sc.best)) return null;
     if (sc === inflatedSrc) return inflated;
     inflatedSrc = sc;
-    inflated = { at: sc.at, from: sc.from, to: sc.to, eligible: sc.eligible, best: sc.best.map(inflateOne), worst: (sc.worst || []).map(inflateOne), winding: (sc.winding || []).map(inflateOne), retired: (sc.retired || []).map(inflateOne), cnt: Array.isArray(sc.cnt) ? sc.cnt : null };
+    inflated = { at: sc.at, from: sc.from, to: sc.to, eligible: sc.eligible, best: sc.best.map(inflateOne), worst: (sc.worst || []).map(inflateOne), winding: (sc.winding || []).map(inflateOne), retired: (sc.retired || []).map(inflateOne), early: (sc.early || []).map(inflateOne), cnt: Array.isArray(sc.cnt) ? sc.cnt : null };
     return inflated;
   }
   function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
@@ -105,10 +105,11 @@
     mid.appendChild(el("span", "asp-asin", x.asin + " · grade " + x.grade));
     top.appendChild(mid);
     b.appendChild(top);
-    if (act && act.why) { // B-2708
+    var earlyHere = !!(x.early && side === "off" && (!act || act.state === "active")); // B-2808: a too-early card says how little has reached Amazon
+    if (earlyHere || (act && act.why)) { // B-2708
       var why = el("span", "asp-why", "");
-      if (act.buyAgain) why.appendChild(el("span", "asp-chip asp-chip-good asp-again", "Buy again?"));
-      why.appendChild(doc.createTextNode(act.why));
+      if (act && act.buyAgain) why.appendChild(el("span", "asp-chip asp-chip-good asp-again", "Buy again?"));
+      why.appendChild(doc.createTextNode(earlyHere ? x.early.why : act.why));
       b.appendChild(why);
     }
     var chips = el("span", "asp-chips");
@@ -133,12 +134,26 @@
     s.setAttribute("data-asc", "off");
     s.appendChild(el("h3", "", "Not buying now"));
     var lines = el("div", "lines asp-lines");
-    [["Winding down (still stock at Amazon)", d.winding, d.cnt ? d.cnt[1] : 0, d.cnt ? d.cnt[3] : 0], ["Retired", d.retired, d.cnt ? d.cnt[2] : 0, d.cnt ? d.cnt[4] : 0]].forEach(function (g) {
+    [["Winding down (stock left to sell or on the way)", d.winding, d.cnt ? d.cnt[1] : 0, d.cnt ? d.cnt[3] : 0], ["Retired", d.retired, d.cnt ? d.cnt[2] : 0, d.cnt ? d.cnt[4] : 0]].forEach(function (g) {
       if (!g[1].length) return;
       lines.appendChild(el("p", "muted small asp-off-head", g[0] + " - " + whole(g[2] || g[1].length)));
       g[1].forEach(function (x) { lines.appendChild(card(x, "off")); });
       if (g[2] > g[1].length) lines.appendChild(el("p", "muted small asp-more", "and " + whole(g[2] - g[1].length) + " more (on the laptop page)"));
     });
+    s.appendChild(lines);
+    return s;
+  }
+  // B-2808: "Too early to judge" - a closed fold with its count (cards say how little has reached Amazon)
+  function earlyFold(d) {
+    var s = el("div", "section dash-sec asp-sec");
+    s.setAttribute("data-asc", "early");
+    s.appendChild(el("h3", "", "Too early to judge"));
+    var lines = el("div", "lines asp-lines");
+    var n = d.cnt && d.cnt[5] != null ? d.cnt[5] : d.early.length;
+    var more = d.cnt && d.cnt[6] ? d.cnt[6] : 0;
+    lines.appendChild(el("p", "muted small asp-off-head", "Under 10 sold and under 14 days in stock so far - " + whole(n)));
+    d.early.forEach(function (x) { lines.appendChild(card(x, "off")); });
+    if (more > 0 || n > d.early.length) lines.appendChild(el("p", "muted small asp-more", "and " + whole(Math.max(more, n - d.early.length)) + " more (on the laptop page)"));
     s.appendChild(lines);
     return s;
   }
@@ -214,6 +229,7 @@
     var hit = null;
     (data.best || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "best" }; });
     (data.worst || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "worst" }; });
+    (data.early || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "early" }; });
     (data.winding || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "winding" }; });
     (data.retired || []).forEach(function (x) { if (!hit && x.asin === asin) hit = { x: x, list: "retired" }; });
     return hit;
@@ -224,7 +240,7 @@
     var act = x.activity;
     if (!act) return;
     var bar = el("div", "asp-mark");
-    if (act.why) bar.appendChild(el("p", "muted small asp-mark-why", act.why));
+    if (act.why) bar.appendChild(el("p", "muted small asp-mark-why", x.early && act.state === "active" ? x.early.why : act.why)); // B-2808
     function btn(text, mark) {
       var b = el("button", "mini-btn asp-mark-btn", text);
       b.type = "button";
@@ -249,7 +265,7 @@
     head.appendChild(A.scoreRingSvg(doc, { score: x.score, grade: x.grade, size: 56 }));
     var ht = el("div", "asp-d-ht");
     ht.appendChild(el("h2", "asp-d-title", x.title || "(no name on file)"));
-    ht.appendChild(el("div", "asp-d-sub", x.asin + " · " + (hit.list === "best" ? "Best #" + x.rank : hit.list === "worst" ? "Worst #" + x.rank : hit.list === "winding" ? "Winding down" : "Retired") + " · score " + x.score + " · grade " + x.grade));
+    ht.appendChild(el("div", "asp-d-sub", x.asin + " · " + (hit.list === "best" ? "Best #" + x.rank : hit.list === "worst" ? "Worst #" + x.rank : hit.list === "early" ? "Too early to judge" : hit.list === "winding" ? "Winding down" : "Retired") + " · score " + x.score + " · grade " + x.grade));
     head.appendChild(ht);
     sheet.appendChild(head);
     markBar(x);
@@ -295,11 +311,12 @@
       U.send("asinScorecardRecompute", {}, rc).then(function (r) { U.say(r, "Scorecard recomputed - it shows here after the next Dashboard refresh"); });
     });
     head.appendChild(rc);
-    head.appendChild(el("p", "muted small asp-status", !data ? "Not read yet - refresh the Dashboard on the laptop." : (data.best.length + data.worst.length ? "As of " + stamp(data) + " · " + (data.eligible == null ? "?" : whole(data.eligible)) + " ASINs scored" + (data.from ? " · Sellerboard " + data.from + " to " + data.to : "") + (data.cnt ? " · " + whole(data.cnt[0]) + " active, " + whole(data.cnt[1]) + " winding down, " + whole(data.cnt[2]) + " retired" : "") : "Nothing is scored yet - tap Recompute (it reads Sellerboard's figures itself, about a minute).")));
+    head.appendChild(el("p", "muted small asp-status", !data ? "Not read yet - refresh the Dashboard on the laptop." : (data.best.length + data.worst.length ? "As of " + stamp(data) + " · " + (data.eligible == null ? "?" : whole(data.eligible)) + " ASINs scored" + (data.from ? " · Sellerboard " + data.from + " to " + data.to : "") + (data.cnt ? " · " + whole(data.cnt[0]) + " active, " + whole(data.cnt[1]) + " winding down, " + whole(data.cnt[2]) + " retired" + (data.cnt[5] > 0 ? ", " + whole(data.cnt[5]) + " too early to judge" : "") : "") : "Nothing is scored yet - tap Recompute (it reads Sellerboard's figures itself, about a minute).")));
     pane.appendChild(head);
     if (data) {
       pane.appendChild(fold("best", "Best 15", data.best, "good"));
       pane.appendChild(fold("worst", "Worst 15", data.worst, "bad"));
+      if (data.early && data.early.length) pane.appendChild(earlyFold(data)); // B-2808
       if ((data.winding && data.winding.length) || (data.retired && data.retired.length)) pane.appendChild(offFold(data)); // B-2708
       else if (!data.cnt && data.best.length + data.worst.length) pane.appendChild(el("p", "muted small asp-status", "Tap Recompute to sort out ASINs you are no longer buying."));
     }

@@ -1,0 +1,41 @@
+/* remote/notifs.css - B-2804 (v2.0.279): the notification bell (top bar button + count) and the phone's Notifications page. Tokens only (--s-*). */
+#bellBtn { position: relative; }
+#bellBtn[hidden] { display: none !important; } /* the bell waits for its table: hidden until a read of push_history has worked once (remote/notifs-view.js) */
+body:has(#mainView[hidden]) #bellBtn { display: none; } /* hidden before sign-in, like the menu button */
+.bell-badge {
+  position: absolute; top: -4px; right: -4px; box-sizing: border-box;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--s-red, #c62828); color: #fff; font: 700 10px/16px system-ui, sans-serif; text-align: center;
+  border: 1.5px solid var(--s-surface, #fff); pointer-events: none; font-variant-numeric: tabular-nums;
+}
+.bell-badge[hidden] { display: none; }
+
+#notifsPane { min-width: 0; }
+.nf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 2px; }
+.nf-pagetitle { margin: 0; font-size: 1.15rem; }
+.nf-asof { margin: 0 0 8px; }
+.nf-error { color: var(--s-red-ink); overflow-wrap: anywhere; margin: 6px 0; }
+.nf-sec { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; min-width: 0; }
+.nf-sh { display: flex; align-items: center; gap: 8px; }
+.nf-h { margin: 0; font-size: 1rem; }
+.nf-count { font-size: 12px; font-weight: 700; color: var(--s-text-muted); background: var(--s-n2); border-radius: 999px; padding: 1px 8px; }
+.nf-sh .nf-all { margin-left: auto; }
+.nf-day { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--s-text-muted); margin: 6px 0 -2px; }
+.nf-card { display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; min-width: 0; padding: 10px 12px; background: var(--s-surface); border: 1px solid var(--s-line); border-left: 4px solid var(--s-n4); border-radius: 10px; }
+.nf-needs { border-left-color: var(--s-orange); }
+.nf-handled, .nf-newer, .nf-answered { opacity: .8; }
+.nf-tap { cursor: pointer; }
+.nf-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.nf-title { overflow-wrap: anywhere; min-width: 0; }
+.nf-time { color: var(--s-text-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nf-meta { color: var(--s-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.nf-body { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.nf-bad { margin: 2px 0 0; color: var(--s-red-ink); font-size: 12px; overflow-wrap: anywhere; }
+.nf-note { align-self: flex-start; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--s-line); color: var(--s-text-muted); }
+.nf-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.nf-btns button { min-width: 0; }
+.nf-older { align-self: center; }
+
+/* The title steps down (remote/topbar-view.js fit; the title's size is the variable --s-tb-title) when the third button leaves a long page name no room - Light / Dark only (Retro's pixel title already wraps). */
+:root:not([data-theme="retro"]) body .s-topbar .s-tb-title[data-fit="1"] { --s-tb-title: 16px; }
+:root:not([data-theme="retro"]) body .s-topbar .s-tb-title[data-fit="2"] { --s-tb-title: 14px; }

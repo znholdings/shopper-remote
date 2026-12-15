@@ -137,6 +137,8 @@
     d.appendChild(top);
     if (check.at) d.appendChild(el("p", "muted small", "Last check " + when(check.at) + (c.tolerance != null ? " · tolerance " + money(c.tolerance) : "")));
     if (c.lastApply) d.appendChild(el("p", "muted small", "Last apply: " + when(typeof c.lastApply === "string" ? c.lastApply : c.lastApply.at || "")));
+    const jl = cogsJobLine(c.job);
+    if (jl) d.appendChild(jl);
     return d;
   }
 
@@ -360,12 +362,27 @@
     return card;
   }
 
+  // B-2800: a COGS Apply job's progress ("Apply running on <computer>, N of M") - from the shared progress row, so the phone shows the same line as the laptop
+  function cogsJobLine(job) {
+    const j = obj(job);
+    if (!j.status) return null;
+    const where = j.own === false && j.computer ? " on " + clip(j.computer, 40) : "";
+    const t = j.status === "running" ? "Apply running" + where + ", " + num(j.done) + " of " + num(j.total)
+      : j.status === "finished" ? "Apply finished" + where + ": " + num(j.done) + " of " + num(j.total) + " rows"
+        : "Apply stopped" + where + " at " + num(j.done) + " of " + num(j.total) + " - " + (j.next ? clip(j.next, 140) : "tap Apply picks again to finish the rest");
+    return el("p", "small ops-cogs-job ops-cogs-job-" + clip(j.status, 12), t);
+  }
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
   function cogsCard(cogs) {
     const c = obj(cogs), check = obj(c.check);
     const rows = arr(check.rows);
     if (!rows.length) return null; // B-2071 (v2.0.158): no differences - Run COGS check and the last-check line live in the Checks menu
     const card = el("section", "ops-card ops-cogs");
     card.appendChild(el("h3", "", "COGS check"));
+    const jobLine = cogsJobLine(c.job);
+    if (jobLine) card.appendChild(jobLine);
+    const running = obj(c.job).status === "running";
     const picks = {};
     for (const r of rows.slice(0, 40)) {
       const asin = clip(r.asin, 10);
@@ -387,8 +404,9 @@
     const apply = btn("Apply picks", "ops-cogs-apply");
     apply.addEventListener("click", () => run({
       name: "cogsCheckApply", payload: { sig: clip(check.sig, 120), confirmed: true, picks: Object.assign({}, picks), custom: {} },
-      confirm: "Write these " + Object.keys(picks).length + " cost pick(s) to Sellerboard?", btn: apply, ok: "COGS applied",
+      confirm: "Write these " + Object.keys(picks).length + " cost pick(s) to Sellerboard?", btn: apply, ok: "Apply started on the computer - the count shows above",
     }));
+    if (running) { apply.disabled = true; apply.title = "An Apply is already running"; } // B-2800: one Apply at a time (the computer refuses a second one too)
     card.appendChild(apply);
     return card;
   }

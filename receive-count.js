@@ -806,7 +806,12 @@
     var titleEl = h("div", "rc-title", title);
     titleEl.setAttribute("id", uid + "-title");
     heads.appendChild(titleEl);
-    heads.appendChild(h("div", "rc-asin", asin + " \u00b7 " + where));
+    var asinLine = h("div", "rc-asin", asin + " \u00b7 " + where);
+    // B-2802: a host may hand over a small copy button for the ASIN (opts.asinCopy(asin) -> a node). A sibling of the text, never part of it.
+    var asinCopyNode = null;
+    if (typeof opts.asinCopy === "function") { try { asinCopyNode = opts.asinCopy(asin) || null; } catch (e) { asinCopyNode = null; } }
+    if (asinCopyNode) asinLine.appendChild(asinCopyNode);
+    heads.appendChild(asinLine);
     var xBtn = h("button", "rc-x", "\u2715");
     xBtn.type = "button";
     xBtn.setAttribute("aria-label", "Close the counter");
@@ -971,8 +976,8 @@
     card.appendChild(makeAsk);
     overlay.appendChild(card);
 
-    var focusables = [xBtn, modePacks, modePieces, plusBtn, pcBtn, fullBtn, input, addBtn, undoBtn, clearBtn, voiceBtn, clearYes, clearNo,
-      voiceText, voiceAdd, voiceClose, doneBtn, makeBtn, invBtn, makeYes, makeNo];
+    var focusables = [xBtn].concat(asinCopyNode ? [asinCopyNode] : []).concat([modePacks, modePieces, plusBtn, pcBtn, fullBtn, input, addBtn, undoBtn, clearBtn, voiceBtn, clearYes, clearNo,
+      voiceText, voiceAdd, voiceClose, doneBtn, makeBtn, invBtn, makeYes, makeNo]);
 
     // ---- state -> screen
     function say(text, kind) {
@@ -1282,6 +1287,9 @@
           sayInv("Already sent " + (m < 1 ? "just now" : m + " min ago") + ".", "ok", res.sessionUrl, "Open the earlier session");
         } else if (res && res.ok) {
           sayInv("Claude is on it - open the session to follow it.", "ok", res.sessionUrl);
+        } else if (res && res.waiting) {
+          // B-2801: Claude did not take it yet; Shopper keeps the case on its Investigations row and retries by itself - not an error.
+          sayInv(res.error ? String(res.error) : "Claude did not take the case right now. Shopper will retry by itself.", "");
         } else {
           sayInv(res && res.error ? String(res.error) : "It was not sent.", "bad");
         }
@@ -1918,7 +1926,9 @@
     if (s === "fixed") { text = "Claude: fixed"; kind = "good"; }
     else if (s === "explained") { text = "Claude: explained"; kind = "good"; }
     else if (s.indexOf("needs") === 0) { text = "Claude: needs you"; kind = "warn"; }
+    else if (/^failed:\s*(rate limited|busy)\s+\d+\s+times/.test(s)) { text = "Claude: couldn't start - press Investigate again"; kind = "bad"; } // B-2801 (= investigationChip)
     else if (s.indexOf("failed") === 0) { text = "Claude: failed"; kind = "bad"; }
+    else if (s.indexOf("waiting") === 0) { var wn = /\(retry (\d+) of \d+\)/.exec(s); text = "Claude: waiting" + (wn ? " (retry " + wn[1] + " of 12)" : ""); } // B-2801 (= investigationChip)
     else if (s && s !== "sent" && s !== "working") { text = "Claude: " + s.slice(0, 24); }
     var wrap = h("span", "rc-claude");
     var chip = h("button", "rc-claude-chip rc-claude-" + kind, text);

@@ -14,9 +14,9 @@
   const STYLE = ".apo-block{margin:4px 0 8px;padding:8px 10px;border:1px solid rgba(127,127,127,.35);border-radius:8px}" +
     ".apo-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}.apo-status{font-weight:600}" +
     ".apo-btns{display:flex;flex-wrap:wrap;gap:6px}.apo-btns .s-btn{font-size:.85rem;padding:5px 12px}.apo-block p{margin:4px 0 0;overflow-wrap:anywhere}.apo-warn{color:#9a5b00}";
-  const CONFIRM = "Turn on the automatic payout? Every night from 7 PM the Payout copy presses Request Payment on Seller Central (Standard Orders) once - never twice in 24 hours.";
+  const CONFIRM = "Turn on the automatic payout? Every night from 7 PM the Payout copy presses Request Payment on Seller Central (Standard Orders) once - never twice in 24 hours. On Sundays, right after the nightly payout, it also presses it once on Invoiced Orders."; // = cashflow/auto-payout-block.js APO_CONFIRM_TEXT
   const SETUP = "Runs on the Payout copy (second Chrome profile on the Optiplex)"; // lib/auto-payout.js AUTO_PAYOUT_SETUP_WORDS
-  const NOTE = "Presses Request Payment on Seller Central's Standard Orders row once a night - never twice in 24 hours."; // AUTO_PAYOUT_PRESS_NOTE
+  const NOTE = "Presses Request Payment on Seller Central's Standard Orders row once a night - never twice in 24 hours. Once a week (Sundays, right after the nightly payout) it also presses it on the Invoiced Orders row."; // AUTO_PAYOUT_PRESS_NOTE
   const PULL_ASK = "Pull the Standard Orders payout now? The Payout copy presses Request Payment on Seller Central once (never twice in 24 hours)."; // AUTO_PAYOUT_PULL_CONFIRM_TEXT
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   // Central time words, the same rule as lib/auto-payout.js whenText.
@@ -138,11 +138,13 @@
     if (on) {
       let next = "";
       if (!pc) next = "Nothing runs until the Payout copy is set up";
-      else if (d && Number.isFinite(Number(d.nextAt)) && Number(d.nextAt) > 0) next = "Next pull: " + whenText(Number(d.nextAt), now) + (pc.name ? " (" + pc.name + ")" : "");
+      else if (d && Number.isFinite(Number(d.nextAt)) && Number(d.nextAt) > 0) next = (d.lastKind === "waiting" ? "Next check: " : "Next pull: ") + whenText(Number(d.nextAt), now) + (pc.name ? " (" + pc.name + ")" : ""); // B-2805: waiting on a greyed-out button = the next CHECK (lib/auto-payout.js autoPayoutLines)
       else next = "Next pull: worked out on the Payout copy";
       w.append(el("p", "cfm-note cfm-keep apo-next", next));
     }
     if (d && d.lastText) w.append(el("p", "cfm-note cfm-keep apo-last", "Last: " + (d.lastAt != null && Number.isFinite(Number(d.lastAt)) ? absWhen(Number(d.lastAt)) + " - " : "") + d.lastText));
+    if (on && d && d.invoiced && d.invoiced.line) w.append(el("p", "cfm-note cfm-keep apo-invoiced", d.invoiced.line)); // B-2807: worded by lib/auto-payout.js phoneAutoPayout (invoicedLines)
+    if (on && d && d.invoiced && d.invoiced.last) w.append(el("p", "cfm-note cfm-keep apo-invoiced-last", d.invoiced.last));
     return w;
   }
 

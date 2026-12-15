@@ -22,6 +22,7 @@ const ACA_SS_FRESH_MS = 48 * 3600 * 1000;
 const ACA_GROUP_CAP = 40; // cards kept per Not-buying-now group
 const ACA_HISTORY_DAYS = 365;
 const ACA_TOMBSTONE_MS = 180 * 86400000; // an "auto" mark is kept this long
+const ACA_REMOVAL_FRESH_MS = 48 * 3600 * 1000; // B-2809: the stranded read must be this fresh to say Amazon shut a listing
 const ACA_MARKS = Object.freeze(["keep", "retire", "auto"]);
 const ACA_APPROVED_RE = /^(approv|condition|adjust|yes$|y$|ok$|buy$)/;
 
@@ -97,6 +98,18 @@ function acaBuyRhythm(historyRows, bankByAsin, todayIso) {
   return out;
 }
 
+/** B-2808: "1 sold so far - 35 in transfer, 146 on the way" (e = { sold, transfer }; way = units on the way, from the activity's facts). */
+function acaEarlyWhy(e, way) {
+  const sold = Number(e && e.sold) > 0 ? Math.round(Number(e.sold)) : 0;
+  const tr = Number(e && e.transfer) > 0 ? Math.round(Number(e.transfer)) : 0;
+  const w = Number(way) > 0 ? Math.round(Number(way)) : 0;
+  const bits = [];
+  if (tr > 0) bits.push(`${tr} in transfer`);
+  if (w > 0) bits.push(`${w} on the way`);
+  return `${sold} sold so far${bits.length ? ` - ${bits.join(", ")}` : ""}`;
+}
+const earlyComing = (x) => (Number(x && x.early && x.early.transfer) || 0) + (Number(x && x.early && x.early.way) || 0);
+
 const quiet = (r, show) => `Not bought since ${show}${r && r.gapDays != null ? ` (usually every ~${r.gapDays} d)` : ""}`;
 
 /**
@@ -111,13 +124,30 @@ function acaActivity(i = {}) {
   const avail = i.availAtAmazon == null ? null : Number(i.availAtAmazon);
   const way = Number(i.onTheWay) > 0 ? Number(i.onTheWay) : 0;
   if (mark && mark.m === "keep") return { state: "active", why: `You marked it Keep ${acaShow(acaDay(mark.at))}`, at: Number(mark.at) || null };
-  if (mark && mark.m === "retire") {
+  const gone = !!(i.blocked || i.amazonShut); // B-2809 review: blocked / shut holds whatever a Retire mark says - no "Buy again?" chip, and a buy after the mark does not make it active
+  const cleared = !!(mark && mark.m === "retire" && r && r.lastBuy && r.lastBuy > acaDay(mark.at));
+  if (mark && mark.m === "retire" && !(cleared && gone)) {
     const mday = acaDay(mark.at);
-    if (r && r.lastBuy && r.lastBuy > mday) return { state: "active", why: `Bought again ${acaShow(r.lastBuy)} - your Retire mark is cleared`, at: dayMs(r.lastBuy), cleared: true };
-    return { state: "retired", why: `You retired it ${acaShow(mday)}${avail > 0 ? ` - ${avail} left at Amazon` : ""}`, at: Number(mark.at) || null };
+    if (cleared) return { state: "active", why: `Bought again ${acaShow(r.lastBuy)} - your Retire mark is cleared`, at: dayMs(r.lastBuy), cleared: true };
+    return { state: "retired", why: `You retired it ${acaShow(mday)}${avail > 0 ? ` - ${avail} left at Amazon` : ""}`, at: Number(mark.at) || null, ...(gone ? { dead: true } : {}) };
   }
+  const clr = cleared ? { cleared: true } : {};
+  // B-2809: a blocked ASIN, or a listing Amazon shut, is never judged for Best / Worst - and never gets the "Buy again?" chip (dead: true).
+  if (i.blocked) {
+    const bits = [];
+    if (way > 0) bits.push(`${way} on the way`);
+    if (avail > 0) bits.push(`${avail} left at Amazon`);
+    return { state: bits.length ? "winding" : "retired", why: `Blocked${bits.length ? ` - ${bits.join(", ")}` : ""}`, at: null, dead: true, ...clr };
+  }
+  if (i.amazonShut) return { state: "retired", why: `Amazon shut the listing (${String(i.amazonShut)})${avail > 0 ? ` - ${avail} left at Amazon` : ""}`, at: null, dead: true, ...clr };
   if (i.listingDeleted) return { state: "retired", why: `Listing deleted ${typeof i.listingDeleted === "string" ? i.listingDeleted : ""}`.trim(), at: null };
   if (i.ssUsable === true && i.ssListed === false && avail === 0 && !(way > 0)) return { state: "retired", why: "Listing gone from Seller Snap, nothing on hand", at: null };
+  // B-2809 rule 3: gone from a usable Seller Snap read, nothing at Amazon, not on the buy list, and the last buy is older than its own window (or none in a year):
+  // retired even with units "on the way" (that count may be stale). Missing from Seller Snap alone proves nothing - a recent buy keeps it active.
+  if (i.ssUsable === true && i.ssListed === false && avail === 0 && !i.onList && !i.noBuyData && way > 0) {
+    const since = r && r.lastBuy ? daysBetween(r.lastBuy, todayIso) : null;
+    if (!r || !r.lastBuy || since > r.windowDays) return { state: "retired", why: `Gone from Seller Snap, ${r && r.lastBuy ? `not bought since ${acaShow(r.lastBuy)}` : "not bought in the last year"} - ${way} still counted on the way`, at: r && r.lastBuy ? dayMs(r.lastBuy) : null, dead: true };
+  }
   if (way > 0) return { state: "active", why: `${way} on the way`, at: null };
   if (i.onList) return { state: "active", why: "On today's buy list", at: null };
   if (i.noBuyData) return { state: "active", why: "No buy history to judge by", at: null };
@@ -132,7 +162,7 @@ function acaActivity(i = {}) {
 }
 
 // the facts acaActivity read, kept small on each entry so a mark can be applied later without the sources
-const FACT_KEYS = ["rhythm", "onTheWay", "onList", "availAtAmazon", "ssUsable", "ssListed", "listingDeleted", "noBuyData"];
+const FACT_KEYS = ["rhythm", "onTheWay", "onList", "availAtAmazon", "ssUsable", "ssListed", "listingDeleted", "noBuyData", "blocked", "amazonShut"];
 const acaFacts = (i) => { const f = {}; for (const k of FACT_KEYS) if (i[k] !== undefined && i[k] !== null && (i[k] !== false || k === "ssListed")) f[k] = i[k]; return f; }; // ssListed:false means "not on Seller Snap" and must be kept
 
 /** facts + mark + today -> the entry's `activity` { state, why, at, f, mark?, buyAgain? } (score decides buyAgain) */
@@ -141,7 +171,8 @@ function acaBuild(facts, mark, todayIso, score) {
   const out = { state: a.state, why: a.why, at: a.at, f: facts };
   if (mark && (mark.m === "keep" || mark.m === "retire") && !a.cleared) out.mark = mark.m;
   if (a.cleared) out.cleared = true;
-  if (a.state !== "active" && Number(score) >= ACA_BUY_AGAIN_SCORE) out.buyAgain = true;
+  if (a.dead) out.dead = true; // B-2809: blocked / shut / gone - no "Buy again?" chip, however well it scored
+  if (a.state !== "active" && !a.dead && Number(score) >= ACA_BUY_AGAIN_SCORE) out.buyAgain = true;
   return out;
 }
 
@@ -151,14 +182,18 @@ const byBest = (a, b) => b.score - a.score || ((b.stats && b.stats.net90) ?? -In
 /** best 15 / worst 15 from the ACTIVE entries (the same split rule scoreAll always used), the other two groups sorted + capped. activityByAsin: { ASIN: activity } or Map. */
 function acaSplit(scored, activityByAsin, size = 15) {
   const get = (a) => (activityByAsin && (typeof activityByAsin.get === "function" ? activityByAsin.get(a) : activityByAsin[a])) || null;
-  const active = [], winding = [], retired = [];
+  const active = [], winding = [], retired = [], early = [];
   for (const x of scored) {
     let act = get(x.asin);
-    if (act && act.state !== "active" && Number(x.score) >= ACA_BUY_AGAIN_SCORE) act = { ...act, buyAgain: true };
+    if (act && act.state !== "active" && !act.dead && Number(x.score) >= ACA_BUY_AGAIN_SCORE) act = { ...act, buyAgain: true };
     if (act) x.activity = act;
     const st = act ? act.state : "active";
-    (st === "winding" ? winding : st === "retired" ? retired : active).push(x);
+    if (x.early) x.early = { ...x.early, way: Number(act && act.f && act.f.onTheWay) > 0 ? Number(act.f.onTheWay) : 0 }; // B-2808: the on-the-way part of the line comes from the facts
+    if (x.early) x.early.why = acaEarlyWhy(x.early, x.early.way);
+    // B-2808: an active ASIN that has barely reached Amazon is "too early to judge"; winding / retired win over it
+    (st === "winding" ? winding : st === "retired" ? retired : x.early ? early : active).push(x);
   }
+  early.sort((a, b) => earlyComing(b) - earlyComing(a) || String(a.asin).localeCompare(String(b.asin)));
   active.sort(byBest);
   const nBest = active.length >= size * 2 ? size : Math.min(size, Math.ceil(active.length / 2));
   const best = active.slice(0, nBest);
@@ -168,8 +203,8 @@ function acaSplit(scored, activityByAsin, size = 15) {
   worst.forEach((x, i) => { x.rank = i + 1; });
   winding.sort(byWorst);
   retired.sort(byWorst);
-  const counts = { active: active.length, winding: winding.length, retired: retired.length, windingMore: Math.max(0, winding.length - ACA_GROUP_CAP), retiredMore: Math.max(0, retired.length - ACA_GROUP_CAP) };
-  return { best, worst, winding: winding.slice(0, ACA_GROUP_CAP), retired: retired.slice(0, ACA_GROUP_CAP), counts };
+  const counts = { active: active.length, early: early.length, winding: winding.length, retired: retired.length, windingMore: Math.max(0, winding.length - ACA_GROUP_CAP), retiredMore: Math.max(0, retired.length - ACA_GROUP_CAP), earlyMore: Math.max(0, early.length - ACA_GROUP_CAP) };
+  return { best, worst, early: early.slice(0, ACA_GROUP_CAP), winding: winding.slice(0, ACA_GROUP_CAP), retired: retired.slice(0, ACA_GROUP_CAP), counts };
 }
 
 /**
@@ -181,32 +216,37 @@ function acaApplyMark(result, asin, mark, nowMs, size = 15) {
   const a = up(asin);
   const todayIso = acaDay(nowMs);
   const m = typeof mark === "string" ? { m: mark, at: nowMs } : isObj(mark) ? mark : null;
-  const lists = ["best", "worst", "winding", "retired"].map((k) => (Array.isArray(result[k]) ? result[k].map((x) => ({ ...x })) : []));
-  const [best, worst, winding, retired] = lists;
+  const lists = ["best", "worst", "winding", "retired", "early"].map((k) => (Array.isArray(result[k]) ? result[k].map((x) => ({ ...x })) : []));
+  const [best, worst, winding, retired, early] = lists;
   let entry = null;
   for (const l of lists) { const i = l.findIndex((x) => x && up(x.asin) === a); if (i >= 0) { entry = l.splice(i, 1)[0]; break; } }
   if (!entry) return { ...result, markedAt: nowMs };
-  const was = entry.activity ? entry.activity.state : "active";
+  const wasState = entry.activity ? entry.activity.state : "active";
+  const was = wasState === "active" && entry.early ? "early" : wasState; // B-2808: the group it was in
   const act = acaBuild(entry.activity && entry.activity.f ? entry.activity.f : {}, m, todayIso, entry.score);
   entry.activity = act;
+  let now = act.state;
   if (act.state === "active") {
     delete entry.activity.buyAgain;
-    (entry.score >= 50 ? best : worst).push(entry);
+    if (entry.early) { early.push(entry); now = "early"; } // B-2808: Keep is "still buying", not "judge it now" - too early stays too early
+    else (entry.score >= 50 ? best : worst).push(entry);
   } else (act.state === "winding" ? winding : retired).push(entry);
   best.sort(byBest);
   worst.sort((x, y) => x.score - y.score || String(x.asin).localeCompare(String(y.asin)));
   winding.sort(byWorst);
   retired.sort(byWorst);
+  early.sort((a, b) => earlyComing(b) - earlyComing(a) || String(a.asin).localeCompare(String(b.asin)));
   const bestK = best.slice(0, size), worstK = worst.slice(0, size);
   bestK.forEach((x, i) => { x.rank = i + 1; });
   worstK.forEach((x, i) => { x.rank = i + 1; });
   winding.forEach((x) => { delete x.rank; });
   retired.forEach((x) => { delete x.rank; });
+  early.forEach((x) => { delete x.rank; });
   const c = isObj(result.counts) ? { ...result.counts } : {};
-  const move = (st, d) => { if (st === "active" || st === "winding" || st === "retired") c[st] = Math.max(0, (Number(c[st]) || 0) + d); };
-  move(was, -1); move(act.state, +1);
+  const move = (st, d) => { if (st === "active" || st === "winding" || st === "retired" || (st === "early" && c.early != null)) c[st] = Math.max(0, (Number(c[st]) || 0) + d); };
+  move(was, -1); move(now, +1);
   c.best = bestK.length; c.worst = worstK.length;
-  return { ...result, best: bestK, worst: worstK, winding: winding.slice(0, ACA_GROUP_CAP), retired: retired.slice(0, ACA_GROUP_CAP), counts: c, markedAt: nowMs };
+  return { ...result, best: bestK, worst: worstK, winding: winding.slice(0, ACA_GROUP_CAP), retired: retired.slice(0, ACA_GROUP_CAP), ...(Array.isArray(result.early) || early.length ? { early: early.slice(0, ACA_GROUP_CAP) } : {}), counts: c, markedAt: nowMs };
 }
 
 /** a stored marks object -> only the marks still worth keeping (an "auto" tombstone older than 180 days is dropped) */
@@ -221,7 +261,7 @@ function acaCleanMarks(raw, nowMs) {
   }
   return out;
 }
-__m["asin-scorecard-activity.js"] = { ACA_RHYTHM_MULT, ACA_MIN_DAYS, ACA_MAX_DAYS, ACA_SINGLE_BUY_DAYS, ACA_BUY_AGAIN_SCORE, ACA_SS_MIN_ASINS, ACA_SS_FRESH_MS, ACA_GROUP_CAP, ACA_HISTORY_DAYS, ACA_TOMBSTONE_MS, ACA_MARKS, ACA_APPROVED_RE, acaDay, acaShow, acaBuyRhythm, acaActivity, acaFacts, acaBuild, acaSplit, acaApplyMark, acaCleanMarks };
+__m["asin-scorecard-activity.js"] = { ACA_RHYTHM_MULT, ACA_MIN_DAYS, ACA_MAX_DAYS, ACA_SINGLE_BUY_DAYS, ACA_BUY_AGAIN_SCORE, ACA_SS_MIN_ASINS, ACA_SS_FRESH_MS, ACA_GROUP_CAP, ACA_HISTORY_DAYS, ACA_TOMBSTONE_MS, ACA_REMOVAL_FRESH_MS, ACA_MARKS, ACA_APPROVED_RE, acaDay, acaShow, acaBuyRhythm, acaEarlyWhy, acaActivity, acaFacts, acaBuild, acaSplit, acaApplyMark, acaCleanMarks };
 })();
 // ---- lib/asin-scorecard.js ----
 (function () {
@@ -240,7 +280,7 @@ __m["asin-scorecard-activity.js"] = { ACA_RHYTHM_MULT, ACA_MIN_DAYS, ACA_MAX_DAY
 // "no data" - nothing is guessed. READ-ONLY: this score feeds no buy list logic (score, quantity, rank, filter or sort).
 
 // B-2708: the active / winding / retired split (bundled above this file for the phone)
-const { acaSplit } = __m["asin-scorecard-activity.js"];
+const { acaSplit, acaEarlyWhy, ACA_GROUP_CAP } = __m["asin-scorecard-activity.js"];
 
 const SCORECARD_KEY = "shopperAsinScorecard";
 const SCORECARD_LIST_SIZE = 15;
@@ -255,6 +295,9 @@ const CREEP_PCT = 8; // the last 3 buys cost this much (or more) over the 90-day
 const REFUND_BASE_PCT = 5; // refunds above this share of units start to cost points
 const IN_STOCK_FLOOR = 14; // B-2719: fewest in-stock days a 90-day figure is scaled by (at most ~6x scale-up) - change only on Zach's word
 const IN_STOCK_MIN_RECORDED = 20; // B-2719: fewer recorded stock days than this = not enough history, the calendar window is used
+const EARLY_MIN_UNITS = 10; // B-2808: under this many units sold in 90 days ...
+const EARLY_MIN_DAYS = 14; // ... and under this many REAL in-stock days (before the IN_STOCK_FLOOR) = too early to judge
+const EARLY_NOHIST_UNITS = 3; // B-2808: with no stock history: under this many sold AND units in transfer
 const COVER_DAYS_LONG = 120; // days of stock at the 30-day rate
 const COVER_DAYS_VERY_LONG = 240;
 const TREND_FULL_PTS = 10; // margin 30 d - margin 90 d for the full +/- points
@@ -504,9 +547,28 @@ function scorecardEligible(f) {
   return u >= SCORECARD_MIN_UNITS || q >= SCORECARD_MIN_STOCK;
 }
 
+/**
+ * B-2808: an ASIN that has barely reached Amazon is "Too early to judge" - on neither Best nor Worst (a lucky single sale cannot be a Best either).
+ * Too early when ALL hold: under EARLY_MIN_UNITS sold in 90 days (a missing 90-day row = 0), under EARLY_MIN_DAYS REAL in-stock days in the 90-day window
+ * (f.inStock.d90.scaled, before the floor), and no units aged 181+ days (old stock that does not sell is judged).
+ * No stock history (d90 null): too early only when under EARLY_NOHIST_UNITS sold AND units are in transfer.
+ * -> null | { why, sold, transfer }
+ */
+function scorecardTooEarly(f) {
+  if (!f) return null;
+  const sold = f.sb90 && fin(f.sb90.u) != null ? Math.max(0, fin(f.sb90.u)) : 0;
+  const transfer = f.stock && f.stock.transfer > 0 ? Number(f.stock.transfer) : 0;
+  if (f.stock && fin(f.stock.aged181) != null && fin(f.stock.aged181) > 0) return null;
+  const i90 = f.inStock && f.inStock.d90;
+  if (i90) {
+    if (!(sold < EARLY_MIN_UNITS && Number(i90.scaled) < EARLY_MIN_DAYS)) return null;
+  } else if (!(sold < EARLY_NOHIST_UNITS && transfer > 0)) return null;
+  return { why: acaEarlyWhy({ sold, transfer }, 0), sold, transfer };
+}
+
 /** The context the points are scaled against: the median profit of the ASINs that made money, and every eligible ASIN's 90-day units. */
 function scorecardContext(features, todayIso) {
-  const elig = (Array.isArray(features) ? features : []).filter(scorecardEligible);
+  const elig = (Array.isArray(features) ? features : []).filter(scorecardEligible).filter((f) => !scorecardTooEarly(f)); // B-2808: one sale x 90/14 would distort the median and the volume ranking
   const nets = elig.map((f) => measures(f).pace90Net).filter((n) => n != null && n > 0).sort((a, b) => a - b);
   const medianNet = nets.length ? (nets.length % 2 ? nets[(nets.length - 1) / 2] : (nets[nets.length / 2 - 1] + nets[nets.length / 2]) / 2) : 100;
   const units = elig.map((f) => { const p = measures(f).pace90Units; return p != null ? p : 0; }).sort((a, b) => a - b);
@@ -516,6 +578,7 @@ function scorecardContext(features, todayIso) {
 // ---- the signals -------------------------------------------------------------------------------------------------------------------------
 
 const NO_DATA = "no data";
+const inDays = (m) => (m.rawDays90 > 0 ? ` in ${m.rawDays90} in-stock days` : ""); // B-2808: the REAL day count (days90 is floored at 14 for the scaling); nothing when it is 0
 const sig = (key, pts, text, value = null, nodata = false) => ({ key, label: SIGNAL_LABEL[key], pts: r1(pts), text, value, nodata });
 const nodata = (key, why) => sig(key, 0, why ? `${NO_DATA} (${why})` : NO_DATA, null, true);
 
@@ -536,7 +599,7 @@ function profitSignal(f, ctx, m) {
   const ratio = net / med;
   const pts = clamp(6 + (12 * Math.log(ratio)) / Math.log(8), -12, 18);
   const times = ratio >= 1.5 ? `about ${r1(ratio)}x` : ratio >= 0.75 ? "about the same as" : "under";
-  if (m.days90 < 85) return sig("profit", pts, `Made ${money(m.net90)} in ${m.days90} in-stock days (~${money(net)} per 90 in-stock days, ${times} the typical ASIN's ${money(med)})`, net);
+  if (m.days90 < 85) return sig("profit", pts, `Made ${money(m.net90)}${inDays(m)} (~${money(net)} per 90 in-stock days, ${times} the typical ASIN's ${money(med)})`, net);
   return sig("profit", pts, `Made ${money(net)} over 90 days (${times} the typical ASIN's ${money(med)})`, net);
 }
 
@@ -544,7 +607,7 @@ function volumeSignal(f, ctx, m) {
   if (m.units90 == null || m.margin90 == null) return nodata("volume");
   if (m.margin90 < DECENT_MARGIN_PCT) return sig("volume", 0, `Sold ${m.units90} units, but volume only counts at ${DECENT_MARGIN_PCT}%+ margin (it is ${pct(m.margin90)})`, m.units90);
   const share = unitRank(m.pace90Units, ctx.units);
-  if (m.days90 < 85) return sig("volume", 16 * share, `Sold ${m.units90} units in ${m.days90} in-stock days at ${pct(m.margin90)} margin - ahead of ${Math.round(share * 100)}% of ASINs on volume`, m.units90);
+  if (m.days90 < 85) return sig("volume", 16 * share, `Sold ${m.units90} units${inDays(m)} at ${pct(m.margin90)} margin - ahead of ${Math.round(share * 100)}% of ASINs on volume`, m.units90);
   return sig("volume", 16 * share, `Sold ${m.units90} units at ${pct(m.margin90)} margin - ahead of ${Math.round(share * 100)}% of ASINs on volume`, m.units90);
 }
 
@@ -559,7 +622,7 @@ function losingSignal(f, ctx, m) {
   if (m.net90 != null && m.net90 < 0) {
     const loss = -m.net90;
     const extra = 10 * Math.min(1, Math.log(1 + -m.pace90Net) / Math.log(1 + 500)); // B-2719: the loss per 90 in-stock days
-    return sig("losing", -(15 + extra), `Lost ${money(loss)} over 90 days${m.days90 < 85 ? ` in ${m.days90} in-stock days` : ""}`, m.net90);
+    return sig("losing", -(15 + extra), `Lost ${money(loss)} over 90 days${m.days90 < 85 ? inDays(m) : ""}`, m.net90);
   }
   if (m.net30 != null && m.net30 < 0 && m.net90 != null && m.net90 >= 0) return sig("losing", -8, `Lost ${money(-m.net30)} in the last 30 days (the 90 days are still positive)`, m.net30);
   return sig("losing", 0, "Not losing money", m.net90 != null ? m.net90 : m.net30);
@@ -720,11 +783,12 @@ function scorecardPie(win) {
 function measures(f) {
   const w30 = f.sb30, w90 = f.sb90;
   const i30 = f.inStock && f.inStock.d30, i90 = f.inStock && f.inStock.d90;
+  const rawDays90 = i90 ? clamp(i90.scaled, 0, 90) : 90; // B-2808: the real in-stock days, for the text
   const days90 = i90 ? clamp(i90.scaled, IN_STOCK_FLOOR, 90) : 90; // B-2719: in-stock days (calendar window when there is no history)
   const days30 = i30 ? clamp(i30.scaled, 0, 30) : 30;
   const n90 = w90 && fin(w90.p) != null ? fin(w90.p) : null, u90 = w90 && fin(w90.u) != null ? fin(w90.u) : null, u30 = w30 && fin(w30.u) != null ? fin(w30.u) : null;
   return {
-    hasInStock: !!i30, days90, days30,
+    hasInStock: !!i30, days90, rawDays90, days30,
     pace90Net: n90 != null ? (n90 * 90) / days90 : null,
     pace90Units: u90 != null ? (u90 * 90) / days90 : null,
     rate30: u30 != null && days30 > 0 ? u30 / days30 : null,
@@ -797,7 +861,8 @@ function scoreAsin(f, ctx = null) {
     ais: st ? st.ais : null,
     buys180: Array.isArray(f.buys) ? f.buys.length : 0,
   };
-  return { asin: f.asin, title: f.title || "", score, grade: scorecardGrade(score), signals, reasons: pickReasons(signals, score), pie: scorecardPie(f.sb90), stats };
+  const early = scorecardTooEarly(f); // B-2808
+  return { asin: f.asin, title: f.title || "", score, grade: scorecardGrade(score), signals, reasons: pickReasons(signals, score), pie: scorecardPie(f.sb90), stats, ...(early ? { early } : {}) };
 }
 
 // ---- all of them -------------------------------------------------------------------------------------------------------------------------
@@ -816,15 +881,18 @@ function scoreAll(features, { todayIso = null, size = SCORECARD_LIST_SIZE, activ
   // B-2708: with an activity map the lists are the ACTIVE ASINs only (scores above are over every eligible ASIN, so they do not move); winding / retired go to their own groups.
   if (activityByAsin) {
     const sp = acaSplit(scored, activityByAsin, size);
-    return { best: sp.best, worst: sp.worst, winding: sp.winding, retired: sp.retired, eligible: scored.length, considered: list.length, counts: sp.counts };
+    return { best: sp.best, worst: sp.worst, early: sp.early, winding: sp.winding, retired: sp.retired, eligible: scored.length, considered: list.length, counts: sp.counts };
   }
-  const nBest = scored.length >= size * 2 ? size : Math.min(size, Math.ceil(scored.length / 2));
-  const best = scored.slice(0, nBest);
-  const nWorst = Math.min(size, scored.length - best.length);
-  const worst = nWorst > 0 ? scored.slice(scored.length - nWorst).reverse() : [];
+  // B-2808: too-early ASINs are on neither list (no activity map: they still go to `early`)
+  const early = scored.filter((x) => x.early).sort((a, b) => ((b.early.transfer || 0) - (a.early.transfer || 0)) || a.asin.localeCompare(b.asin)).slice(0, ACA_GROUP_CAP);
+  const judged = scored.filter((x) => !x.early);
+  const nBest = judged.length >= size * 2 ? size : Math.min(size, Math.ceil(judged.length / 2));
+  const best = judged.slice(0, nBest);
+  const nWorst = Math.min(size, judged.length - best.length);
+  const worst = nWorst > 0 ? judged.slice(judged.length - nWorst).reverse() : [];
   best.forEach((x, i) => { x.rank = i + 1; });
   worst.forEach((x, i) => { x.rank = i + 1; });
-  return { best, worst, eligible: scored.length, considered: list.length };
+  return { best, worst, early, eligible: scored.length, considered: list.length };
 }
 
 // ---- the buy list / phone badge (display only) -------------------------------------------------------------------------------------------
@@ -848,7 +916,7 @@ function scorecardBadgeLabel(asin, ranks) {
   if (w && w.rank > 0) return { kind: "bottom", rank: w.rank, score: w.score, label: `Bottom #${w.rank}`, title: `ASIN Scorecard: #${w.rank} of the worst ${ranks.worstN || SCORECARD_LIST_SIZE} (score ${w.score})${when}` };
   return null;
 }
-__m["asin-scorecard.js"] = { SCORECARD_KEY, SCORECARD_LIST_SIZE, SCORECARD_MIN_UNITS, SCORECARD_MIN_STOCK, BASE_SCORE, DECENT_MARGIN_PCT, PROMISE_GAP_PTS, PROMISE_DAYS, PROMISE_MIN_BUYS, CREEP_PCT, REFUND_BASE_PCT, IN_STOCK_FLOOR, IN_STOCK_MIN_RECORDED, COVER_DAYS_LONG, COVER_DAYS_VERY_LONG, TREND_FULL_PTS, SCORECARD_APPROVED_RE, SCORE_WEIGHTS, scorecardDay, scorecardParseDay, scorecardDaysBetween, scorecardShowDay, scorecardGradeWord, scorecardGrade, scorecardMargin, scorecardBuysByAsin, scorecardBankStats, scorecardInStockDays, scorecardCandidates, scorecardFeatures, scorecardEligible, scorecardContext, scorecardCoverDays, scorecardPie, scoreAsin, scoreAll, scorecardRanks, scorecardBadgeLabel };
+__m["asin-scorecard.js"] = { SCORECARD_KEY, SCORECARD_LIST_SIZE, SCORECARD_MIN_UNITS, SCORECARD_MIN_STOCK, BASE_SCORE, DECENT_MARGIN_PCT, PROMISE_GAP_PTS, PROMISE_DAYS, PROMISE_MIN_BUYS, CREEP_PCT, REFUND_BASE_PCT, IN_STOCK_FLOOR, IN_STOCK_MIN_RECORDED, EARLY_MIN_UNITS, EARLY_MIN_DAYS, EARLY_NOHIST_UNITS, COVER_DAYS_LONG, COVER_DAYS_VERY_LONG, TREND_FULL_PTS, SCORECARD_APPROVED_RE, SCORE_WEIGHTS, scorecardDay, scorecardParseDay, scorecardDaysBetween, scorecardShowDay, scorecardGradeWord, scorecardGrade, scorecardMargin, scorecardBuysByAsin, scorecardBankStats, scorecardInStockDays, scorecardCandidates, scorecardFeatures, scorecardEligible, scorecardTooEarly, scorecardContext, scorecardCoverDays, scorecardPie, scoreAsin, scoreAll, scorecardRanks, scorecardBadgeLabel };
 })();
 // ---- lib/donut-svg.js ----
 (function () {
