@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.279">
+<html lang="en" data-build="v2.0.280">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -959,6 +959,8 @@
   <script src="pipeline-actions-view.js"></script>
   <script src="scanpower-view.js"></script>
   <script src="fba-stock-view.js"></script>
+  <!-- B-2821: cogs-lib.js is GENERATED from lib/cogs-select.js + lib/cogs-mismatch.js (test/_cogs-bundle.mjs); the COGS card uses the computer's own rules (before pricing-actions-view.js). -->
+  <script src="cogs-lib.js"></script>
   <script src="pricing-actions-view.js"></script>
   <script src="books-lib.js"></script><!-- B-2548b: GENERATED from lib/book-manual-form.js (the one-off entry card's form check; before books-actions-view.js) -->
   <script src="books-actions-view.js"></script>

@@ -84,6 +84,22 @@
     st.textContent = ".ops-card{margin:10px 0;padding:8px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:8px}.ops-card h3{margin:0 0 6px;font-size:15px}.ops-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.ops-line{padding:6px 0;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);overflow-wrap:anywhere}.ops-pill{font-size:12px;opacity:.8}.ops-btn{min-height:40px}.ops-in{min-height:36px;max-width:100%;box-sizing:border-box}";
     document.head.appendChild(st);
   }
+  // B-2821: the COGS card's rows (a 2-column grid of cost buttons, 44 px high; colours from the --s-* tokens, so Light / Dark / Retro follow)
+  if (!document.getElementById("ops-cogs-css")) {
+    const cs = document.createElement("style");
+    cs.id = "ops-cogs-css";
+    // (the retro theme sets a 36 px min-height and its own background / shadow on every button with !important at two classes of weight: these carry three)
+    cs.textContent = ".ops-cogs-places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}" +
+      ".ops-cogs .ops-cogs-places .ops-cogs-place{min-height:44px;box-sizing:border-box;padding:6px 8px;text-align:left;overflow-wrap:anywhere;line-height:1.2}" +
+      ".ops-cogs-na{display:flex;align-items:center;border:1px dashed color-mix(in srgb,currentColor 30%,transparent);border-radius:8px;opacity:.75;font-size:13px}" +
+      ".ops-cogs-na.ops-cogs-st-blank{border:2px solid var(--s-red,#c0392b);opacity:1}.ops-cogs-na.ops-cogs-st-mixed{border:2px solid var(--s-yellow,#b7791f);opacity:1}" +
+      ".ops-cogs .ops-cogs-places .ops-cogs-st-differs{outline:2px solid var(--s-yellow,#b7791f);outline-offset:-2px}" +
+      ".ops-cogs .ops-cogs-places .ops-cogs-on{outline:3px solid var(--s-green,#2e8b57);outline-offset:-3px;font-weight:700;background:color-mix(in srgb,var(--s-green,#2e8b57) 25%,var(--s-surface,transparent))!important}" +
+      ".ops-cogs-on::before{content:'\\2713';margin-right:6px}" +
+      ".ops-cogs .ops-cogs-customrow input.ops-in.ops-cogs-custom{width:100%;min-height:44px}.ops-cogs-customrow{margin:4px 0}.ops-cogs-title{font-weight:600;overflow-wrap:anywhere}" +
+      ".ops-cogs .ops-cogs-apply,.ops-cogs .ops-cogs-run-card{width:100%;min-height:44px;margin-top:8px}.ops-cogs-blocked,.ops-cogs-cleared{margin:6px 0;padding:6px 8px;border-left:4px solid var(--s-yellow,#b7791f);background:color-mix(in srgb,var(--s-yellow,#b7791f) 14%,transparent);color:inherit;font-size:13px}";
+    document.head.appendChild(cs);
+  }
   const A = self.ShopperOpsAct || (self.ShopperOpsAct = makeAct());
   const { el, toast, btn, run, clip, arr, obj, editing } = A;
 
@@ -122,7 +138,7 @@
   // B-2071 (v2.0.158): Check aged / Check pricing errors / Run COGS check and their last-run lines in ONE closed menu.
   function checksMenu(cogs) {
     const c = obj(cogs), check = obj(c.check);
-    const n = arr(check.rows).length;
+    const n = num(check.total) || arr(check.items).length; // B-2821: the check's own count (the list may be cut at 100)
     const d = el("details", "ops-card ops-checks-menu");
     d.open = menuOpen;
     const sum = el("summary", "ops-menu-sum", "⋯ Checks");
@@ -135,9 +151,9 @@
     go.addEventListener("click", () => run({ name: "cogsCheckRun", payload: {}, btn: go, ok: "Checking COGS on the computer" }));
     top.appendChild(go);
     d.appendChild(top);
-    if (check.at) d.appendChild(el("p", "muted small", "Last check " + when(check.at) + (c.tolerance != null ? " · tolerance " + money(c.tolerance) : "")));
-    if (c.lastApply) d.appendChild(el("p", "muted small", "Last apply: " + when(typeof c.lastApply === "string" ? c.lastApply : c.lastApply.at || "")));
-    const jl = cogsJobLine(c.job);
+    if (check.at) d.appendChild(el("p", "muted small", "Last check " + when(check.at) + (c.tolerance != null ? " · tolerance " + Number(c.tolerance) + "%" : "")));
+    if (c.lastApply) d.appendChild(el("p", "muted small", "Last apply: " + when(typeof c.lastApply === "string" ? c.lastApply : c.lastApply.at || "") + (obj(c.lastApply).text ? " · " + clip(obj(c.lastApply).text, 200) : "")));
+    const jl = cogsJobLine(c.job, { picksHere: cogsPicksHere(c.job), lastApply: c.lastApply && typeof c.lastApply === "object" ? c.lastApply : null });
     if (jl) d.appendChild(jl);
     return d;
   }
@@ -362,58 +378,299 @@
     return card;
   }
 
-  // B-2800: a COGS Apply job's progress ("Apply running on <computer>, N of M") - from the shared progress row, so the phone shows the same line as the laptop
-  function cogsJobLine(job) {
-    const j = obj(job);
-    if (!j.status) return null;
-    const where = j.own === false && j.computer ? " on " + clip(j.computer, 40) : "";
-    const t = j.status === "running" ? "Apply running" + where + ", " + num(j.done) + " of " + num(j.total)
-      : j.status === "finished" ? "Apply finished" + where + ": " + num(j.done) + " of " + num(j.total) + " rows"
-        : "Apply stopped" + where + " at " + num(j.done) + " of " + num(j.total) + " - " + (j.next ? clip(j.next, 140) : "tap Apply picks again to finish the rest");
-    return el("p", "small ops-cogs-job ops-cogs-job-" + clip(j.status, 12), t);
-  }
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  // ---- B-2821 (v2.0.280): the COGS check card ----------------------------------------------------------------------------------------
+  // Zach 10/24 (B-1482): four costs are shown, he TAPS the one to keep or types one, and a row nothing is tapped on is NOT changed. Nothing is
+  // picked to start with; only tapped rows are sent; the computer works out the cost from its own stored list (the phone sends a place NAME, never a
+  // figure - except a typed cost) and refuses a list that was changed since it was shown. The costs, places and colours come from the computer's own
+  // code (remote/cogs-lib.js = lib/cogs-select.js + lib/cogs-mismatch.js). Without it the card shows the rows as text: no buttons, no Apply.
+  const COGS_PLACES = ["sb", "rp", "ss", "sas", "shopper"];
+  const COGS_LABEL = { sb: "Sellerboard", rp: "Replen Pulse", ss: "Seller Snap", sas: "SellerAmp", shopper: "Shopper" };
+  const COGS_OWN = { sb: "Sellerboard's cost", rp: "Replen Pulse's cost", ss: "Seller Snap's cost", sas: "SellerAmp's cost", shopper: "Shopper's cost", custom: "typed cost" };
+  const COGS_NA = { blank: "blank", none: "not listed", unread: "not read", mixed: "mixed" };
+  const COGS_HOLD_MS = 2 * 60 * 1000; // after "started": Apply stays off until the phone data shows that job, or this long
+  const COGS_OLD_MS = 24 * 3600 * 1000;
+  const COGS_OLD_TEXT = "the check is over 24 hours old - press Check now, then apply";
+  const COGS_BIG_TEXT = "more than 1000 - change that one on the computer"; // the phone's limit (the protocol allows 0..1000)
+  // These live OUTSIDE the card: the card is rebuilt on every phone update (during an Apply: after every row).
+  let cogsPicks = {}; // { ASIN: { pick: "sb"|"rp"|"ss"|"sas"|"shopper", cost } | { pick: "custom", text } }
+  let cogsSent = null; // { jobId, asins } the last Apply this phone started (its picks are cleared when that job finishes)
+  let cogsHold = null; // { jobId, until } Apply stays off until the phone data shows this job
+  let cogsSending = false; // an Apply command is on its way: no second one, also from a card redrawn meanwhile
+  let cogsCleared = ""; // "N picks cleared - the cost changed"
+  let lastPages = null;
+  let holdTimer = null;
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  const C = () => self.ShopperCogs || null;
+
+  function cogsCustomState(text) {
+    const c = C();
+    const p = c.parseCustomCost(text);
+    if (!p.ok) return { bad: p.reason };
+    if (p.empty) return { empty: true };
+    if (p.value > 1000) return { bad: COGS_BIG_TEXT };
+    return { ok: true, value: p.value };
+  }
+  // What a pick means for this row now -> { cost, label } | { bad } | null
+  function cogsPickOf(row, p) {
+    const c = C();
+    if (!p) return null;
+    if (p.pick === "custom") {
+      const s = cogsCustomState(p.text);
+      return s.ok ? { cost: s.value, label: COGS_OWN.custom } : s.bad ? { bad: s.bad } : null;
+    }
+    const cost = c.pickCostOf(row, p.pick);
+    return cost == null ? null : { cost, label: COGS_OWN[p.pick] };
+  }
+  // "$9.00 -> Sellerboard, Replen Pulse, SellerAmp, Shopper's cost" - from targetsFor, the same function the computer uses
+  function cogsTargetWords(row, cost) {
+    const c = C();
+    const names = c.targetsFor(row, cost).map((k) => (k === "shopper" ? "Shopper's cost" : COGS_LABEL[k]));
+    const st = obj(row.states);
+    let s = money(cost) + " -> " + names.join(", ");
+    if (st.sas !== "cost" && st.sas !== "blank") s += " · SellerAmp was not read - not changed";
+    if (st.rp === "none") s += " · not listed in Replen Pulse";
+    return s;
+  }
+
+  // The words of the job line (also the Checks menu's). ctx.picksHere = the phone still holds the picks of this job.
+  function cogsJobWords(job, ctx) {
+    const j = obj(job);
+    if (!j.status) return "";
+    const x = obj(ctx);
+    const name = clip(j.computer, 40);
+    const on = name ? " on " + name : "";
+    const prog = num(j.done) + " of " + num(j.total);
+    if (j.status === "running") return "Apply running" + on + ", " + prog;
+    if (j.status === "finished") {
+      if (j.own === false) return "Apply finished" + on + " (" + num(j.total) + " rows gone through) - look there for anything not saved";
+      const la = obj(x.lastApply);
+      return la.text ? "Apply finished" + on + ": " + clip(la.text, 200) : "Apply finished" + on + " (" + num(j.total) + " rows gone through)";
+    }
+    if (j.next) return "Apply stopped" + on + " at " + prog + " - " + clip(j.next, 140);
+    if (j.own === false) return "Apply stopped" + on + " at " + prog + " - finish it there, or run COGS check";
+    return "Apply stopped" + on + " at " + prog + " - " + (x.picksHere ? "tap Apply picks again to finish the rest" : "run COGS check to see what is left");
+  }
+  function cogsJobLine(job, ctx) {
+    const t = cogsJobWords(job, ctx);
+    return t ? el("p", "small ops-cogs-job ops-cogs-job-" + clip(obj(job).status, 12), t) : null;
+  }
+  const cogsPicksHere = (job) => !!(cogsSent && cogsSent.jobId && cogsSent.jobId === obj(job).jobId && cogsSent.asins.some((a) => cogsPicks[a]));
+
+  // The picks vs the list just drawn: a row gone, or a place that now shows another cost than the one he tapped, drops its pick.
+  function cogsReconcile(items, job) {
+    const j = obj(job);
+    const byAsin = new Map(items.map((r) => [clip(r.asin, 12), r]));
+    if (cogsSent && j.jobId && j.jobId === cogsSent.jobId && j.status === "finished") { // its rows were written: their picks are done, not "changed"
+      for (const a of cogsSent.asins) delete cogsPicks[a];
+      cogsSent = null;
+      cogsHold = null;
+    }
+    if (cogsHold && j.jobId && j.jobId === cogsHold.jobId) cogsHold = null;
+    let dropped = 0;
+    for (const a of Object.keys(cogsPicks)) {
+      const row = byAsin.get(a), p = cogsPicks[a];
+      const sentNow = cogsSent && cogsSent.jobId === j.jobId && cogsSent.asins.includes(a);
+      if (!row || (p.pick !== "custom" && C() && C().pickCostOf(row, p.pick) !== p.cost)) {
+        delete cogsPicks[a];
+        if (!sentNow) dropped++;
+      }
+    }
+    if (dropped) cogsCleared = plural(dropped, "pick", "picks") + " cleared - the cost changed";
+  }
+
+  function cogsConfirmText(list) {
+    const c = C();
+    const n = list.length;
+    const lines = list.slice(0, 8).map((x) => x.asin + " " + clip(x.title, 40) + " -> " + money(x.cost) + " (" + x.label + ")");
+    if (n > 8) lines.push("+" + (n - 8) + " more");
+    const cnt = { sb: 0, rp: 0, sas: 0, shopper: 0 };
+    for (const x of list) for (const k of c.targetsFor(x.row, x.cost)) if (k in cnt) cnt[k]++;
+    const all = [], some = [];
+    for (const k of ["sb", "rp", "sas", "shopper"]) {
+      const nm = k === "shopper" ? "Shopper's cost" : COGS_LABEL[k];
+      if (cnt[k] === n) all.push(nm); else some.push(cnt[k] ? COGS_LABEL[k] + " on " + cnt[k] + " of " + n : COGS_LABEL[k] + " not changed");
+    }
+    const where = all.length > 1 ? all.slice(0, -1).join(", ") + " and " + all[all.length - 1] : all[0];
+    return "Change " + plural(n, "cost", "costs") + "?\n" + lines.join("\n") + "\nEach is written to " + where + (some.length ? "; " + some.join(", ") : "") + ".\n" +
+      "Seller Snap is not written - it copies Sellerboard within the hour. Sellerboard's \"forever\" cost may also restate past orders.";
+  }
 
   function cogsCard(cogs) {
-    const c = obj(cogs), check = obj(c.check);
-    const rows = arr(check.rows);
-    if (!rows.length) return null; // B-2071 (v2.0.158): no differences - Run COGS check and the last-check line live in the Checks menu
+    if (!cogs) return null; // this update carries no COGS part (the computer could not read it just now): the picks wait
+    const c = obj(cogs), check = obj(c.check), job = obj(c.job);
+    const items = arr(check.items);
+    const la = c.lastApply && typeof c.lastApply === "object" ? obj(c.lastApply) : null;
+    const bad = arr(la && la.bad);
+    const jobOpen = job.status === "running" || job.status === "stopped";
+    cogsReconcile(items, job);
+    if (!items.length && !bad.length && !jobOpen) return null; // nothing to fix (the Checks menu holds Run COGS check and the last-check line)
     const card = el("section", "ops-card ops-cogs");
     card.appendChild(el("h3", "", "COGS check"));
-    const jobLine = cogsJobLine(c.job);
+    const jobLine = cogsJobLine(job, { picksHere: cogsPicksHere(job), lastApply: la });
     if (jobLine) card.appendChild(jobLine);
-    const running = obj(c.job).status === "running";
-    const picks = {};
-    for (const r of rows.slice(0, 40)) {
-      const asin = clip(r.asin, 10);
-      picks[asin] = r.pick === "sb" ? "sb" : "sheet";
+    const old = !!(check.at && Date.now() - Number(check.at) > COGS_OLD_MS);
+    const blocked = clip(c.blockedWhy, 200) || (old ? COGS_OLD_TEXT : "");
+    if (blocked) {
+      const w = el("p", "small ops-cogs-blocked", "Apply is off: " + blocked);
+      w.setAttribute("role", "status");
+      card.appendChild(w);
+      const again = btn("Run COGS check", "ops-cogs-run-card");
+      again.addEventListener("click", () => run({ name: "cogsCheckRun", payload: {}, btn: again, ok: "Checking COGS on the computer" }));
+      card.appendChild(again);
+    }
+    if (check.at) {
+      const pa = obj(check.pulledAt);
+      const read = [["Sellerboard", pa.sb], ["Replen Pulse", pa.rp], ["Seller Snap", pa.ss], ["SellerAmp", pa.sas]].map((p) => p[0] + " " + (p[1] ? when(p[1]) : "not read")).join(", ");
+      card.appendChild(el("p", "muted small ops-cogs-age", "Checked " + when(check.at) + ". Read: " + read));
+    }
+    const total = num(check.total) || items.length;
+    if (total > items.length) card.appendChild(el("p", "muted small ops-cogs-more", "Showing " + items.length + " of " + total + ". The rest come up once these are fixed and checked again, or use the computer."));
+    const cleared = el("p", "small ops-cogs-cleared");
+    cleared.setAttribute("role", "status");
+    cleared.hidden = true;
+    card.appendChild(cleared);
+    const tol = Number(c.tolerance) >= 0 ? Number(c.tolerance) : 0;
+    const lib = C();
+    const refs = [];
+    for (const r of items) {
+      const asin = clip(r.asin, 12);
       const line = el("div", "ops-line ops-cogs-row");
       line.dataset.asin = asin;
-      line.appendChild(el("div", "", clip(r.title || asin, 80) + " (" + asin + ")"));
-      line.appendChild(el("div", "muted small", "Sheet " + money(r.sheetCost) + " · Sellerboard " + money(r.sbCost) + " · diff " + money(r.diff)));
-      const sel = el("select", "ops-in ops-cogs-pick");
-      sel.setAttribute("aria-label", "Cost to keep for " + asin);
-      for (const [v, t] of [["sheet", "Keep the sheet cost"], ["sb", "Keep Sellerboard's cost"]]) {
-        const o = el("option", "", t); o.value = v; sel.appendChild(o);
+      line.appendChild(el("div", "ops-cogs-title", clip(r.title || asin, 80)));
+      line.appendChild(el("div", "muted small", [asin, r.diffPct == null ? "" : (r.diffPct > 0 ? "+" : "") + r.diffPct + "% off", r.orderCount ? plural(num(r.orderCount), "order", "orders") : ""].filter(Boolean).join(" · ")));
+      if (!lib) { // no shared rules on this page: the figures as text only
+        line.appendChild(el("div", "small", COGS_PLACES.map((k) => COGS_LABEL[k] + " " + money(r[k + "Cost"])).join(" · ")));
+        card.appendChild(line);
+        continue;
       }
-      sel.value = picks[asin];
-      sel.addEventListener("change", () => { picks[asin] = sel.value; });
-      line.appendChild(sel);
+      const cls = lib.classifyRowCosts(r, tol);
+      const grid = el("div", "ops-cogs-places");
+      const ref = { asin, row: r, btns: {}, input: null, target: null, err: null };
+      for (const k of COGS_PLACES) {
+        const cost = lib.pickCostOf(r, k);
+        const st = cls[k] || "blank";
+        if (cost == null) {
+          const na = el("span", "ops-cogs-place ops-cogs-na ops-cogs-st-" + st, COGS_LABEL[k] + ": " + (COGS_NA[st] || "blank"));
+          na.dataset.place = k;
+          grid.appendChild(na);
+          continue;
+        }
+        const b = btn(COGS_LABEL[k] + " " + money(cost), "ops-cogs-place ops-cogs-st-" + st);
+        b.dataset.place = k;
+        b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", () => {
+          const cur = cogsPicks[asin];
+          if (cur && cur.pick === k) delete cogsPicks[asin]; else cogsPicks[asin] = { pick: k, cost };
+          cogsCleared = "";
+          refresh();
+        });
+        ref.btns[k] = b;
+        grid.appendChild(b);
+      }
+      line.appendChild(grid);
+      const cw = el("div", "ops-cogs-customrow");
+      const input = el("input", "ops-in ops-cogs-custom");
+      input.type = "text";
+      input.setAttribute("inputmode", "decimal");
+      input.setAttribute("autocomplete", "off");
+      input.setAttribute("aria-label", "Custom cost for " + asin);
+      input.placeholder = "Custom cost";
+      input.addEventListener("input", () => {
+        const t = input.value;
+        if (!t.trim()) { if (cogsPicks[asin] && cogsPicks[asin].pick === "custom") delete cogsPicks[asin]; } else cogsPicks[asin] = { pick: "custom", text: t };
+        cogsCleared = "";
+        refresh();
+      });
+      cw.appendChild(input);
+      ref.input = input;
+      line.appendChild(cw);
+      ref.target = el("div", "small ops-cogs-target");
+      ref.err = el("div", "small error-text ops-cogs-err");
+      line.append(ref.target, ref.err);
+      refs.push(ref);
       card.appendChild(line);
     }
-    const apply = btn("Apply picks", "ops-cogs-apply");
-    apply.addEventListener("click", () => run({
-      name: "cogsCheckApply", payload: { sig: clip(check.sig, 120), confirmed: true, picks: Object.assign({}, picks), custom: {} },
-      confirm: "Write these " + Object.keys(picks).length + " cost pick(s) to Sellerboard?", btn: apply, ok: "Apply started on the computer - the count shows above",
-    }));
-    if (running) { apply.disabled = true; apply.title = "An Apply is already running"; } // B-2800: one Apply at a time (the computer refuses a second one too)
-    card.appendChild(apply);
+    for (const b of bad) card.appendChild(el("p", "small error-text ops-cogs-bad", clip(b.asin, 12) + " " + clip(b.title, 60) + (b.cost != null ? " (" + money(b.cost) + ")" : "") + ": " + clip(b.why, 300)));
+    let apply = null;
+    if (lib && items.length) {
+      apply = btn("Apply picks", "ops-cogs-apply");
+      card.appendChild(apply);
+    }
+    const holdOn = () => cogsSending || !!(cogsHold && Date.now() < cogsHold.until); // read at every repaint: a redraw can be held back by a focused box
+    // The ONE place the card's picks are read: what is on screen, the Apply button, and the payload all come from here.
+    function state() {
+      const list = [];
+      let badBox = false;
+      for (const ref of refs) {
+        const p = cogsPicks[ref.asin];
+        const k = cogsPickOf(ref.row, p);
+        if (k && k.bad) badBox = true;
+        else if (k) list.push({ asin: ref.asin, title: ref.row.title, row: ref.row, pick: p.pick, cost: k.cost, label: k.label });
+      }
+      return { list, badBox };
+    }
+    function refresh() {
+      for (const ref of refs) {
+        const p = cogsPicks[ref.asin];
+        const k = cogsPickOf(ref.row, p);
+        for (const pl of Object.keys(ref.btns)) {
+          const on = !!(p && p.pick === pl);
+          ref.btns[pl].setAttribute("aria-pressed", on ? "true" : "false");
+          ref.btns[pl].classList.toggle("ops-cogs-on", on);
+        }
+        const want = p && p.pick === "custom" ? p.text : ""; // a tap replaces a typed cost, typing replaces a tap
+        if (ref.input.value !== want) ref.input.value = want;
+        ref.target.textContent = k && k.cost != null ? cogsTargetWords(ref.row, k.cost) : "";
+        ref.err.textContent = k && k.bad ? k.bad : "";
+        ref.input.setAttribute("aria-invalid", k && k.bad ? "true" : "false");
+      }
+      const s = state();
+      cleared.hidden = !cogsCleared;
+      cleared.textContent = cogsCleared;
+      if (apply) {
+        apply.textContent = "Apply picks (" + s.list.length + ")";
+        const why = !s.list.length ? "Tap a cost on a row first" : s.badBox ? "A typed cost needs fixing first" : job.status === "running" ? "An Apply is already running" : job.status === "stopped" && job.own === false ? "An Apply stopped on the other computer - finish it there, or run COGS check" : blocked ? blocked : holdOn() ? "The Apply just started - waiting for the computer" : "";
+        apply.disabled = !!why;
+        apply.title = why;
+      }
+    }
+    if (apply) {
+      apply.addEventListener("click", async () => {
+        const s = state(); // built at the tap: the shown sig and ONLY the tapped rows
+        if (apply.disabled || !s.list.length || s.badBox) return;
+        const picks = {}, custom = {};
+        for (const x of s.list) { picks[x.asin] = x.pick; if (x.pick === "custom") custom[x.asin] = Number(x.cost); }
+        const payload = { sig: clip(check.sig, 120), confirmed: true, picks, custom };
+        if (typeof inPageConfirm !== "function") { toast("Cannot ask you to confirm here - nothing was sent.", true); return; } // never send a cost change without the Yes
+        if (!(await inPageConfirm(apply, cogsConfirmText(s.list), { yes: "Change " + plural(s.list.length, "cost", "costs"), no: "Cancel" }))) return;
+        if (cogsSending) return;
+        cogsSending = true;
+        if (!apply.isConnected) redraw(); // the card was rebuilt under the open confirm: turn the new card's Apply off too
+        let out = null;
+        try { out = await run({ name: "cogsCheckApply", payload, btn: apply, ok: "Apply started on the computer - the count shows above", fail: "Not applied" }); } finally { cogsSending = false; }
+        const res = obj(out && out.result);
+        if (out && out.ok && res.ok !== false) {
+          const asins = Object.keys(picks);
+          if (res.started === true || res.jobId) {
+            cogsSent = { jobId: clip(res.jobId, 40), asins };
+            cogsHold = { jobId: clip(res.jobId, 40), until: Date.now() + COGS_HOLD_MS };
+            clearTimeout(holdTimer);
+            holdTimer = setTimeout(redraw, COGS_HOLD_MS + 50); // run() turned the button back on: repaint now, and again when the wait is over
+          }
+        }
+        refresh(); // run() turned the button back on; the redraw below is held back while a box has the focus
+        redraw();
+      });
+    }
+    if (lib) refresh();
     return card;
   }
 
   function render(p) {
     const host = $("bmmActionsHost");
     if (!host) return;
+    lastPages = p;
     const pages = obj(obj(p).pages);
     const s = JSON.stringify([pages.cogs || null, pages.pricingErrors || null, pages.pricingFixes || null, pages.listingProblems || null]);
     if (s === sig && host.childNodes.length) return;
@@ -423,6 +680,8 @@
     curOpen = arr(obj(pages.pricingErrors).rows || pages.pricingErrors).map((x) => x && x.sku).filter(Boolean);
     for (const c of [checksMenu(pages.cogs), listingCard(pages.listingProblems), errorsCard(pages.pricingErrors), fixesCard(pages.pricingFixes), cogsCard(pages.cogs)]) if (c) host.appendChild(c);
   }
+
+  function redraw() { sig = ""; if (lastPages) render(lastPages); } // B-2821: repaint from the newest phone data (run() turned its button back on; the hold ran out)
 
   self.ShopperPricingActions = Object.freeze({ render, checks, errorsCard, listingCard, fixesCard, cogsCard });
 })();
