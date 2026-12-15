@@ -59,8 +59,8 @@
 .rb-case .rb-chip { white-space: normal; }
 .rb-case-line { font-size: 12px; color: var(--s-text-2, var(--s-text-muted)); overflow-wrap: anywhere; text-align: left; }
 .rb-case-did { color: var(--s-text); font-weight: 600; }
-.rb-case-amazon_replied, .rb-case-denied_final { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red-soft); }
-.rb-case-paid { background: var(--s-green-bg); color: var(--s-green-ink); border-color: var(--s-green-soft); }
+.rb-case-amazon_replied, .rb-case-denied_final, .rb-case-needs_argument { background: var(--s-red-bg); color: var(--s-red-ink); border-color: var(--s-red-soft); }
+.rb-case-paid, .rb-case-credited { background: var(--s-green-bg); color: var(--s-green-ink); border-color: var(--s-green-soft); }
 .rb-cases-line { margin: 0 0 8px; overflow-wrap: anywhere; }
 .rb-cases-btn { margin-left: 8px; }
 /* B-2751: Amazon's cost line on the phone */

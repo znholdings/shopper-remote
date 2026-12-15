@@ -21,7 +21,7 @@
   var openId = "";
   var want = null, wantAt = 0; // B-2749: a switch tap just made wins over an older payload for 2 minutes
   var FILE_KEY = "shopperReimbFileAuto";
-  var CASE_STATE = { filed: "Waiting for Amazon", amazon_replied: "Amazon replied", answered: "Answered - waiting for Amazon", paid: "Paid", denied_final: "Denied for good" }; // B-2750
+  var CASE_STATE = { filed: "Waiting for Amazon", amazon_replied: "Amazon replied", answered: "Answered - waiting for Amazon", paid: "Paid", denied_final: "Denied - needs a new argument", needs_argument: "Denied - needs a new argument", credited: "Units credited to us" }; // B-2750; B-2826 // B-2750
   var OUTCOME = { filed: "Filed", unclear: "Submitted - case ID not read", stopped: "Stopped", ineligible: "Amazon says not eligible yet", tested: "Test form read", refused: "Not filed" }; // B-2779 review: + refused (a shipment claim waiting on the unmeasured page)
 
   function el(tag, cls, text) { return U.el(tag, cls, text); }
@@ -137,7 +137,9 @@
       cl.appendChild(el("span", "rb-chip rb-case-" + cs.state, CASE_STATE[cs.state] || cs.state));
       if (cs.reply && cs.reply.line) cl.appendChild(el("span", "rb-case-line", "Amazon: " + cs.reply.line));
       if (cs.did) cl.appendChild(el("span", "rb-case-line rb-case-did", "Shopper: " + cs.did));
-      if (cs.round) cl.appendChild(el("span", "rb-case-line rb-case-round", cs.nextTry ? "Round " + cs.round + " - next try " + dayShow(cs.nextTry) : "Round " + cs.round)); // B-2782
+      if (cs.why) cl.appendChild(el("span", "rb-case-line rb-case-why", cs.why)); // B-2826: Amazon's reason in plain words
+      if (cs.kind === "denied" && !cs.stuck && cs.state === "amazon_replied") cl.appendChild(el("span", "rb-case-line rb-case-round", "Denied - round " + Math.max(1, cs.round) + (cs.nextTry ? ", next try " + dayShow(cs.nextTry) : "") + (cs.next ? ": " + cs.next : ""))); // B-2826
+      else if (cs.round) cl.appendChild(el("span", "rb-case-line rb-case-round", cs.nextTry ? "Round " + cs.round + " - next try " + dayShow(cs.nextTry) : "Round " + cs.round)); // B-2782
       top.appendChild(cl);
     }
     top.addEventListener("click", function () { openId = openId === r.id ? "" : r.id; drawnKey = ""; draw(); });
