@@ -1,0 +1,438 @@
+/* remote/v2-phone.css - B-2796 (V2 Stage 1, V-0 5.7 / 6 / appendix C2, E): the phone's V2 layer.
+   Loaded LAST (after v2-tokens.css / v2-starlight-font.css / v2-charts.css). Every rule starts :root[data-v2], so deleting the one inline
+   line in remote/index.html that sets data-v2 turns all of it off. Colours come from --s-v2-* tokens (v2-tokens.css); raw colours only
+   inside --s-* custom properties.
+   Theme: the phone sets data-theme only when one was chosen. No attribute = Light, unless the system is dark = Dark (the same two-block
+   pattern as v2-tokens.css and phone-nav-v2.css). So the Dark drawer variables are declared twice: [data-theme="dark"] and, after
+   the Light rules, inside @media (prefers-color-scheme: dark) for :root[data-v2]:not([data-theme]). Light's drawer stays phone-nav-v2.css. */
+
+/* ---- 1. the one 63 px bar: burger | title + status line | Shoppy | theme ---- */
+:root[data-v2] body #app > #topBar.s-topbar {
+  --s-tb-sky: var(--s-v2-panel); --s-tb-ink: var(--s-v2-ink); --s-tb-dim: var(--s-v2-muted); --s-tb-em: var(--s-v2-ink);
+  --s-tb-track: var(--s-v2-track); --s-tb-fill: var(--s-v2-action); --s-tb-line: var(--s-v2-rule); --s-tb-shadow: none;
+  --s-tb-title: 20px; --s-tb-font: var(--s-font);
+  position: relative; box-sizing: border-box; display: grid; align-items: center; column-gap: 0; row-gap: 0;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto 44px;
+  grid-template-rows: minmax(63px, auto);
+  grid-template-areas: "nav main shoppy bell theme";
+  min-height: 63px; margin: -12px -12px 12px; padding: 0 8px;
+  border: 0; border-bottom: 1px solid var(--s-v2-rule); border-radius: 0; box-shadow: none;
+  background: var(--s-v2-panel); color: var(--s-v2-ink);
+}
+:root[data-v2] body #app > #topBar.s-topbar:not(.tb-open):not([data-shoppy="on"]) { height: 63px; }
+:root[data-v2] body #topBar.s-topbar > .s-tb-main { grid-area: main; min-width: 0; align-self: center; padding: 0; margin-left: 6px; }
+:root[data-v2] body #topBar.s-topbar > .s-tb-actions { display: contents; }
+:root[data-v2] body #topBar.s-topbar #navBtn { grid-area: nav; }
+:root[data-v2] body #topBar.s-topbar #themeBtn { grid-area: theme; margin-left: 6px; }
+:root[data-v2] body #topBar.s-topbar #bellBtn { grid-area: bell; margin-left: 6px; } /* B-2804: the bell sits directly before the theme button; hidden until its table answered (notifs.css) */
+:root[data-v2] body:has(#mainView[hidden]) #topBar #bellBtn { display: none; }
+:root[data-v2] body:has(#mainView[hidden]) #topBar #navBtn { display: none; } /* before sign-in there is no menu button (phone-nav.css), the V2 button box must not bring it back */
+:root[data-v2] body #topBar.s-topbar > .s-tb-shoppy {
+  grid-area: shoppy; margin-left: 6px; position: static; width: 38px; height: 35px; object-fit: contain; image-rendering: pixelated; pointer-events: none; align-self: center;
+}
+/* the two bar buttons: 44 x 44 */
+:root[data-v2] body #topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn:not([hidden])) {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; margin: 0; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--s-v2-panel) !important; color: var(--s-v2-ink) !important; border: var(--s-v2-edge) solid var(--s-v2-rule) !important; border-radius: var(--s-v2-ctl-radius); box-shadow: none !important;
+}
+:root[data-v2] body.pn-float .pn-burger { width: 44px; height: 44px; border-radius: var(--s-v2-ctl-radius); }
+/* title: the page name (the brand word stays for screen readers); status line under it */
+:root[data-v2] body #topBar.s-topbar .s-tb-title {
+  margin: 0; font: 700 var(--s-tb-title, 20px)/24px var(--s-font) !important; letter-spacing: 0; text-transform: none; color: var(--s-v2-ink);
+  white-space: normal; overflow: hidden; overflow-wrap: anywhere; word-break: normal;
+}
+/* B-2796 r7 (R7-5): main's B-2804 fit() (remote/topbar-view.js) steps the title down (data-fit 1 = 16 px, 2 = 14 px) when the name WRAPS beside the bell. The V2 title used to be
+   nowrap, so it never wrapped and fit() never ran: long names were just cut at 20 px. It now wraps like main's (measuring only - fit() settles it before paint), takes its size from
+   --s-tb-title, and only a name that still does not fit at 14 px (data-fit 2) is held to one line with an ellipsis (the full name stays in the heading text). */
+:root[data-v2] body #topBar.s-topbar .s-tb-title[data-fit="1"] { --s-tb-title: 16px; }
+:root[data-v2] body #topBar.s-topbar .s-tb-title[data-fit="2"] { --s-tb-title: 14px; white-space: nowrap; text-overflow: ellipsis; }
+:root[data-v2] body #topBar.s-topbar .s-tb-title .s-tb-brand { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+:root[data-v2] body #topBar.s-topbar .s-tb-title em { font: inherit; font-style: normal; color: inherit; }
+:root[data-v2] body #topBar.s-topbar .s-tb-line {
+  margin: 0; font: 600 12px/16px var(--s-font) !important; letter-spacing: 0; text-transform: none; color: var(--s-v2-muted);
+  flex-wrap: nowrap; min-width: 0; position: relative;
+}
+:root[data-v2] body #topBar.s-topbar .s-tb-line > * { font: inherit !important; }
+:root[data-v2] body #topBar.s-topbar .s-tb-line > .s-tb-state, :root[data-v2] body #topBar.s-topbar .s-tb-state { font-weight: 800 !important; letter-spacing: .04em; }
+:root[data-v2] body #topBar.s-topbar:not(.tb-open) .s-tb-line { overflow: visible; }
+:root[data-v2] body #topBar.s-topbar .device-name, :root[data-v2] body #topBar.s-topbar .s-tb-detail { font: 600 12px/16px var(--s-font) !important; letter-spacing: 0; text-transform: none; color: var(--s-v2-muted); }
+/* the little arrow: a 44 x 44 tap area that takes no room */
+:root[data-v2] body #topBar.s-topbar .s-tb-line > .s-tb-more {
+  position: relative; top: auto; right: auto; width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: -14px -16px -14px -10px; padding: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; font: 600 12px/1 var(--s-font); color: inherit; background: none; border: 0; box-shadow: none;
+}
+:root[data-v2] body #topBar.s-topbar .s-tb-line > .s-tb-more::before { content: none; }
+/* lane: the bottom edge of the bar, 4 px; the rider (20 px) stays */
+:root[data-v2] body #topBar.s-topbar > .s-tb-lane { left: 0; right: 0; bottom: 0; height: 24px; }
+:root[data-v2] body #topBar.s-topbar .s-tb-track { height: 4px; border-radius: 0; }
+:root[data-v2] body #topBar.s-topbar .s-tb-ride { height: 20px; bottom: 4px; transform: translateX(calc((100% - 20px) * var(--s-tb-p))); }
+:root[data-v2] body #topBar.s-topbar .s-tb-rider { width: 20px; height: 20px; }
+:root[data-v2] body #topBar.s-topbar[data-indeterminate="1"] .s-tb-ride { animation-name: s-v2p-roll; }
+@keyframes s-v2p-roll { from { transform: translateX(0); } to { transform: translateX(calc(100% - 20px)); } }
+:root[data-v2] body #topBar.s-topbar:is([data-state="run"], [data-state="stalled"]) { padding-bottom: 0; }
+:root[data-v2] body #topBar.s-topbar[data-state="stalled"] .s-tb-fill { opacity: .55; }
+/* queue Shoppy (Buy tabs): a second row under the bar, only while a visual shows (S3) */
+:root[data-v2] body #app > #topBar.s-topbar[data-shoppy="on"] {
+  grid-template-rows: 63px auto; grid-template-areas: "nav main shoppy bell theme" "q q q q q"; height: auto; padding-bottom: 8px; padding-left: 8px;
+}
+:root[data-v2] body #topBar.s-topbar[data-shoppy="on"] > .s-tb-qgroup { grid-area: q; flex: none; min-width: 0; }
+:root[data-v2] body #topBar.s-topbar[data-shoppy="on"] > .s-tb-shoppy { display: none; }
+
+/* Retro: the supplied header art behind the bar; text on an opaque ink plate; the art is dropped under 360 px */
+:root[data-v2][data-theme="retro"] body #app > #topBar.s-topbar {
+  --s-tb-ink: var(--s-v2-on-action); --s-tb-dim: var(--s-console-muted); --s-tb-em: var(--s-v2-on-action); --s-tb-track: var(--s-v2-panel); --s-tb-fill: var(--s-yellow-soft); --s-tb-line: var(--s-v2-ink);
+  background: var(--s-v2-ink) url("v2-retro-header-mobile.svg") center / cover no-repeat; border-bottom: 0; color: var(--s-v2-on-action);
+}
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-main { background: var(--s-v2-ink); padding: 4px 8px; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar .s-tb-title { font: 400 var(--s-tb-title, 20px)/24px var(--s-pixel) !important; text-transform: uppercase; color: var(--s-v2-on-action); }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar .s-tb-line, :root[data-v2][data-theme="retro"] body #topBar.s-topbar .device-name, :root[data-v2][data-theme="retro"] body #topBar.s-topbar .s-tb-detail { color: var(--s-console-muted); font-size: 12px !important; line-height: 16px !important; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar .s-tb-line .live-banner { font-size: 12px !important; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar :is(#themeBtn, #bellBtn:not([hidden])) { border: 2px solid var(--s-v2-ink) !important; border-radius: 0; box-shadow: 2px 2px 0 var(--s-v2-ink) !important; background: var(--s-v2-panel) !important; color: var(--s-v2-ink) !important; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-lane { bottom: 0; }
+@media (max-width: 359px) { :root[data-v2][data-theme="retro"] body #app > #topBar.s-topbar { background-image: none; } }
+
+/* ---- 2. gutters and no sideways scroll ---- */
+:root[data-v2] body #app { padding-left: 12px; padding-right: 12px; }
+
+/* ---- 3. phone components: cards, tabs, form controls, 44 px tap areas ---- */
+:root[data-v2] { --ph-btn-h-sm: 44px; } /* ui-scale.css's small-button height (40) -> 44: every phone control is at least 44 px */
+:root[data-v2] body :is(.mp-card, .dash-card, .sp-card, .co-card, .fs-card, .gen-card) {
+  background: var(--s-surface); border: var(--s-v2-edge) solid var(--s-line); border-radius: var(--s-r-lg); box-shadow: var(--s-elev-1);
+}
+:root[data-v2][data-theme="retro"] body :is(.mp-card, .dash-card, .sp-card, .co-card, .fs-card, .gen-card) { border-color: var(--s-v2-ink); border-radius: 0; }
+:root[data-v2] body :is(.primary-btn, .secondary-btn, .ghost-btn, .wz-btn, .mini-btn, .pk-btn, .pk-primary) { border-radius: var(--s-v2-ctl-radius); }
+:root[data-v2][data-theme="retro"] body :is(.primary-btn, .secondary-btn, .ghost-btn, .wz-btn, .mini-btn, .pk-btn, .pk-primary) { border-radius: 0; }
+:root[data-v2] body :is(.primary-btn, .secondary-btn, .ghost-btn, .wz-btn, .mini-btn, .pk-btn, .pk-primary, .cfm-tab, .gl-more, .s-btn, .c55-info, .pn-close, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"]), summary) { min-height: 44px; }
+:root[data-v2] body .cfm-tabs { border-radius: var(--s-v2-ctl-radius); overflow-x: auto; max-width: 100%; }
+:root[data-v2] body .cfm-tab { color: var(--s-v2-muted); border-radius: var(--s-v2-ctl-radius); }
+:root[data-v2] body .cfm-tab[aria-pressed="true"] { color: var(--s-v2-action); background: var(--s-surface); box-shadow: inset 0 -3px 0 var(--s-v2-action); }
+:root[data-v2][data-theme="retro"] body .cfm-tab { border-radius: 0; }
+/* Retro tab strips: the pixel face at 14 px so a four-tab strip (30 / 90 / 180 / 365 days) fits 366 px; they still scroll sideways inside the strip when they do not */
+:root[data-v2][data-theme="retro"] body .density-row .density-btn { font-size: 14px !important; padding-left: 6px !important; padding-right: 6px !important; letter-spacing: 0 !important; }
+:root[data-v2][data-theme="retro"] body .cfm-tabs .cfm-tab { font-size: 14px !important; padding-left: 8px; padding-right: 8px; }
+:root[data-v2] body :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"]) { border-radius: var(--s-v2-ctl-radius); }
+:root[data-v2][data-theme="retro"] body :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"]) { border-radius: 0; }
+/* badges and counts: tabular body face, never the pixel face */
+:root[data-v2] body :not(#v2-sl):is(.pn-badge, .s-pill, .pp-tab-count, .dash-count, .count-tag, .s-v2-badge, :is(h1, h2, h3, h4, summary, button, [role="tab"]) > .count) { font-family: var(--s-font) !important; font-variant-numeric: tabular-nums lining-nums; letter-spacing: 0; }
+/* tagged live chrome and the Starlight fallback: the body face (the helper adds .s-sl-body when a label cannot use the pixel face) */
+:root[data-v2][data-theme="retro"] body :is(#deviceName, #tbDetail, .s-tb-line[data-v2-figure]) { font-family: var(--s-font) !important; text-transform: none; }
+
+/* ---- 4. the drawer: Dark and Retro colours (Light is phone-nav-v2.css) ---- */
+:root[data-v2][data-theme="dark"] {
+  --s-v2nav-rail: var(--s-v2-rail-bg); --s-v2nav-solid: #090e19; --s-v2nav-active: var(--s-v2-action); --s-v2nav-radius: 9px; --s-v2nav-text-on: var(--s-v2-on-action);
+  --s-v2nav-text: #d2ddec; --s-v2nav-child: #a0b2cd; --s-v2nav-icon: #bccae3; --s-v2nav-muted: #8f9fb9; --s-v2nav-marker: #91a7ff; --s-v2nav-divider: #1f2d44;
+  --s-v2nav-badge: rgba(255,255,255,.09); --s-v2nav-badge-on: rgba(9,15,28,.18); --s-v2nav-hover: rgba(255,255,255,.07); --s-v2nav-white: #ffffff;
+}
+:root[data-v2][data-theme="retro"] {
+  --s-v2nav-rail: var(--s-v2-rail-bg); --s-v2nav-solid: #241d3b; --s-v2nav-active: #ad164f; --s-v2nav-radius: 0px; --s-v2nav-text-on: #fffdf7;
+  --s-v2nav-text: #eae3ff; --s-v2nav-child: #cfc5ee; --s-v2nav-icon: #eae3ff; --s-v2nav-muted: #b9aedc; --s-v2nav-marker: #fffdf7; --s-v2nav-divider: #4a3f6b;
+  --s-v2nav-badge: rgba(255,255,255,.12); --s-v2nav-badge-on: rgba(255,255,255,.2); --s-v2nav-hover: rgba(255,255,255,.09); --s-v2nav-white: #fffdf7;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-v2]:not([data-theme]) {
+    --s-v2nav-rail: var(--s-v2-rail-bg); --s-v2nav-solid: #090e19; --s-v2nav-active: var(--s-v2-action); --s-v2nav-radius: 9px; --s-v2nav-text-on: var(--s-v2-on-action);
+    --s-v2nav-text: #d2ddec; --s-v2nav-child: #a0b2cd; --s-v2nav-icon: #bccae3; --s-v2nav-muted: #8f9fb9; --s-v2nav-marker: #91a7ff; --s-v2nav-divider: #1f2d44;
+    --s-v2nav-badge: rgba(255,255,255,.09); --s-v2nav-badge-on: rgba(9,15,28,.18); --s-v2nav-hover: rgba(255,255,255,.07); --s-v2nav-white: #ffffff;
+  }
+}
+/* the drawer rules, for data-theme dark / retro ... */
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer { background: var(--s-v2nav-rail); color: var(--s-v2nav-text); border-right: 1px solid var(--s-v2nav-solid); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-word { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--s-v2nav-white); -webkit-text-fill-color: currentColor; }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-close { color: var(--s-v2nav-icon); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab,
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab-icon,
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab:active,
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active,
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-comp-row { color: var(--s-v2nav-muted); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-foot { border-top-color: var(--s-v2nav-divider); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-foot .app-footer :is(.ghost-btn, .pn-actlog-btn) { color: var(--s-v2nav-muted); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active),
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active):hover:not(:disabled) { color: var(--s-v2nav-muted) !important; }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-foot .app-footer .ghost-btn.active { color: var(--s-v2nav-marker); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-version { color: var(--s-v2nav-muted); }
+:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-actlog { border-top-color: var(--s-v2nav-divider); }
+/* ... and for the system-dark case (no data-theme) */
+@media (prefers-color-scheme: dark) {
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer { background: var(--s-v2nav-rail); color: var(--s-v2nav-text); border-right: 1px solid var(--s-v2nav-solid); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-word { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--s-v2nav-white); -webkit-text-fill-color: currentColor; }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-close { color: var(--s-v2nav-icon); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab,
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab-icon,
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab:active,
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active,
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-comp-row { color: var(--s-v2nav-muted); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-foot { border-top-color: var(--s-v2nav-divider); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-foot .app-footer :is(.ghost-btn, .pn-actlog-btn) { color: var(--s-v2nav-muted); }
+  :root[data-v2]:not([data-theme]) #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active),
+  :root[data-v2]:not([data-theme]) #phoneNav.pn-drawer .pn-foot .app-footer .ghost-btn:not(.active):hover:not(:disabled) { color: var(--s-v2nav-muted) !important; }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-foot .app-footer .ghost-btn.active { color: var(--s-v2nav-marker); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-version { color: var(--s-v2nav-muted); }
+  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-actlog { border-top-color: var(--s-v2nav-divider); }
+}
+/* small-by-design controls get a real 44 px box (min-height / min-width beat the older fixed sizes, including the Retro ones) */
+:root[data-v2] body :is(.upd-info, .c55-info, .it-btn, .pn-close, .s55-toggle, .s55-arr-toggle, .fba-notes-btn, .linkish, .dy-close) { min-width: 44px !important; min-height: 44px !important; }
+:root[data-v2] body .s55-chip { min-width: 44px; justify-content: center; }
+/* (not .s-plain-btn: that class is also the in-row copy icon, the inline pencil and the table sort / filter heads - dense rows keep today's height; their ::before tap area stays) */
+:root[data-v2] body :is(.s55-chip, .density-btn, .dy-chip, .ctm-seg, .rc-btn, .mini-btn, .dsm-read, .pn-comp-row, .gl-more) { min-height: 44px !important; }
+/* Retro: the older Retro button rules paint a light face on the drawer's buttons; on the ink drawer they are plain rows */
+:root[data-v2][data-theme="retro"] #phoneNav.pn-drawer :is(.pn-group-head, .pn-close, .pn-comp-row, .pn-foot .app-footer .ghost-btn, .pn-foot .app-footer .pn-actlog-btn) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; color: var(--s-v2nav-text) !important; }
+:root[data-v2][data-theme="retro"] #phoneNav.pn-drawer .pn-foot .app-footer :is(.ghost-btn, .pn-actlog-btn) { border: 0 !important; padding: 4px 0 !important; text-decoration: none !important; }
+:root[data-v2][data-theme="retro"] #phoneNav.pn-drawer .pn-group-head .pn-badge { color: var(--s-v2nav-text-on) !important; }
+:root[data-v2][data-theme="retro"] #phoneNav.pn-drawer .pn-foot .app-footer :is(.pn-flabel, .pn-actlog-label) { font-family: var(--s-font) !important; font-size: 11px !important; letter-spacing: 0; text-transform: none; }
+/* drawer rows: 44 px tap areas, tabular badges */
+:root[data-v2] .pn-drawer .pn-list :is(.tab, .pn-group-head) { min-height: 44px; }
+:root[data-v2] .pn-drawer :is(.pn-close, .pn-foot .app-footer .ghost-btn) { min-height: 44px; }
+
+/* ---- 5. Starlight on the phone (remote/starlight-label.js adds .s-sl-body when a whole label must use the body face) ---- */
+:root[data-v2] .s-sl-body, :root[data-v2] .s-sl-body * { font-family: var(--s-font) !important; text-transform: none; letter-spacing: 0; font-weight: 700; }
+:root[data-v2][data-theme="retro"] body :not(#v2-sl).s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body,
+:root[data-v2][data-theme="retro"] body :not(#v2-sl).s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body * { font-family: var(--s-font) !important; text-transform: none !important; letter-spacing: 0 !important; }
+:root[data-v2][data-theme="retro"] body :not(#v2-sl).s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body:is(button, a, [role="tab"], .cfm-tab, .pn-group-label, .tab-label, .pn-flabel, summary, label) { font-size: 14px !important; }
+:root[data-v2] :is(h1, h2, h3, h4).s-sl-body { font-size: 18px !important; line-height: 1.3; }
+:root[data-v2] .s-tb-title.s-sl-body { font-size: var(--s-tb-title, 20px) !important; line-height: 24px; }
+
+/* Retro: Claude's learning summary stays one line at 375 (the body face is wider than the old pixel face) */
+:root[data-v2][data-theme="retro"] body :not(#v2-sl).s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body.s-sl-body.cl-panel summary,
+:root[data-v2][data-theme="retro"] .cl-phone.cl-panel > summary { font-size: 12px !important; }
+
+/* Retro: the Ask Shopper box keeps its field and button on one row at 375 */
+:root[data-v2][data-theme="retro"] .dax-ask .l-actions .secondary-btn { font-size: 14px !important; padding-left: 10px !important; padding-right: 10px !important; letter-spacing: 0 !important; }
+
+/* the status line gives way to the arrow: long text shortens, the arrow stays on the screen */
+:root[data-v2] body #topBar.s-topbar:not(.tb-open) .s-tb-line { display: flex; align-items: center; }
+:root[data-v2] body #topBar.s-topbar:not(.tb-open) .s-tb-line > :not(.s-tb-more) { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- 6. R1-6 phone Retro: Starlight panels and controls ---- */
+/* The released Retro (retro-core.css) draws square panels with a 2 px edge and a hard shadow, and the old Retro blue / cyan on the Yesterday / Month strips.
+   Here: the 2 px ink edge keeps its place, a stepped (pixel-cut) corner frame is drawn by border-image (no clip-path, no filter, no pseudo layer: menus,
+   sticky rows and status edges are untouched), strips take the Starlight profit / month-to-date gradients, level buttons get the raised lip and a pressed step. */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.section, .dash-card, .card, .panel, .ai-card, .setup-section, .cl-phone, .report-card, .prompt-card, .fba-card, .gen-card, .rr-card, .bank-card, .status-card, .dt-tile, .dash-tile, .run-hero, .need-card, .preview-section, .log-section, .labels-card, .total-box, .spend-card, .bq-tile, .ask-plan, .mp-card, .sp-card, .co-card, .fs-card):not([data-shade], [class*="shade"], :has(> p.muted:only-child)) {
+  border-image: var(--s-v2-frame) 8 11 11 8 / 8px 11px 11px 8px / 0 3px 3px 0 stretch !important; box-shadow: none !important; background-clip: padding-box !important;
+}
+:root[data-v2][data-theme="retro"] body .gl-tile[data-tile="sbYesterday"] .t-label { background: var(--s-v2-profit); color: var(--s-v2-on-action); }
+:root[data-v2][data-theme="retro"] body .gl-tile[data-tile="sbMonth"] .t-label { background: var(--s-v2-mtd); color: var(--s-v2-on-action); }
+:root[data-v2][data-theme="retro"] body .gl-tile[data-tile^="sb"] .t-label { border-radius: 0; }
+
+/* R3-4: the level buttons draw the same two-step 3 + 3 px stepped silhouette as the desktop: ink layer behind, face + lip in front (clip-path on those decorative
+   layers only), the real border stays 2 px and transparent so every box keeps its size and the 44 px targets stay. Pressed = 1 px right, 2 px down, the lip flattens.
+   Quiet (text link), ghost and danger (red edge) keep their released look; menus and sticky rows are untouched (no clip-path / filter on any parent). */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn-primary, .primary-btn, .pk-primary, .start-btn, .lets-buy-btn, .s-btn, .secondary-btn, .mini-btn, .pk-btn, .gl-more):not(.s-btn-danger, .danger-btn, .pk-danger, .pk-tab, .is-armed, .s-btn-quiet, .ghost-btn, .link-btn, .s-plain-btn, .theme-btn, .active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "]) {
+  position: relative; isolation: isolate; border: 2px solid transparent !important; box-shadow: none !important; background: transparent !important; --face: var(--s-v2-btn-face); --lip: var(--s-v2-btn-lip);
+}
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn-primary, .primary-btn, .pk-primary, .start-btn, .lets-buy-btn):not(.s-btn-danger, .danger-btn, .pk-danger, .pk-tab, .is-armed, .s-btn-quiet, .ghost-btn, .link-btn, .s-plain-btn, .theme-btn, .active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "]) { --face: var(--s-v2-action); --lip: var(--s-v2-btn-lip-primary); }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn-primary, .primary-btn, .pk-primary, .start-btn, .lets-buy-btn, .s-btn, .secondary-btn, .mini-btn, .pk-btn, .gl-more):not(.s-btn-danger, .danger-btn, .pk-danger, .pk-tab, .is-armed, .s-btn-quiet, .ghost-btn, .link-btn, .s-plain-btn, .theme-btn, .active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "])::before { content: ""; position: absolute; inset: -2px -4px -4px -2px; background: var(--s-v2-ink); pointer-events: none; z-index: -1; clip-path: var(--s-v2-steps); display: block; }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn-primary, .primary-btn, .pk-primary, .start-btn, .lets-buy-btn, .s-btn, .secondary-btn, .mini-btn, .pk-btn, .gl-more):not(.s-btn-danger, .danger-btn, .pk-danger, .pk-tab, .is-armed, .s-btn-quiet, .ghost-btn, .link-btn, .s-plain-btn, .theme-btn, .active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "])::after { content: ""; position: absolute; inset: 0; background: var(--face); box-shadow: inset 0 -4px var(--lip), inset 0 2px var(--s-v2-btn-shine); pointer-events: none; z-index: -1; clip-path: var(--s-v2-steps); display: block; }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn-primary, .primary-btn, .pk-primary, .start-btn, .lets-buy-btn, .s-btn, .secondary-btn, .mini-btn, .pk-btn, .gl-more):not(.s-btn-danger, .danger-btn, .pk-danger, .pk-tab, .is-armed, .s-btn-quiet, .ghost-btn, .link-btn, .s-plain-btn, .theme-btn, .active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "]):not(:disabled):active { transform: translate(1px, 2px); }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn-primary, .primary-btn, .pk-primary, .start-btn, .lets-buy-btn, .s-btn, .secondary-btn, .mini-btn, .pk-btn, .gl-more):not(.s-btn-danger, .danger-btn, .pk-danger, .pk-tab, .is-armed, .s-btn-quiet, .ghost-btn, .link-btn, .s-plain-btn, .theme-btn, .active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "]):not(:disabled):active::after { box-shadow: inset 0 2px var(--lip); }
+/* R2-1: a live figure ("the computer · just now") is body face and typed case in Retro: the released status banner upper-cases it */
+:root[data-v2][data-theme="retro"] body :is(#deviceName, .s-tb-line[data-v2-figure], .s-tb-line[data-v2-figure] .live-banner, .live-banner) { text-transform: none !important; letter-spacing: 0 !important; }
+/* more panels the released Retro never reached (1 px soft edges): the Cash Flow cards, the ops cards (Pipeline / Settings), the Claude host */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.ops-card, .cfm-card, .csx-host, .ai-banner) { border: var(--s-v2-edge) solid var(--s-v2-ink) !important; border-radius: 0 !important; box-shadow: 3px 3px 0 var(--s-v2-ink) !important; }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.ops-card, .cfm-card, .csx-host):not(:has(> p.muted:only-child)) { border-image: var(--s-v2-frame) 8 11 11 8 / 8px 11px 11px 8px / 0 3px 3px 0 stretch !important; box-shadow: none !important; background-clip: padding-box !important; }
+/* the info banner was the old Retro blue; it is a Starlight lavender panel with ink text */
+:root[data-v2][data-theme="retro"] body :not(#v2-r).ai-banner-info { background: var(--s-v2-stage-b) !important; color: var(--s-v2-ink) !important; }
+:root[data-v2][data-theme="retro"] body :not(#v2-r).ai-banner-info * { color: inherit !important; }
+
+/* R3-2 phone drawer tokens (the desktop rail keeps its own copy in lib/v2-rail.css) */
+:root[data-v2] { --s-v2nav-tile: rgba(255,255,255,.1); --s-v2nav-tile-line: rgba(255,255,255,.2); --s-v2nav-chip: rgba(255,255,255,.06); }
+:root[data-v2][data-theme="retro"] { --s-v2nav-tile: rgba(255,255,255,.14); --s-v2nav-tile-line: rgba(255,255,255,.34); --s-v2nav-chip: rgba(255,255,255,.08); }
+/* R3-2 phone drawer: the same hierarchy as the desktop rail where it changes no behaviour - the brand as a 36 px tile with a stronger word and a rule under it,
+   the version line as a chip. Rows, badges, chevrons, the footer buttons and every handler are as they were. */
+:root[data-v2] .pn-drawer.pn-drawer .pn-head { position: relative; padding: 18px 12px 16px 16px; }
+:root[data-v2] .pn-drawer.pn-drawer .pn-head::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: var(--s-v2nav-divider); }
+:root[data-v2] .pn-drawer.pn-drawer::before { display: none; } /* the decorative colour strip is not drawn under V2 (same as the desktop rail) */
+:root[data-v2] .pn-drawer.pn-drawer .pn-brand { gap: 10px; }
+:root[data-v2] .pn-drawer.pn-drawer .pn-logo { width: 36px; height: 36px; padding: 3px; box-sizing: border-box; border-radius: 10px; background: var(--s-v2nav-tile); border: 1px solid var(--s-v2nav-tile-line); }
+:root[data-v2][data-theme="retro"] .pn-drawer.pn-drawer .pn-logo { border-radius: 0; border-width: 2px; }
+:root[data-v2] .pn-drawer.pn-drawer .pn-word { font-size: 21px; line-height: 1.1; letter-spacing: -.01em; }
+:root[data-v2][data-theme="retro"] .pn-drawer.pn-drawer .pn-word { font-size: 22px !important; letter-spacing: 0; color: var(--s-v2nav-text-on); }
+:root[data-v2] .pn-drawer.pn-drawer .pn-list { padding-top: 10px; }
+:root[data-v2] .pn-drawer.pn-drawer .pn-version { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--s-v2nav-chip); font-weight: 600; letter-spacing: .02em; }
+:root[data-v2][data-theme="retro"] .pn-drawer.pn-drawer .pn-version { border-radius: 0; }
+
+/* ============================================================
+   R4-2 / R4-3 (B-2796 revision 4): tab controls and clear space, phone. Visual only; every rule starts :root[data-v2].
+   Root cause of "every tab looks inactive" in Retro: the released retro.css paints EVERY button with one cream face + raised shadow and !important; the
+   Buylist stage tabs mark their current one with .bl-stage-current (a non-important accent, so it lost) and the Cash Flow tabs / ranges mark theirs with
+   aria-pressed (retro-core.css only knows aria-selected / .active). Revision 3's last commit also left .active / .is-on / aria-pressed / -on buttons out of
+   the stepped button layers, so those had no selected look of their own. Here: tabs (stage tabs, Cash Flow tabs and ranges, jump chips) get a FLAT-bottomed tab
+   silhouette (stepped top corners only, so they differ from the raised action buttons); the selected one is a filled accent face with a dark lip, the
+   others stay cream; a disabled one is the paper face with a faint edge; a focus ring is drawn INSIDE the tab (a strip that scrolls clips anything outside);
+   and every other selected-state button is a pressed-in accent face. ============================================================ */
+:root[data-v2][data-theme="retro"] { --s-v2-tab-steps: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%); }
+/* tab metadata wraps instead of clipping, body face (figures and dates are never the pixel face); the stage tab may grow, never below 52 px */
+:root[data-v2] body .bl-stage-btn { height: auto; min-height: 52px; }
+:root[data-v2] body .bl-stage-sub { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: break-word; text-wrap: balance; font-family: var(--s-font) !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 600 !important; line-height: 1.25 !important; }
+:root[data-v2] body .bl-stage-label { white-space: normal; overflow-wrap: anywhere; }
+:root[data-v2] body .bl-stage-text { max-width: 100%; }
+/* Light / Dark: the current stage already reads (accent face); the done / disabled ones are kept apart */
+:root[data-v2]:not([data-theme="retro"]) body .bl-stage-btn:disabled { opacity: .55; }
+:root[data-v2]:not([data-theme="retro"]) body :is(.bl-stage-btn, .cfm-tab, .s55-chip):focus-visible { outline: 3px solid var(--s-v2-action); outline-offset: -4px; }
+
+/* the tab silhouette (Retro): ink layer behind, face in front, both clipped to stepped top corners and a flat bottom; the real border stays 2 px transparent */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab, .s55-chip) {
+  position: relative; isolation: isolate; border: 2px solid transparent !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important;
+  --tab-face: var(--s-v2-btn-face); --tab-lip: transparent; --tab-ink: var(--s-v2-ink); color: var(--s-v2-ink) !important; cursor: pointer;
+}
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab, .s55-chip)::before { content: ""; position: absolute; inset: -2px; background: var(--tab-ink); pointer-events: none; z-index: -1; clip-path: var(--s-v2-tab-steps); display: block; }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab, .s55-chip)::after { content: ""; position: absolute; inset: 0; background: var(--tab-face); box-shadow: inset 0 -4px var(--tab-lip), inset 0 2px var(--s-v2-btn-shine); pointer-events: none; z-index: -1; clip-path: var(--s-v2-tab-steps); display: block; }
+/* selected: a filled accent face, ivory text, a dark lip (unmistakable against the cream ones) */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-current > .bl-stage-btn, .cfm-tab[aria-pressed="true"], .cfm-tab[aria-selected="true"], .cfm-tab.active, .s55-chip[aria-pressed="true"], .s55-chip.active) {
+  --tab-face: var(--s-v2-action); --tab-lip: var(--s-v2-btn-lip-primary); color: var(--s-v2-on-action) !important; font-weight: 700;
+}
+/* the other tabs stay cream; a stage not reachable yet is the paper face with a faint edge and a faint word */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab):is(:disabled, [aria-disabled="true"]) { --tab-face: var(--s-v2-paper); --tab-ink: var(--s-v2-faint); color: var(--s-v2-muted) !important; cursor: not-allowed; opacity: 1; }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab, .s55-chip):is(:disabled, [aria-disabled="true"]) :is(.bl-stage-label, .bl-stage-sub) { color: var(--s-v2-muted) !important; }
+/* pressed: one step down, the lip flattens */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab, .s55-chip):not(:disabled):active { transform: translateY(2px); }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab, .s55-chip):not(:disabled):active::after { box-shadow: inset 0 2px var(--tab-lip); }
+/* focus: a ring inside the tab (ivory on the accent face, accent on cream) - never clipped by a scrolling strip */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-btn, .cfm-tab, .s55-chip):focus-visible { outline: 3px solid var(--s-v2-action); outline-offset: -7px; box-shadow: none !important; }
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.bl-stage-current > .bl-stage-btn, .cfm-tab[aria-pressed="true"], .s55-chip[aria-pressed="true"]):focus-visible { outline-color: var(--s-v2-on-action); }
+/* the strips: no cream plate behind the tabs (a plate hid which one was selected), a little room for the ink edge */
+:root[data-v2][data-theme="retro"] body .cfm-tabs { background: transparent !important; box-shadow: none !important; padding: 2px 2px 0; gap: 6px; overflow: visible; }
+:root[data-v2][data-theme="retro"] body .buy-tabbar .bl-stages { gap: 6px; border-bottom: 2px solid var(--s-v2-ink); padding: 2px 2px 0; }
+:root[data-v2][data-theme="retro"] body :is(.s55-jump, #inventoryPane .s55-jump) { gap: 6px; }
+:root[data-v2][data-theme="retro"] body :is(.cfm-tabs, #cfmRange) { gap: 6px; }
+:root[data-v2][data-theme="retro"] body .cfm-tabs .cfm-tab { padding: 0 10px; min-height: 44px; }
+:root[data-v2][data-theme="retro"] body #cfmRange .cfm-tab { padding: 0 6px !important; }
+/* every other selected-state button (they were left out of the stepped layers): a pressed-in accent face with the ink edge, so "on" is never mistaken for "off" */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn, .secondary-btn, .mini-btn, .pk-btn, .gl-more, .density-btn, .ai-seg-btn, .fba-ser, .s-tab, .pp-tab, .dy-chip, .ctm-seg, .bmm-seg-btn, .rc-btn):is(.active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "]):not(.cfm-tab, .bl-stage-btn, .s55-chip) {
+  background: var(--s-v2-action) !important; color: var(--s-v2-on-action) !important; border: 2px solid var(--s-v2-ink) !important; box-shadow: inset 0 3px 0 var(--s-v2-btn-lip-primary) !important;
+}
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.s-btn, .secondary-btn, .mini-btn, .pk-btn, .gl-more, .density-btn, .ai-seg-btn, .fba-ser, .s-tab, .pp-tab, .dy-chip, .ctm-seg, .bmm-seg-btn, .rc-btn):is(.active, .is-active, .is-on, [aria-pressed="true"], [class$="-on"], [class*="-on "]):focus-visible { outline: 3px solid var(--s-v2-ink); outline-offset: 2px; }
+
+/* R4-3: clear space between wrapped action buttons, and to the next block (6 - 8 px of paper between two faces; Retro faces draw a 4 px shadow, so its box gap is wider) */
+:root[data-v2] body .co-actions { display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+:root[data-v2] body :is(.co-actions, .l-actions, .parity-refresh, .controls) { gap: 8px; }
+:root[data-v2][data-theme="retro"] body :is(.co-actions, .l-actions, .parity-refresh, .controls) { gap: 12px; }
+:root[data-v2] body :is(.section, details.sfold-more, .sfold-body) > :is(.secondary-btn, .primary-btn, .mini-btn, .ghost-btn, .danger-btn):not([hidden]) { margin: 0 8px 8px 0; }
+:root[data-v2][data-theme="retro"] body :is(.section, details.sfold-more, .sfold-body) > :is(.secondary-btn, .primary-btn, .mini-btn, .ghost-btn, .danger-btn):not([hidden]) { margin: 0 12px 12px 0; }
+:root[data-v2] body :is(.section, details.sfold-more) > :is(.secondary-btn, .primary-btn, .mini-btn, .ghost-btn, .danger-btn) ~ :is(table, .table-wrap, .inv-table-wrap) { margin-top: 10px; }
+/* R4-3: the small print / box icons in a Stock row (28 px) and the "Add expiry" chip (34 px) keep their dense look but get a real 44 px tap area (a transparent layer, the same device as the table heads' copy icon): rows do not grow, the targets meet 44 px */
+:root[data-v2] body :is(.mp-row-btn, .inv-pk-btn, .hx-chip.hx-add) { position: relative; }
+:root[data-v2] body :is(.mp-row-btn, .inv-pk-btn)::before { content: ""; position: absolute; inset: calc((100% - 44px) / 2); background: transparent; } /* R5-5: exactly 44 x 44 around the face, whatever the border */
+:root[data-v2] body .hx-chip.hx-add::before { content: ""; position: absolute; inset: -10px -2px; background: transparent; }
+:root[data-v2][data-theme="retro"] body .hx-chip.hx-add::before { inset: -7px -2px; }
+/* R4-3: Shoppy on the busy Retro skyline sits on an opaque ink backing, as on the desktop bar (same 38 x 35 box; his states and animation are untouched) */
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-shoppy { background: var(--s-v2-ink); padding: 2px 3px; box-sizing: border-box; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   B-2796 r5 (R5-1, R5-2): narrow phones.
+   R5-1: the Cash Flow range group (30 / 90 / 180 / 365 days) never spills the page. Where one row of four does not fit
+   (Retro 374 and under, Light / Dark 339 and under) it reflows into 2 x 2 (same order, 44 px rows, no clipping, never overflow:hidden).
+   R5-2: the Buylist stage tabs stretch to the tallest sibling (the cell is a flex row and the button fills it), labels sit at the top, metadata wraps.
+   --------------------------------------------------------------------------------------------------------------- */
+:root[data-v2] body #cfmRange { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 374px) {
+  :root[data-v2][data-theme="retro"] body #cfmRange { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; row-gap: 8px; column-gap: 6px; }
+  :root[data-v2][data-theme="retro"] body #cfmRange .cfm-tab { width: 100%; min-width: 0; }
+}
+@media (max-width: 339px) {
+  :root[data-v2]:not([data-theme="retro"]) body #cfmRange { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; row-gap: 2px; column-gap: 2px; overflow-x: visible; }
+  :root[data-v2]:not([data-theme="retro"]) body #cfmRange .cfm-tab { width: 100%; min-width: 0; }
+}
+:root[data-v2] body .buy-tabbar .bl-stages { align-items: stretch; }
+:root[data-v2] body .buy-tabbar .bl-stage { display: flex; }
+:root[data-v2] body .buy-tabbar .bl-stage-btn { flex: 1 1 auto; align-self: stretch; height: auto; min-height: 52px; justify-content: flex-start; align-items: center; }
+:root[data-v2] body .buy-tabbar .bl-stage-text { justify-content: flex-start; }
+
+/* B-2796 r5 (R5-3): Light / Dark - a disabled secondary button (Restore saved list, Write again, Ask...) no longer looks like the enabled one beside it.
+   One shared muted style: track-grey face, muted (still readable: >= 4.5:1) text, a dashed rule edge, no shadow, not-allowed cursor. Still a real disabled button
+   (attribute and semantics untouched). Retro keeps its own paper-face disabled layers. */
+:root[data-v2]:not([data-theme="retro"]):root body :not(#v2-r):is(.secondary-btn, .s-btn, .mini-btn, .pk-btn, .gl-more):not(.primary-btn, .s-btn-primary, .pk-primary):is(:disabled, [aria-disabled="true"]) {
+  opacity: 1 !important; background: var(--s-v2-track) !important; color: var(--s-v2-muted) !important; border: 1px dashed var(--s-v2-faint) !important; box-shadow: none !important; cursor: not-allowed; text-shadow: none;
+}
+:root[data-v2]:not([data-theme="retro"]):root body :not(#v2-r):is(.secondary-btn, .s-btn, .mini-btn, .pk-btn, .gl-more):not(.primary-btn, .s-btn-primary, .pk-primary):is(:disabled, [aria-disabled="true"]):focus-visible { outline: 3px solid var(--s-v2-action); outline-offset: 2px; }
+
+/* B-2796 r5 (R5-5): the two row icons (Manual Print, Packing data) are 28 px faces; side by side at a 34 px pitch their 44 px tap areas overlapped (ruling 4).
+   They now sit one above the other 16 px apart (44 px pitch), so each has its own 44 x 44 area, touching but never overlapping, the faces stay compact. No table or column change:
+   the tools stay in the same cell, right-aligned under the count; the row grows only by the second icon. */
+:root[data-v2] body .inv-table td.inv-num .inv-row-tools { flex-direction: column; align-items: center; gap: 17px; margin: 10px 0 4px; }
+/* R5-2 (narrow): at 339 px and under the three tabs are about 97 px wide - the stage word ("Generate") must not be cut in the middle, so the tab padding and label size give way a little */
+@media (max-width: 389px) {
+  :root[data-v2][data-theme="retro"] body .buy-tabbar .bl-stage-btn.bl-stage-btn.bl-stage-btn { padding-left: 2px !important; padding-right: 2px !important; }
+  :root[data-v2][data-theme="retro"] body .buy-tabbar .bl-stage-label.bl-stage-label { font-size: 12px !important; overflow-wrap: break-word; }
+}
+@media (max-width: 374px) {
+  :root[data-v2] body .buy-tabbar .bl-stage-btn.bl-stage-btn.bl-stage-btn { padding-left: 2px !important; padding-right: 2px !important; }
+  :root[data-v2] body .buy-tabbar .bl-stage-label.bl-stage-label { font-size: 12px !important; overflow-wrap: break-word; }
+}
+
+/* B-2796 r6 (R6-2): the compact tab padding / 12 px label above now run to 374 px (R5 stopped at 339, so at 340 - 374 the stage number sat alone above the word and the strip grew).
+   The count line ("0 of 8 approved") wraps by normal word rules - "0 of 8 / approved", never "0 of / 8 approved"; the date line stays balanced ("Sat 10/17 / 12:00 AM"). */
+:root[data-v2] body .buy-tabbar .bl-stage[data-stage="2"] .bl-stage-sub { text-wrap: wrap; }
+
+
+/* ---------------------------------------------------------------------------------------------------------------
+   B-2796 r7: the bell (R7-0), the bare menu button (R7-1), Retro bar order (R7-2).
+   Grid columns are now  menu | title + status | Shoppy | bell | theme  (the bell column is empty and 0 wide while #bellBtn is hidden); spacing is by margin, not column-gap.
+   --------------------------------------------------------------------------------------------------------------- */
+/* R7-1: the menu button is bare lines - no tile outline, fill or shadow when idle. Still a 44 x 44 hit area; centre x 27 (Light / Dark), 25 (Retro) */
+:root[data-v2] body #topBar.s-topbar #navBtn.pn-burger { background: transparent !important; border: 0 !important; border-radius: var(--s-v2-ctl-radius); box-shadow: none !important; margin-left: -3px; color: var(--s-v2-ink) !important; }
+:root[data-v2] body #topBar.s-topbar #navBtn.pn-burger:active { background: color-mix(in srgb, var(--s-v2-ink) 14%, transparent) !important; transform: translateY(1px); }
+:root[data-v2] body #topBar.s-topbar #navBtn.pn-burger:focus-visible { outline: 3px solid var(--s-v2-action); outline-offset: -3px; }
+:root[data-v2] body #topBar.s-topbar :is(#themeBtn, #bellBtn):focus-visible { outline: 3px solid var(--s-v2-action); outline-offset: -4px; }
+:root[data-v2] body #topBar.s-topbar :is(#themeBtn, #bellBtn):active { transform: translateY(1px); }
+/* the count badge: legible on the tile, in every theme */
+:root[data-v2] body #topBar.s-topbar #bellBtn .bell-badge { top: -3px; right: -3px; background: var(--s-red); --s-r7-badge-ink: #fff; color: var(--s-r7-badge-ink); border: 2px solid var(--s-v2-panel); font: 700 10px/12px var(--s-font); }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar #bellBtn .bell-badge { border-radius: 0; border: 2px solid var(--s-v2-ink); font: 700 11px/12px var(--s-font); color: var(--s-v2-on-action); }
+/* Retro: bare lines on the same ink as the rest of the bar's plate (so the skyline never shows behind a control); ivory glyph */
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar #navBtn.pn-burger { background: var(--s-v2-ink) !important; color: var(--s-v2-on-action) !important; margin-left: -5px; border-radius: 0; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar #navBtn.pn-burger:active { background: color-mix(in srgb, var(--s-v2-on-action) 22%, var(--s-v2-ink)) !important; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar #navBtn.pn-burger:focus-visible { outline: 3px solid var(--s-v2-on-action); outline-offset: -4px; }
+/* R7-2 (Retro only): menu | Shoppy | title + status | bell | theme. Visual order only - the DOM and tab order are unchanged (Shoppy is a decorative image). */
+:root[data-v2][data-theme="retro"] body #app > #topBar.s-topbar { grid-template-columns: 44px auto minmax(0, 1fr) auto 44px; grid-template-areas: "nav shoppy main bell theme"; }
+:root[data-v2][data-theme="retro"] body #app > #topBar.s-topbar[data-shoppy="on"] { grid-template-areas: "nav shoppy main bell theme" "q q q q q"; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-shoppy { margin-left: -10px; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-main { margin-left: 4px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   B-2796 r8 (R8-1): bell | theme.
+   (a) Light / Dark: the two outlines met at the shared edge and read as one joined control. The two 44 x 44 buttons stay adjacent (hit boxes, centres and glyphs unchanged); only the
+       VISIBLE face is painted on a layer inset by 2 px on the facing edge, so there is a 4 px gutter between the two faces. Retro keeps its stepped look.
+   (b) the count badge sits above the bell glyph with >= 2 px of clear air, and never reaches the theme button (its right edge stays inside the bell's own box).
+   --------------------------------------------------------------------------------------------------------------- */
+:root[data-v2]:not([data-theme="retro"]) body #topBar.s-topbar :is(#themeBtn, #bellBtn:not([hidden])) { background: transparent !important; border-color: transparent !important; isolation: isolate; }
+:root[data-v2]:not([data-theme="retro"]) body #topBar.s-topbar :is(#themeBtn, #bellBtn:not([hidden]))::before {
+  content: ""; position: absolute; inset: -1px; z-index: -1; box-sizing: border-box; pointer-events: none;
+  background: var(--s-v2-panel); border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-ctl-radius);
+}
+:root[data-v2]:not([data-theme="retro"]) body #topBar.s-topbar #bellBtn:not([hidden])::before { right: 1px; }
+:root[data-v2]:not([data-theme="retro"]) body:has(#bellBtn:not([hidden])) #topBar.s-topbar #themeBtn::before { left: 1px; }
+:root[data-v2] body #topBar.s-topbar #themeBtn { position: relative; }
+:root[data-v2] body #topBar.s-topbar #bellBtn .bell-badge { top: -6px; right: 2px; }
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar #bellBtn .bell-badge { top: -6px; right: 1px; }
+/* R8-2: at 339 px and under, Light / Dark recover 2 px of internal spacing between the menu button and the title (the title block starts at x 56 instead of 58) so the longest name,
+   "Competitor ASINs" at its 14 px step with the bell showing, fits (it overran by 0.25 px). Touch targets, fonts, Shoppy / bell / theme positions are unchanged. */
+@media (max-width: 339px) {
+  :root[data-v2]:not([data-theme="retro"]) body #topBar.s-topbar > .s-tb-main { margin-left: 4px; }
+}
+/* Retro, 339 px and under: the same recovery inside the title block (2 px less gap after Shoppy, 4 px less right padding): "Old run reviews" at 14 px in the pixel face with the bell showing was 3.8 px over. */
+@media (max-width: 339px) {
+  :root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-main { margin-left: 2px; padding-right: 4px; }
+}
+
+/* B-2796 r8 (R8-5): Retro phone title face, by CSS only and keyed on main's own step (remote/topbar-view.js fit(), data-fit). No step = the 20 px pixel heading. A name that fit() steps
+   down (data-fit 1 / 2) takes the readable body face, as typed, at 16 / 14 px. fit() measures each step AFTER the attribute is set and this rule applies at once, so the face measured at
+   a step is the face shown; the Starlight scan no longer touches this title (lib/starlight-label.js phoneTitle), so nothing can swap it afterwards or depend on timing / the previous tab. */
+:root[data-v2][data-theme="retro"] body #topBar.s-topbar .s-tb-title:is([data-fit="1"], [data-fit="2"]) { font: 700 var(--s-tb-title)/24px var(--s-font) !important; text-transform: none; letter-spacing: 0; }

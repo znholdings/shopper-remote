@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.286">
+<html lang="en" data-build="v2.0.287">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -223,10 +223,15 @@
   <link rel="stylesheet" href="asin-scorecard.css" /><!-- B-2701: Money > ASIN Scorecard -->
   <link rel="stylesheet" href="phone-polish.css" /><!-- B-2713/B-2716: the phone's executive polish layer -->
   <link rel="stylesheet" href="chart-polish.css" /><!-- B-2713/B-2714: chart polish (content merged by the lead) -->
+  <link rel="stylesheet" href="v2-tokens.css" /><!-- B-2796 (V2 Stage 1) = lib/v2-tokens.css (byte copy); everything V2 is under :root[data-v2] -->
+  <link rel="stylesheet" href="v2-starlight-font.css" /><!-- B-2796 = lib/v2-starlight-font.css -->
+  <link rel="stylesheet" href="v2-charts.css" /><!-- B-2796 = lib/v2-charts.css -->
+  <link rel="stylesheet" href="v2-phone.css" /><!-- B-2796: the phone's V2 bar + components (last = wins ties) -->
   <!-- Shopper 2 (v2.00, B-732): light / dark before first paint. The phone
        follows its own setting unless the top-bar button picked one. -->
   <script>
     (function () {
+      document.documentElement.setAttribute("data-v2", "1"); // V2 Stage 1 switch (phone): delete this line and every V2 rule is off
       try { var t = localStorage.getItem("shopperTheme"); if (t === "light" || t === "dark" || t === "retro") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
     })();
   </script>
@@ -243,9 +248,9 @@
     <header id="topBar" class="topbar s-topbar" data-state="idle">
       <img src="shoppy-64.png" alt="" class="s-tb-shoppy" aria-hidden="true" />
       <div class="s-tb-main">
-        <h1 class="s-tb-title">Shopper <em id="tbPage">Buy Queue</em></h1>
-        <div class="s-tb-line" role="status" aria-live="polite"><span id="liveBanner" class="live-banner" hidden></span><b class="s-tb-state">READY</b><span class="s-tb-text"></span><span class="s-tb-warn"></span></div>
-        <div id="deviceName" class="device-name"></div>
+        <h1 class="s-tb-title"><span class="s-tb-brand">Shopper </span><em id="tbPage">Buy Queue</em></h1>
+        <div class="s-tb-line" role="status" aria-live="polite" data-v2-figure><span id="liveBanner" class="live-banner" hidden></span><b class="s-tb-state">READY</b><span class="s-tb-text"></span><span class="s-tb-warn"></span></div>
+        <div id="deviceName" class="device-name" data-v2-figure></div>
       </div>
       <div class="s-tb-actions">
         <!-- B-1233 (v2.0.73): opens the sidebar (remote/phone-nav.js). -->
@@ -870,6 +875,8 @@
   <script src="shoppy-queue-view.js"></script><!-- B-2361: the queue Shoppy in the header (before topbar-view.js, which calls its tab()) -->
   <script src="topbar-view.js"></script>
   <script src="phone-shell.js"></script><!-- B-2068 (v2.0.158) -->
+  <script src="starlight-label.js"></script><!-- B-2796 = lib/starlight-label.js (byte copy) -->
+  <script src="v2-meter.js"></script><!-- B-2796 = lib/v2-meter.js (byte copy) -->
   <script src="info-tip.js"></script><!-- B-2069 (v2.0.158) -->
   <script src="why-fold.js"></script><!-- B-2085 (v2.0.161): ShopperWhy.wrap, the phone twin of lib/info-tip.js wrapWhy -->
   <script src="plain-text.js"></script><!-- B-2073 (v2.0.158) -->

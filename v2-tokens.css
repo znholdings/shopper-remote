@@ -1,0 +1,154 @@
+/* V2 Stage 1 (B-2796) - tokens. Every rule is scoped :root[data-v2] (lib/theme.js sets it; V2 = false removes it, so nothing here applies).
+   Approach: new --s-v2-* names + the EXISTING semantic tokens (--s-n0..n7, --s-bg, --s-surface, --s-text ...) re-pointed at them, so the
+   whole app follows. Hue tokens (--s-red ... --s-magenta, house / prep / transit, count chips, --s-ao-*, --s-dest-*, --s-bl-ok-*)
+   are NOT re-pointed. S7: the status tints and inks are pinned to their released values (--s-v2-was-* below), so a status row
+   computes the same colour with and without data-v2. Same file on the phone (remote/v2-tokens.css is a byte copy). */
+/* all themes: fonts, sizes, frame numbers (desktop >= 721 px; narrow values below) */
+:root[data-v2] {
+  --s-font: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  --s-tb-btn-h: 36px;
+  --s-v2-bar-h: 63px; --s-v2-band-h: 122px;
+  --s-v2-left: clamp(22px, calc(3.125vw - 23px), 27px); --s-v2-right: 22px;
+  --s-v2-hero-ink: #ffffff;
+  --s-v2-sticky-top: 0px; /* the 63 px bar is not sticky; V-2 / V-3 read this for pinned heads. If the bar is ever pinned, this is the one value to change. */
+}
+@media (max-width: 720px) {
+  :root[data-v2] { --s-v2-band-h: auto; --s-v2-left: 12px; --s-v2-right: 12px; }
+}
+:root[data-v2]:not([data-theme="dark"]):not([data-theme="retro"]) {
+  color-scheme: light;
+  --s-v2-paper: #f4f7fa; --s-v2-panel: #ffffff; --s-v2-track: #e6eaf3; --s-v2-rule: #dee6ef;
+  --s-v2-ink: #101e36; --s-v2-muted: #576680;
+  --s-v2-faint: color-mix(in srgb, #576680 92%, #dee6ef);
+  --s-v2-ink-2: color-mix(in srgb, #101e36 60%, #576680);
+  --s-v2-action: #275ee3; --s-v2-on-action: #ffffff; --s-v2-action-bg: #e5eeff;
+  --s-v2-margin: #275ee3; --s-v2-roi: #007f76;
+  --s-v2-negative: var(--s-red-ink);
+  --s-v2-profit: linear-gradient(121deg, #142e99, #2955ed 50%, #5c85fc);
+  --s-v2-mtd: linear-gradient(121deg, #07454d, #017771 50%, #0fa693);
+  --s-v2-outlook: linear-gradient(121deg, #122653, #2043b2 50%, #365ee8);
+  --s-v2-stage-a: #e5eeff; --s-v2-stage-b: #eee9ff; --s-v2-stage-c: #d7f5ef; --s-v2-stage-d: #fff1d9;
+  --s-v2-rail-bg: linear-gradient(180deg, #111e35 0%, #0c192d 50%, #101e37 100%); --s-v2-rail-fg: #d2ddec;
+  --s-v2-radius: 15px; --s-v2-ctl-radius: 8px; --s-v2-edge: 1px;
+  --s-v2-shadow: 0 3px 5px rgb(0 0 0 / .04);
+  --s-v2-was-surface: #ffffff;
+  --s-bg: var(--s-v2-paper); --s-surface: var(--s-v2-panel); --s-surface-2: var(--s-v2-paper);
+  --s-n0: var(--s-v2-panel); --s-n1: var(--s-v2-paper); --s-n2: var(--s-v2-track); --s-n3: var(--s-v2-rule);
+  --s-n4: var(--s-v2-faint); --s-n5: var(--s-v2-muted); --s-n6: var(--s-v2-ink-2); --s-n7: var(--s-v2-ink);
+  --s-line: var(--s-v2-rule); --s-line-soft: var(--s-v2-rule);
+  --s-text: var(--s-v2-ink); --s-text-2: var(--s-v2-ink-2); --s-text-muted: var(--s-v2-muted); --s-text-faint: var(--s-v2-faint);
+  --s-accent: var(--s-v2-action); --s-accent-bg: var(--s-v2-action-bg); --s-on-accent: var(--s-v2-on-action);
+  --s-r-lg: var(--s-v2-radius); --s-r-sm: var(--s-v2-ctl-radius);
+  --s-elev-1: var(--s-v2-shadow);
+  --s-bl-warn-bg: color-mix(in srgb, var(--s-yellow) 12%, var(--s-v2-was-surface));
+}
+:root[data-v2][data-theme="dark"] {
+  color-scheme: dark;
+  --s-v2-paper: #090f1c; --s-v2-panel: #111c2e; --s-v2-track: #2a3950; --s-v2-rule: #2a3c54;
+  --s-v2-ink: #f1f6ff; --s-v2-muted: #acbed8;
+  --s-v2-faint: color-mix(in srgb, #acbed8 70%, #2a3c54);
+  --s-v2-ink-2: color-mix(in srgb, #f1f6ff 60%, #acbed8);
+  --s-v2-action: #91a7ff; --s-v2-on-action: #090f1c; --s-v2-action-bg: #1a335a;
+  --s-v2-margin: #91a7ff; --s-v2-roi: #53e0c3;
+  --s-v2-negative: var(--s-red);
+  --s-v2-profit: linear-gradient(121deg, #101c38, #203770, #374e93);
+  --s-v2-mtd: linear-gradient(121deg, #0d252f, #114646, #125758);
+  --s-v2-outlook: linear-gradient(121deg, #172240, #233765, #394579);
+  --s-v2-stage-a: #1a335a; --s-v2-stage-b: #2d2752; --s-v2-stage-c: #123531; --s-v2-stage-d: #382d22;
+  --s-v2-rail-bg: linear-gradient(180deg, #060c16 0%, #090e19 50%, #080f1b 100%); --s-v2-rail-fg: #d2ddec;
+  --s-v2-radius: 15px; --s-v2-ctl-radius: 8px; --s-v2-edge: 1px;
+  --s-v2-shadow: 0 3px 6px rgb(0 0 0 / .18);
+  --s-v2-was-surface: #1a1d2b; --s-v2-was-text: #eef0fa; --s-v2-was-muted: #a2a7be;
+  --s-bg: var(--s-v2-paper); --s-surface: var(--s-v2-panel); --s-surface-2: #18263b;
+  --s-n0: var(--s-v2-panel); --s-n1: var(--s-v2-paper); --s-n2: var(--s-v2-track); --s-n3: var(--s-v2-rule);
+  --s-n4: var(--s-v2-faint); --s-n5: var(--s-v2-muted); --s-n6: var(--s-v2-ink-2); --s-n7: var(--s-v2-ink);
+  --s-line: var(--s-v2-rule); --s-line-soft: var(--s-v2-rule);
+  --s-text: var(--s-v2-ink); --s-text-2: var(--s-v2-ink-2); --s-text-muted: var(--s-v2-muted); --s-text-faint: var(--s-v2-faint);
+  --s-accent: var(--s-v2-action); --s-accent-bg: var(--s-v2-action-bg); --s-on-accent: var(--s-v2-on-action);
+  --s-r-lg: var(--s-v2-radius); --s-r-sm: var(--s-v2-ctl-radius);
+  --s-elev-1: var(--s-v2-shadow);
+  /* S7: released status tints / inks, mixed against the RELEASED surface / text (appendix F) */
+  --s-ao-pd-bg: color-mix(in srgb, var(--s-ao-pd) 12%, var(--s-v2-was-surface)); --s-ao-d-bg: color-mix(in srgb, var(--s-ao-d) 20%, var(--s-v2-was-surface));
+  --s-ao-ps-bg: color-mix(in srgb, var(--s-ao-ps) 16%, var(--s-v2-was-surface)); --s-ao-s-bg: color-mix(in srgb, var(--s-ao-s) 34%, var(--s-v2-was-surface));
+  --s-ao-pc-bg: color-mix(in srgb, var(--s-ao-pc) 16%, var(--s-v2-was-surface));
+  --s-dest-prep-bg: color-mix(in srgb, var(--s-dest-prep) 16%, var(--s-v2-was-surface)); --s-dest-house-bg: color-mix(in srgb, var(--s-dest-house) 14%, var(--s-v2-was-surface));
+  --s-bl-ok-bg: color-mix(in srgb, var(--s-green) 24%, var(--s-v2-was-surface)); --s-bl-warn-bg: color-mix(in srgb, var(--s-yellow) 14%, var(--s-v2-was-surface));
+  --s-ao-ink: var(--s-v2-was-text); --s-ao-s-ink: var(--s-v2-was-text); --s-dest-ink: var(--s-v2-was-text);
+  --s-ao-ink-2: var(--s-v2-was-muted); --s-ao-s-ink-2: var(--s-v2-was-muted); --s-dest-ink-2: var(--s-v2-was-muted);
+}
+/* phone: no stored theme + system dark (never matches on the desktop, where theme.js always sets data-theme). Must stay AFTER the Light block. */
+@media (prefers-color-scheme: dark) {
+  :root[data-v2][data-v2]:not([data-theme]) { /* doubled attribute: weight 0,4,0 = the Light block above (two :not), and it comes after, so system dark wins */
+    color-scheme: dark;
+    --s-v2-paper: #090f1c; --s-v2-panel: #111c2e; --s-v2-track: #2a3950; --s-v2-rule: #2a3c54;
+    --s-v2-ink: #f1f6ff; --s-v2-muted: #acbed8;
+    --s-v2-faint: color-mix(in srgb, #acbed8 70%, #2a3c54);
+    --s-v2-ink-2: color-mix(in srgb, #f1f6ff 60%, #acbed8);
+    --s-v2-action: #91a7ff; --s-v2-on-action: #090f1c; --s-v2-action-bg: #1a335a;
+    --s-v2-margin: #91a7ff; --s-v2-roi: #53e0c3;
+    --s-v2-negative: var(--s-red);
+    --s-v2-profit: linear-gradient(121deg, #101c38, #203770, #374e93);
+    --s-v2-mtd: linear-gradient(121deg, #0d252f, #114646, #125758);
+    --s-v2-outlook: linear-gradient(121deg, #172240, #233765, #394579);
+    --s-v2-stage-a: #1a335a; --s-v2-stage-b: #2d2752; --s-v2-stage-c: #123531; --s-v2-stage-d: #382d22;
+    --s-v2-rail-bg: linear-gradient(180deg, #060c16 0%, #090e19 50%, #080f1b 100%); --s-v2-rail-fg: #d2ddec;
+    --s-v2-radius: 15px; --s-v2-ctl-radius: 8px; --s-v2-edge: 1px;
+    --s-v2-shadow: 0 3px 6px rgb(0 0 0 / .18);
+    --s-v2-was-surface: #1a1d2b; --s-v2-was-text: #eef0fa; --s-v2-was-muted: #a2a7be;
+    --s-bg: var(--s-v2-paper); --s-surface: var(--s-v2-panel); --s-surface-2: #18263b;
+    --s-n0: var(--s-v2-panel); --s-n1: var(--s-v2-paper); --s-n2: var(--s-v2-track); --s-n3: var(--s-v2-rule);
+    --s-n4: var(--s-v2-faint); --s-n5: var(--s-v2-muted); --s-n6: var(--s-v2-ink-2); --s-n7: var(--s-v2-ink);
+    --s-line: var(--s-v2-rule); --s-line-soft: var(--s-v2-rule);
+    --s-text: var(--s-v2-ink); --s-text-2: var(--s-v2-ink-2); --s-text-muted: var(--s-v2-muted); --s-text-faint: var(--s-v2-faint);
+    --s-accent: var(--s-v2-action); --s-accent-bg: var(--s-v2-action-bg); --s-on-accent: var(--s-v2-on-action);
+    --s-r-lg: var(--s-v2-radius); --s-r-sm: var(--s-v2-ctl-radius);
+    --s-elev-1: var(--s-v2-shadow);
+    /* S7: released status tints / inks, mixed against the RELEASED surface / text (appendix F) */
+    --s-ao-pd-bg: color-mix(in srgb, var(--s-ao-pd) 12%, var(--s-v2-was-surface)); --s-ao-d-bg: color-mix(in srgb, var(--s-ao-d) 20%, var(--s-v2-was-surface));
+    --s-ao-ps-bg: color-mix(in srgb, var(--s-ao-ps) 16%, var(--s-v2-was-surface)); --s-ao-s-bg: color-mix(in srgb, var(--s-ao-s) 34%, var(--s-v2-was-surface));
+    --s-ao-pc-bg: color-mix(in srgb, var(--s-ao-pc) 16%, var(--s-v2-was-surface));
+    --s-dest-prep-bg: color-mix(in srgb, var(--s-dest-prep) 16%, var(--s-v2-was-surface)); --s-dest-house-bg: color-mix(in srgb, var(--s-dest-house) 14%, var(--s-v2-was-surface));
+    --s-bl-ok-bg: color-mix(in srgb, var(--s-green) 24%, var(--s-v2-was-surface)); --s-bl-warn-bg: color-mix(in srgb, var(--s-yellow) 12%, var(--s-v2-was-surface)); /* system dark: the released phone never re-mixed the warn row for a dark OS (12 %, not Dark's 14 %) - pinned as released */
+    --s-ao-ink: var(--s-v2-was-text); --s-ao-s-ink: var(--s-v2-was-text); --s-dest-ink: var(--s-v2-was-text);
+    --s-ao-ink-2: var(--s-v2-was-muted); --s-ao-s-ink-2: var(--s-v2-was-muted); --s-dest-ink-2: var(--s-v2-was-muted);
+    }
+}
+:root[data-v2][data-theme="retro"] {
+  color-scheme: light;
+  --s-v2-paper: #ece8fb; --s-v2-panel: #fffaff; --s-v2-track: #dfdbd3; --s-v2-rule: #c8b9ca;
+  --s-v2-ink: #241d3b; --s-v2-muted: #574b64;
+  --s-v2-faint: color-mix(in srgb, #574b64 85%, #c8b9ca);
+  --s-v2-ink-2: color-mix(in srgb, #241d3b 60%, #574b64);
+  --s-v2-action: #ad164f; --s-v2-on-action: #fffdf7;
+  --s-v2-action-bg: color-mix(in srgb, #ad164f 12%, #fffaff);
+  --s-v2-margin: #ad164f; --s-v2-roi: #006867;
+  --s-v2-negative: var(--s-red-ink);
+  --s-v2-profit: linear-gradient(121deg, #6f133b, #a90044 50%, #be214f);
+  --s-v2-mtd: linear-gradient(121deg, #003848, #005a6e 50%, #007989);
+  --s-v2-outlook: linear-gradient(121deg, #381d3b, #781e44 50%, #ac1348);
+  --s-v2-stage-a: #baf2d4; --s-v2-stage-b: #d7d1ff; --s-v2-stage-c: #a8eaf3; --s-v2-stage-d: #ffcb96;
+  --s-v2-rail-bg: #241d3b; --s-v2-rail-fg: #eae3ff;
+  --s-v2-radius: 0px; --s-v2-ctl-radius: 0px; --s-v2-edge: 2px;
+  --s-v2-shadow: 3px 3px 0 #241d3b;
+  --s-v2-steps: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
+  --s-v2-was-ink: #000000;
+  /* R3-4: the 3 + 3 px stepped panel frame (border-image source, 2 px ink edge, 3 px hard shadow outside the box; the flat one has no shadow). Generated, see test/v2s1-retro-steps.test.mjs */
+  --s-v2-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Crect x='6' y='0' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='6' y='1' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='2' y='2' width='4' height='1' fill='%23ece8fb'/%3E%3Crect x='6' y='2' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='2' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='11' y='2' width='4' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='3' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='3' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='3' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='4' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='4' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='4' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='5' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='5' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='5' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='0' y='6' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='6' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='7' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='7' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='8' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='15' y='8' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='9' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='9' width='8' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='10' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='10' width='8' height='1' fill='%23241d3b'/%3E%3Crect x='2' y='11' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='11' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='11' width='8' height='1' fill='%23241d3b'/%3E%3Crect x='2' y='12' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='12' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='12' width='11' height='1' fill='%23241d3b'/%3E%3Crect x='2' y='13' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='13' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='13' width='11' height='1' fill='%23241d3b'/%3E%3Crect x='2' y='14' width='4' height='1' fill='%23ece8fb'/%3E%3Crect x='6' y='14' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='14' width='8' height='1' fill='%23241d3b'/%3E%3Crect x='6' y='15' width='11' height='1' fill='%23241d3b'/%3E%3Crect x='6' y='16' width='11' height='1' fill='%23241d3b'/%3E%3Crect x='8' y='17' width='6' height='1' fill='%23241d3b'/%3E%3Crect x='8' y='18' width='6' height='1' fill='%23241d3b'/%3E%3Crect x='8' y='19' width='6' height='1' fill='%23241d3b'/%3E%3C/svg%3E");
+  --s-v2-frame-flat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 17 17' shape-rendering='crispEdges'%3E%3Crect x='6' y='0' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='6' y='1' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='2' y='2' width='4' height='1' fill='%23ece8fb'/%3E%3Crect x='6' y='2' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='2' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='11' y='2' width='4' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='3' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='3' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='3' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='4' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='4' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='4' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='5' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='5' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='5' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='0' y='6' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='6' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='7' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='7' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='8' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='15' y='8' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='9' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='9' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='0' y='10' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='10' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='2' y='11' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='11' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='12' y='11' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='11' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='12' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='12' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='12' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='12' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='13' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='3' y='13' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='13' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='14' y='13' width='1' height='1' fill='%23ece8fb'/%3E%3Crect x='2' y='14' width='4' height='1' fill='%23ece8fb'/%3E%3Crect x='6' y='14' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='9' y='14' width='2' height='1' fill='%23241d3b'/%3E%3Crect x='11' y='14' width='4' height='1' fill='%23ece8fb'/%3E%3Crect x='6' y='15' width='5' height='1' fill='%23241d3b'/%3E%3Crect x='6' y='16' width='5' height='1' fill='%23241d3b'/%3E%3C/svg%3E");
+  --s-v2-btn-face: #fffbef; --s-v2-btn-lip: #b199ad; --s-v2-btn-lip-primary: #881640; --s-v2-btn-shine: #ffffff45;
+  --s-bl-band: var(--s-v2-paper); /* R1-6: the Buylist header band was the old Retro violet */
+  --s-bg: var(--s-v2-paper); --s-surface: var(--s-v2-panel); --s-surface-2: var(--s-v2-paper);
+  --s-n0: var(--s-v2-panel); --s-n1: var(--s-v2-paper); --s-n2: var(--s-v2-track); --s-n3: var(--s-v2-rule);
+  --s-n4: var(--s-v2-faint); --s-n5: var(--s-v2-muted); --s-n6: var(--s-v2-ink-2); --s-n7: var(--s-v2-ink);
+  --s-shadow: var(--s-v2-ink);
+  --s-line: var(--s-v2-ink); --s-line-soft: var(--s-v2-rule);
+  --s-text: var(--s-v2-ink); --s-text-2: var(--s-v2-ink-2); --s-text-muted: var(--s-v2-muted); --s-text-faint: var(--s-v2-faint);
+  --s-accent: var(--s-v2-action); --s-accent-bg: var(--s-v2-action-bg); --s-on-accent: var(--s-v2-on-action);
+  --s-r-lg: 0px; --s-r-sm: 0px;
+  --s-elev-1: var(--s-v2-shadow); --s-elev-2: 5px 5px 0 var(--s-v2-ink);
+  --s-pixel: "Shopper Starlight", var(--s-font);
+  --s-console: var(--s-v2-ink); --s-console-2: color-mix(in srgb, #241d3b 85%, #fffaff); --s-console-ink: #fffdf7; --s-console-muted: #eae3ff;
+  --rt-cap: 14px; --rt-label: 16px; --rt-btn: 17px; --rt-h4: 16px; --rt-h3: 20px; --rt-h2: 24px; --rt-fig: 24px;
+  /* S7: Retro status inks stay the released black */
+  --s-ao-ink: var(--s-v2-was-ink); --s-ao-ink-2: var(--s-v2-was-ink); --s-ao-s-ink: var(--s-v2-was-ink); --s-ao-s-ink-2: var(--s-v2-was-ink); --s-ao-pc-chip-line: var(--s-v2-was-ink);
+}

@@ -1,0 +1,95 @@
+/* lib/v2-charts.css - B-2796 (V2 Stage 1, V-0 5.6 / 13): meter, ring, sparkline and the gradient hero faces.
+   Every rule starts :root[data-v2] so the one switch turns it off. Only --s-v2-* tokens (defined in lib/v2-tokens.css) are used;
+   the one raw colour is the white hero text, kept in a --s-* custom property. remote/v2-charts.css is a byte copy.
+   Meter: <div class="s-v2-meter [roi]"><span>text</span></div>, painted by ShopperMeter.paint (lib/v2-meter.js), which owns the state:
+   data-sign="neg|zero|pos", data-missing, data-over, and (after layout) data-place + --extent + --label-size. */
+
+/* ---- meter (reference geometry; the label is always the body face and always exact) ---- */
+:root[data-v2] .s-v2-meter {
+  --fill: var(--s-v2-margin);
+  display: block; box-sizing: border-box; position: relative; min-width: 0; height: 22px;
+  border-radius: min(var(--s-v2-radius, 15px), 5px);
+  color: var(--s-v2-ink); background: var(--s-v2-track);
+  font: 700 13px/22px var(--s-font, "Segoe UI", Inter, sans-serif); font-variant-numeric: tabular-nums lining-nums;
+}
+:root[data-v2] .s-v2-meter.roi { --fill: var(--s-v2-roi); }
+:root[data-v2] .s-v2-meter::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--extent, 0%);
+  background: var(--fill); border-radius: inherit;
+}
+:root[data-v2] .s-v2-meter > span { position: absolute; width: max-content; white-space: nowrap; left: calc(var(--extent, 0%) + 6px); font-family: inherit; }
+:root[data-v2] .s-v2-meter:not([data-place]) > span { left: 0; }
+:root[data-v2] .s-v2-meter[data-place="inside"] > span { left: auto; right: calc(100% - var(--extent) + 6px); color: var(--s-v2-on-action); }
+:root[data-v2] .s-v2-meter[data-place="plain"] { background: transparent; min-width: var(--label-size, 0); }
+:root[data-v2] .s-v2-meter[data-place="plain"]::before { width: 0; }
+:root[data-v2] .s-v2-meter[data-place="plain"] > span { left: 0; }
+/* value state (set and cleared by paint from the raw number, independent of placement) */
+:root[data-v2] .s-v2-meter[data-sign="neg"]::before,
+:root[data-v2] .s-v2-meter[data-sign="zero"]::before,
+:root[data-v2] .s-v2-meter[data-missing]::before { width: 0; }
+:root[data-v2] .s-v2-meter[data-sign="neg"] { background: transparent; }
+:root[data-v2] .s-v2-meter[data-sign="neg"] > span { left: 0; color: var(--s-v2-negative); }
+:root[data-v2] .s-v2-meter[data-sign="zero"] { background: transparent; }
+:root[data-v2] .s-v2-meter[data-sign="zero"] > span { left: 0; color: var(--s-v2-muted); }
+:root[data-v2] .s-v2-meter[data-missing] { background: transparent; border: 1px dashed var(--s-v2-muted); }
+:root[data-v2] .s-v2-meter[data-missing] > span { left: 6px; top: -1px; color: var(--s-v2-muted); }
+/* past the cap: only the fill stops at 100 %; an end notch says so, the text stays exact */
+:root[data-v2] .s-v2-meter[data-over]::after {
+  content: ""; position: absolute; inset: 0 0 0 auto; width: 3px;
+  background: var(--s-v2-ink); border-radius: 0 inherit inherit 0; pointer-events: none;
+}
+:root[data-v2][data-theme="retro"] .s-v2-meter { border-radius: 0; }
+
+/* ---- ring: <svg class="s-v2-ring" viewBox="0 0 128 128"><circle class="track"/><circle class="value" pathLength="100" stroke-dasharray="P 100"/></svg> ---- */
+:root[data-v2] .s-v2-ring { display: block; width: 128px; aspect-ratio: 1; transform: rotate(-90deg); overflow: visible; }
+:root[data-v2] .s-v2-ring circle { cx: 64px; cy: 64px; r: 59px; fill: none; stroke-width: 10; }
+:root[data-v2] .s-v2-ring .track { stroke: var(--s-v2-track); }
+:root[data-v2] .s-v2-ring .value { stroke: var(--s-v2-ring-value, var(--s-v2-roi)); stroke-linecap: round; }
+:root[data-v2][data-theme="retro"] .s-v2-ring .value { stroke-linecap: square; }
+/* optional decorative block cut for the Retro ring (aria-hidden in the markup) */
+:root[data-v2] .s-v2-ring .steps { display: none; }
+:root[data-v2][data-theme="retro"] .s-v2-ring .steps { display: inline; stroke: var(--s-v2-panel); stroke-width: 10; stroke-dasharray: 1 4; pointer-events: none; }
+@media (max-width: 720px) { :root[data-v2] .s-v2-ring { width: 90px; } }
+
+/* ---- sparkline: <svg class="s-v2-spark"><polyline points="..."/></svg>; no scan lines behind data ---- */
+:root[data-v2] .s-v2-spark { display: block; width: 100%; height: 40px; overflow: visible; color: var(--s-v2-action); background: none; }
+:root[data-v2] .s-v2-spark polyline { stroke: currentColor; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+
+/* ---- gradient hero faces (white text on the face; the page keeps the number / label markup) ---- */
+:root[data-v2] .s-v2-hero { --s-v2-hero-ink: #ffffff; box-sizing: border-box; color: var(--s-v2-hero-ink); border-radius: var(--s-v2-radius, 15px); background: var(--s-v2-profit); }
+:root[data-v2] .s-v2-hero[data-face="profit"] { background: var(--s-v2-profit); }
+:root[data-v2] .s-v2-hero[data-face="mtd"] { background: var(--s-v2-mtd); }
+:root[data-v2] .s-v2-hero[data-face="outlook"] { background: var(--s-v2-outlook); }
+:root[data-v2] .s-v2-hero :where(h1, h2, h3, h4, p, span, div, small, strong) { color: inherit; }
+
+/* ---- chart colours on the new panel (V-0 13: chart-only override, never a change to a hue token) ----
+   The five series hues are the released ones (Dark keeps them as they are). On the new Light / Retro panel three of them fall under 3:1 against the
+   panel, the 80 % band or the future zone, so those three are mixed toward the page ink by the smallest share that passes (measured in
+   test/v2s1-merged.test.mjs). --s-v2-mark-N is read by the series line, its end / hover dot, the tooltip key, the legend key and the wash. */
+:root[data-v2] { --s-v2-mark-1: var(--s-violet); --s-v2-mark-2: var(--s-magenta); --s-v2-mark-3: var(--s-cyan); --s-v2-mark-4: var(--s-green); --s-v2-mark-5: var(--s-orange); }
+:root[data-v2]:not([data-theme="dark"]):not([data-theme="retro"]) {
+  --s-v2-mark-3: color-mix(in srgb, var(--s-cyan) 76%, var(--s-v2-ink));
+  --s-v2-mark-4: color-mix(in srgb, var(--s-green) 84%, var(--s-v2-ink));
+  --s-v2-mark-5: color-mix(in srgb, var(--s-orange) 84%, var(--s-v2-ink));
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-v2][data-v2]:not([data-theme]) { --s-v2-mark-3: var(--s-cyan); --s-v2-mark-4: var(--s-green); --s-v2-mark-5: var(--s-orange); }
+}
+:root[data-v2][data-theme="retro"] {
+  --s-v2-mark-4: color-mix(in srgb, var(--s-green) 84%, var(--s-v2-ink));
+  --s-v2-mark-5: color-mix(in srgb, var(--s-orange) 90%, var(--s-v2-ink));
+}
+:root[data-v2] .s-chart .s-mark-1 { stroke: var(--s-v2-mark-1); } :root[data-v2] .s-chart .s-mark-2 { stroke: var(--s-v2-mark-2); }
+:root[data-v2] .s-chart .s-mark-3 { stroke: var(--s-v2-mark-3); } :root[data-v2] .s-chart .s-mark-4 { stroke: var(--s-v2-mark-4); }
+:root[data-v2] .s-chart .s-mark-5 { stroke: var(--s-v2-mark-5); }
+:root[data-v2] svg.s-chart .s-end-dot.s-mark-1, :root[data-v2] svg.s-chart .s-hover-dot.s-mark-1, :root[data-v2] svg.s-chart .s-tip-key.s-mark-1 { fill: var(--s-v2-mark-1); }
+:root[data-v2] svg.s-chart .s-end-dot.s-mark-2, :root[data-v2] svg.s-chart .s-hover-dot.s-mark-2, :root[data-v2] svg.s-chart .s-tip-key.s-mark-2 { fill: var(--s-v2-mark-2); }
+:root[data-v2] svg.s-chart .s-end-dot.s-mark-3, :root[data-v2] svg.s-chart .s-hover-dot.s-mark-3, :root[data-v2] svg.s-chart .s-tip-key.s-mark-3 { fill: var(--s-v2-mark-3); }
+:root[data-v2] svg.s-chart .s-end-dot.s-mark-4, :root[data-v2] svg.s-chart .s-hover-dot.s-mark-4, :root[data-v2] svg.s-chart .s-tip-key.s-mark-4 { fill: var(--s-v2-mark-4); }
+:root[data-v2] svg.s-chart .s-end-dot.s-mark-5, :root[data-v2] svg.s-chart .s-hover-dot.s-mark-5, :root[data-v2] svg.s-chart .s-tip-key.s-mark-5 { fill: var(--s-v2-mark-5); }
+:root[data-v2] .s-legend i.k1 { background: var(--s-v2-mark-1); } :root[data-v2] .s-legend i.k2 { background: var(--s-v2-mark-2); }
+:root[data-v2] .s-legend i.k3 { background: var(--s-v2-mark-3); } :root[data-v2] .s-legend i.k4 { background: var(--s-v2-mark-4); }
+:root[data-v2] .s-legend i.k5 { background: var(--s-v2-mark-5); }
+:root[data-v2] .s-wash-stop-1 { stop-color: var(--s-v2-mark-1); } :root[data-v2] .s-wash-stop-2 { stop-color: var(--s-v2-mark-2); }
+:root[data-v2] .s-wash-stop-3 { stop-color: var(--s-v2-mark-3); } :root[data-v2] .s-wash-stop-4 { stop-color: var(--s-v2-mark-4); }
+:root[data-v2] .s-wash-stop-5 { stop-color: var(--s-v2-mark-5); }

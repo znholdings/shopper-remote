@@ -1,0 +1,11 @@
+/* V2 Stage 1 (B-2796): the Starlight pixel face used by the Retro theme.
+   Provenance: Shopper-Starlight.ttf is the supplied font from the verified V2 visual reference package (Codex's own work, drawn from the
+   5 x 7 reference alphabet), a byte copy, 12,372 bytes, SHA-256 0a71ce2ddaebe3ba2b3dd787682942295c11f8d59025add2ad6cd68c44abe1f0
+   (pinned in test/v2s1-starlight-glyphs.test.mjs). 50 glyphs; lower case maps to the upper glyphs. Nothing is installed or downloaded. */
+@font-face {
+  font-family: "Shopper Starlight";
+  src: url("Shopper-Starlight.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
