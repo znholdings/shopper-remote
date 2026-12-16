@@ -112,11 +112,16 @@
     cb.type = "checkbox";
     cb.checked = !!st.del && noStock;
     cb.disabled = !noStock;
-    cb.addEventListener("change", () => { st.del = cb.checked; });
     lab.append(cb, mk("span", null, noStock
       ? " Delete this listing once the error is resolved (Amazon's stock, orders and stranded list are checked again first)"
       : " Delete this listing once the error is resolved - not offered: this SKU has stock at Amazon"));
     box.append(lab);
+    // B-2855: why it is ticked (only while it is). The delete itself happens only after the error is cleared and settled.
+    const tickWhy = st.plan.preDelete === true && st.plan.preDeleteWhy ? `Ticked for you: ${String(st.plan.preDeleteWhy).slice(0, 80)}` : "";
+    const tickNote = mk("div", "dnr-fix-note dnr-fix-ticked", tickWhy);
+    tickNote.hidden = !(tickWhy && cb.checked);
+    cb.addEventListener("change", () => { st.del = cb.checked; st.delChosen = true; tickNote.hidden = !(tickWhy && cb.checked); });
+    if (tickWhy) box.append(tickNote);
     const bar = mk("div", "dnr-fix-bar");
     const go = mk("button", "mini-btn dnr-fix-go", "Approve and start");
     go.type = "button";
@@ -137,7 +142,7 @@
     for (const k of boxes.keys()) draw(k);
     const r = await ask("pricingFixPlan", cf == null ? { sku } : { sku, customFloor: cf });
     const res = r.ok ? r.res || {} : {};
-    if (r.ok && res.plan && typeof res.plan === "object") states.set(sku, { phase: "plan", plan: res.plan, words: String(res.words || ""), customFloor: cf });
+    if (r.ok && res.plan && typeof res.plan === "object") states.set(sku, { phase: "plan", plan: res.plan, words: String(res.words || ""), customFloor: cf, del: res.plan.preDelete === true, delChosen: false }); // B-2855: a plainly dead listing arrives with the delete ticked
     else states.set(sku, { phase: "failed", text: `Not started: ${r.ok ? res.reason || "the laptop gave no plan" : r.text}`, noLower: r.ok && res.noLower === true, typed: cf == null ? "" : String(typed == null ? cf : typed) });
     for (const k of boxes.keys()) draw(k);
   }
@@ -154,7 +159,7 @@
     const r = await ask("pricingFixApply", { sku, confirm, deleteWhenActive: del === true, ...cfPayload });
     const res = r.res || {};
     if (r.ok && res.ok !== false) states.set(sku, { phase: "started", text: `Started${del ? " (the listing is deleted once the error is resolved)" : ""} - the laptop is changing the price now. Watch it on the laptop's Pricing page.` });
-    else if (res.changed && res.plan) states.set(sku, { phase: "plan", plan: res.plan, words: String(res.words || ""), del, customFloor: cur.customFloor, note: res.reason || "The figures changed since you looked - check the new plan." });
+    else if (res.changed && res.plan) states.set(sku, { phase: "plan", plan: res.plan, words: String(res.words || ""), del: cur.delChosen ? del : res.plan.preDelete === true, delChosen: !!cur.delChosen, customFloor: cur.customFloor, note: res.reason || "The figures changed since you looked - check the new plan." });
     else states.set(sku, { phase: "failed", text: `Not started: ${r.ok ? res.reason || "no answer" : r.text}`, noLower: r.ok && res.noLower === true, typed: Number.isFinite(cur.customFloor) ? String(cur.customFloor) : "" });
     for (const k of boxes.keys()) draw(k);
   }

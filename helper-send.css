@@ -31,8 +31,8 @@
 .inv-pickbar .primary-btn:disabled, .hpk-send:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); box-shadow: none; }
 
 /* the sheet */
-.hpk-overlay { position: fixed; inset: 0; z-index: 2500; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--s-n7) 45%, transparent); }
-.hpk-sheet { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; max-height: 94vh; max-height: 94dvh; overflow-y: auto; overflow-x: hidden; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--s-surface); color: var(--s-text); border: 1px solid var(--s-line); border-radius: var(--s-r-lg) var(--s-r-lg) 0 0; }
+.hpk-overlay { position: fixed; inset: 0; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); z-index: 2500; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--s-n7) 45%, transparent); }
+.hpk-sheet { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; max-height: calc(94vh - env(safe-area-inset-top, 0px)); max-height: calc(94dvh - env(safe-area-inset-top, 0px)); overflow-y: auto; overflow-x: hidden; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--s-surface); color: var(--s-text); border: 1px solid var(--s-line); border-radius: var(--s-r-lg) var(--s-r-lg) 0 0; }
 .hpk-head { min-width: 0; }
 .hpk-title { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .hpk-sub { margin: 2px 0 0; }
