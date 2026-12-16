@@ -76,7 +76,7 @@
   }
   function listLines(box, lines) {
     box.textContent = "";
-    (lines || []).slice(0, 40).forEach(function (l) { box.appendChild(U.el("div", "pg-line small", String(l).slice(0, 300))); });
+    (lines || []).slice(0, 40).forEach(function (l) { box.appendChild(U.el("div", "pg-line small", String(l).slice(0, 500))); });
   }
 
   function build() {
@@ -157,7 +157,8 @@
     f.setPart.textContent = "";
     var o0 = doc.createElement("option"); o0.value = ""; o0.textContent = "Pick the part..."; f.setPart.appendChild(o0);
     if (!set) return;
-    var on = (set.open && set.open.units) || {};
+    var shownSet = set.shown || set.open; // B-2846
+    var on = (shownSet && shownSet.units) || {};
     set.parts.slice(0, 4).forEach(function (p) {
       var o = doc.createElement("option");
       o.value = String(p.k);

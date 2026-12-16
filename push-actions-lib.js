@@ -59,6 +59,9 @@ function pushActionFor(row) {
 
   if (/^shopper-prompt-/.test(tag)) return act("prompt", "prompt", true, "Answer", "buyqueue", { promptKind: tag.slice("shopper-prompt-".length) });
 
+  // B-2838 (v2.0.288): "Buy Queue stopped" - a restart cut the run. He presses Resume (after checking an order that may have gone through).
+  if (/^shopper-queue-cut-/.test(tag)) return act("queue-cut", "queue-cut", true, "Resume", "buyqueue");
+
   if (/^shopper-queue-finished-/.test(tag)) {
     const n = /(\d+)\s+need you\b/i.exec(body);
     return act("queue-finished", "queue-finished", !!(n && Number(n[1]) > 0), "Open report", "endofrun");

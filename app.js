@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.289";
+const APP_BUILD = "v2.0.290";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -238,6 +238,7 @@ async function sendCommand(name, payload = {}, opts = {}) {
   if (quiet) return row && row.id ? row.id : null;
   if (row && row.id) {
     inFlight.set(row.id, { name, at: Date.now(), targetId: payload && payload.targetId ? String(payload.targetId) : "" }); // B-1955: where a Start was asked to run
+    if (name === "resumeSaved") inFlight.get(row.id).payload = payload; // B-2838 review H: a Resume's own payload, to send again after "Yes"
     renderInFlight();
   }
   if (name !== "buylistAction") toast("Sent"); // B-2739: Approve is already on the card (with its saving dot) - no toast on top
@@ -362,6 +363,16 @@ const OUTCOME_LABEL = {
   failed: (n, why) => `${n} failed - ${why || "no reason given"}`,
 };
 
+// B-2838 review H: which flag answers which question of RESUME_SAVED (lib/remote-protocol.js checkStartPayload lets exactly these through).
+const RESUME_ASK_FLAG = { unbooked: "goOnUnbooked", oldrun: "confirmedOldRun", finish: "confirmedFinish" };
+async function askResumeAgain(pending, row) {
+  const flag = RESUME_ASK_FLAG[row.result.ask];
+  const text = String(row.result.reason || row.reason || "Resume anyway?").slice(0, 600);
+  const still = () => { const r = lastPayload && lastPayload.run; return r ? [r.queueId, ["running", "paused", "collecting_urls", "aborting"].includes(r.status)] : null; };
+  const yes = await inPageConfirmStill(els.resumeSavedBtn, text, still, null, () => toast("That changed while you were being asked - look again, then press again.", true));
+  if (yes) sendCommand("resumeSaved", { ...(pending.payload || {}), [flag]: true });
+}
+
 async function pollCommandOutcomes() {
   if (!inFlight.size) return;
   const ids = [...inFlight.keys()];
@@ -402,6 +413,10 @@ async function pollCommandOutcomes() {
     } else if (row.status !== "pending" && pending.name === "markNotBought" && ((row.result && row.result.settled === true) || /booked as bought, not failed \(B-2641\)\.$/.test(String(row.reason || "")))) {
       // B-2641: Not bought found the order's confirmation mail and booked the line - that is good news, not a failure
       toast(String((row.result && row.result.reason) || row.reason), true);
+    } else if (pending.name === "resumeSaved" && row.result && row.result.needsConfirm === true && RESUME_ASK_FLAG[row.result.ask]) {
+      // B-2838 review H: the computer asks a question first (an earlier buying day, a Finish now it remembers, orders it could not book) - the phone asks it
+      // too and sends the SAME Resume again with the answer. "Cancel" sends nothing.
+      askResumeAgain(pending, row).catch((err) => toast(`${label}: ${err && err.message ? err.message : err}`, true));
     } else if (fmt) {
       toast(fmt(label, row.reason), true);
       if (pending.name === "start" && self.ShopperQueuePreview) self.ShopperQueuePreview.refresh({ tapped: true }); // B-1936: a refused Start re-reads the buy lines
