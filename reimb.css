@@ -81,3 +81,23 @@
 .rb-urgent { text-transform: uppercase; letter-spacing: .02em; }
 .rb-case-round { color: var(--s-text-2, var(--s-text-muted)); }
 .rb-amazon, .rb-amazon-line { overflow-wrap: anywhere; min-width: 0; }
+
+/* B-2841: the second look - rows left out because of the match (the same card as the laptop page). Tokens only */
+.rb-look { display: flex; flex-direction: column; gap: 10px; margin: 0 0 10px; min-width: 0; }
+.rb-look-line { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rb-lk-cards, .rb-lk-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; min-width: 0; }
+.rb-lk-card { display: grid; gap: 8px; padding: 10px; background: var(--s-surface); border: 1px solid var(--s-line); border-left: 4px solid var(--s-green); border-radius: var(--s-r); min-width: 0; }
+.rb-lk-top { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.rb-lk-photo { flex: none; width: 56px; min-height: 56px; }
+.rb-lk-photo img { display: block; width: 56px; height: 56px; object-fit: contain; border-radius: var(--s-r); }
+.rb-lk-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.rb-lk-body > p, .rb-lk-names p { margin: 0; overflow-wrap: anywhere; }
+.rb-lk-head { font-weight: 700; }
+.rb-lk-names { display: grid; gap: 2px; }
+.rb-lk-differs, .rb-lk-said { color: var(--s-text-2); font-size: var(--s-t2); }
+.rb-lk-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.rb-lk-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.rb-lk-done-t, .rb-lk-fold-t { margin: 0; overflow-wrap: anywhere; min-width: 0; flex: 1 1 200px; }
+.rb-lk-fold-w { margin: 0; overflow-wrap: anywhere; }
+.rb-lk-more > summary { cursor: pointer; font-weight: 600; }
+.rb-lk-more[open] > summary { margin-bottom: 8px; }

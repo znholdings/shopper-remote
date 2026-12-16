@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.291">
+<html lang="en" data-build="v2.0.292">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -222,6 +222,7 @@
   <link rel="stylesheet" href="reimb.css" /><!-- B-2748: Money > Reimbursements -->
   <link rel="stylesheet" href="notifs.css" /><!-- B-2804: the notification bell + the Notifications page -->
   <link rel="stylesheet" href="helper.css" /><!-- B-2827: Inventory > Prep helper -->
+  <link rel="stylesheet" href="helper-send.css" /><!-- B-2852: the Pipeline's Prep Helper tile, House ticks and the send sheet -->
   <link rel="stylesheet" href="asin-scorecard.css" /><!-- B-2701: Money > ASIN Scorecard -->
   <link rel="stylesheet" href="phone-polish.css" /><!-- B-2713/B-2716: the phone's executive polish layer -->
   <link rel="stylesheet" href="chart-polish.css" /><!-- B-2713/B-2714: chart polish (content merged by the lead) -->
@@ -580,8 +581,9 @@
           <!-- B-465 (v4.50): each tile opens its products, largest first. -->
           <div class="inv-total inv-house" data-bucket="house" role="button" tabindex="0" aria-pressed="false"><span class="t-label">House</span><b id="invHouse">-</b></div>
           <div class="inv-total inv-prep" data-bucket="prep" role="button" tabindex="0" aria-pressed="false"><span class="t-label">Prep</span><b id="invPrep">-</b></div>
+          <!-- B-2852 Part H: the Prep Helper tile is third (after Prep, before In transit) and always shows; one badge per batch out (number, day, units, its colour). -->
+          <div class="inv-total inv-helper" id="invHelperTile" data-bucket="helper" role="button" tabindex="0" aria-pressed="false"><span class="t-label">Prep Helper</span><b id="invHelper">-</b><span class="inv-hsub" id="invHelperSub"></span><span class="inv-hbadges" id="invHelperBadges"></span></div>
           <div class="inv-total inv-transit" data-bucket="transit" role="button" tabindex="0" aria-pressed="false"><span class="t-label">In transit</span><b id="invTransit">-</b></div>
-          <div class="inv-total inv-helper" id="invHelperTile" data-bucket="helper" role="button" tabindex="0" aria-pressed="false" hidden><span class="t-label">With the helper</span><b id="invHelper">-</b></div><!-- B-2827: only while units are out with the prep helper -->
         </div>
         <!-- B-1309 (v2.0.78): one search for every list on this tab (remote/stock-search.js) - it was the Products filter. -->
         <div class="inv-search" role="search">
@@ -594,6 +596,13 @@
         <div id="invBucketPanel" class="section" hidden>
           <h3 id="invBucketTitle"></h3>
           <p id="invBucketNote" class="muted" hidden></p>
+          <!-- B-2852 Part F (phone): tick House products, then Send to Prep Helper (remote/helper-send-view.js draws the list). -->
+          <div id="invPickBar" class="inv-pickbar" hidden>
+            <span id="invPickCount" class="muted small">0 selected</span>
+            <button id="invPickAll" class="secondary-btn" type="button">Select all</button>
+            <button id="invPickClear" class="secondary-btn" type="button">Clear</button>
+            <button id="invPickSend" class="primary-btn" type="button" disabled>Send to Prep Helper</button>
+          </div>
           <!-- B-875 (v2.0.25): every House count from its Receive tally, in one go (app.js invOpenReceiveAll). -->
           <button id="invReceiveAllBtn" class="secondary-btn" type="button" hidden>Set House counts from Receive</button>
           <button id="invFillHouseBtn" class="secondary-btn" type="button" hidden>Set Receive counts to House on hand</button>
@@ -961,7 +970,9 @@
   <script src="asin-scorecard-view.js"></script>
   <script src="helper-lib.js"></script><!-- B-2827: GENERATED from lib/helper-page-model.js + lib/helper-sheet-dom.js (test/_helper-bundle.mjs) -->
   <script src="helper-view.js"></script><!-- B-2827: Inventory > Prep helper -->
+  <script src="helper-send-view.js"></script><!-- B-2852: the Pipeline's Send to Prep Helper list (ticked House rows), phone form -->
   <script src="reimb-cost-view.js"></script><!-- B-2751: the cost line (before reimb-view.js draws it) -->
+  <script src="reimb-look-view.js"></script><!-- B-2841: the second look at rows left out for the match (before reimb-view.js draws it) -->
   <script src="reimb-view.js"></script><!-- B-2748 -->
   <script src="push-actions-lib.js"></script><!-- B-2804: GENERATED from lib/push-actions.js (test/_push-actions-bundle.mjs) -->
   <script src="notifs-view.js"></script><!-- B-2804 -->

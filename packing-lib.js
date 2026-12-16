@@ -99,6 +99,7 @@ const PRODUCT_COLUMNS = Object.freeze([
   "Prep", "Polybag Size", "Prep Notes", "Fragility", "This Way Up",
   "Rigidity", "Crushable", "Hard Corners", "Liquid", "Good Base", "Sheet Over",
   "Traits Source", "Traits Note", "Updated At", "Entered On", "Shape", "Gap Filler",
+  "Short Name", "Short Name Source", "Pieces Per Unit", // B-2852: the Prep Helper's plain name for the product (Zach's or Claude's), where it came from, pieces in one sellable unit
 ]);
 
 const str = (v) => (v === null || v === undefined ? "" : String(v)).trim();
@@ -246,6 +247,7 @@ function emptyProduct(base = {}) {
     prep: [], polybag: "", prepNotes: "", fragility: "none", thisWayUp: false, gapFiller: false,
     traits: emptyTraits(), traitsSource: "", traitsNote: "",
     updatedAt: "", enteredOn: "",
+    shortName: "", shortNameSource: "", piecesPerUnit: null, // B-2852 (Prep Helper): blank = no name yet / 1 piece a unit
   };
 }
 
@@ -296,6 +298,11 @@ function validateProduct(input, { now = Date.now(), prior = null } = {}) {
     updatedAt: new Date(now).toISOString(),
     enteredOn: ["phone", "laptop", "replay"].includes(str(i.enteredOn)) ? str(i.enteredOn) : "laptop",
   };
+  // B-2852: the Prep Helper's facts are not on this form - saving the measurements must not wipe them
+  if (prior && typeof prior === "object") {
+    rec.shortName = str(prior.shortName); rec.shortNameSource = str(prior.shortNameSource);
+    rec.piecesPerUnit = Number(prior.piecesPerUnit) >= 1 ? Math.floor(Number(prior.piecesPerUnit)) : null;
+  }
   return { ok: true, product: rec, weightEstimated: !!w.estimated, suffocationAdded };
 }
 
@@ -397,8 +404,10 @@ function productToRow(p) {
     (p.prep || []).join(","), str(p.polybag), str(p.prepNotes), str(p.fragility || "none"), flag(p.thisWayUp),
     t.rigidity, flag(t.crushable), flag(t.hardCorners), flag(t.liquid), flag(t.goodBase), flag(t.sheetOver),
     str(p.traitsSource), str(p.traitsNote), str(p.updatedAt), str(p.enteredOn), t.shape, flag(p.gapFiller),
+    str(p.shortName), str(p.shortNameSource), num(p.piecesPerUnit),
   ];
 }
+const optWhole = (v) => { const n = parseNumber(v); return Number.isInteger(n) && n >= 1 && n <= 99 ? n : null; };
 const optNum = (v) => { const n = parseNumber(v); return Number.isFinite(n) && n > 0 ? n : null; };
 function rowToProduct(row) {
   const r = Array.isArray(row) ? row : [];
@@ -413,6 +422,7 @@ function rowToProduct(row) {
     fragility: FRAGILITY_LEVELS.includes(fr) ? fr : "none", thisWayUp: yes(r[17]),
     traits: normalizeTraits({ rigidity: r[18], crushable: r[19], hardCorners: r[20], liquid: r[21], goodBase: r[22], sheetOver: r[23], shape: r[28] }),
     traitsSource: str(r[24]), traitsNote: str(r[25]), updatedAt: str(r[26]), enteredOn: str(r[27]), gapFiller: yes(r[29]),
+    shortName: str(r[30]), shortNameSource: str(r[31]), piecesPerUnit: optWhole(r[32]), // B-2852: older rows have no such cells = blank
   };
 }
 function productsFromRows(rows) {
@@ -536,6 +546,8 @@ function applyCopy(source, target, opts = {}) {
     traits: normalizeTraits(source.traits), traitsSource: copiedFrom(source.asin), traitsNote: str(source.traitsNote),
     updatedAt: new Date(Number.isFinite(Number(o.now)) ? Number(o.now) : Date.now()).toISOString(),
     enteredOn: o.surface === "phone" ? "phone" : "laptop",
+    // B-2852 review (11): the names belong to the TARGET product (its short name, who wrote it, its pieces per unit) - a copy of prep and size never takes them away
+    shortName: str(t.shortName), shortNameSource: str(t.shortNameSource), piecesPerUnit: t.piecesPerUnit != null && t.piecesPerUnit !== "" ? t.piecesPerUnit : 1,
   };
 }
 

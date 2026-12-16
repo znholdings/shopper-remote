@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.291";
+const APP_BUILD = "v2.0.292";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +42,7 @@ for (const id of [
   "invArrivalsCount","invArrivals","invProductCount","invFilter","invRows",
   // B-465 (v4.50): tap a House / Prep / In transit tile for its products.
   "invBucketPanel","invBucketTitle","invBucketNote","invBucketTable",
+  "invPickBar","invPickCount","invPickAll","invPickClear","invPickSend", // B-2852 Part F (phone): the House tick bar
   // B-875 (v2.0.25): set every House count from its Receive tally.
   "invReceiveAllBtn",
   "invFillHouseBtn",
@@ -3123,6 +3124,14 @@ function invArrivalBox(title, box, tone, kind) {
   return wrap;
 }
 
+// B-2852 (Part H, phone): the Prep Helper tile - third, always shown. The figure, "No batches out", one badge per batch out (remote/helper-send-view.js).
+function invPaintHelperTile(inv) {
+  const S = self.ShopperHelperSend;
+  if (S) { S.paintTile(inv, invUnits); return; }
+  const fig = document.getElementById("invHelper");
+  if (fig) fig.textContent = inv && inv.available ? invUnits(Number(inv.totals && inv.totals.helper) || 0) : "-";
+}
+
 function renderInventory(inv) {
   // v4.74: rows now carry inputs (count, expiry, It arrived date) - never
   // rebuild under a finger that is typing (P-36's rule).
@@ -3140,6 +3149,7 @@ function renderInventory(inv) {
       ? "Nothing on file yet - run a refresh on the laptop's Inventory Pipeline page."
       : "Waiting for the laptop to send inventory (needs Shopper v4.49 on the laptop).";
     els.invHouse.textContent = els.invPrep.textContent = els.invTransit.textContent = "-";
+    invPaintHelperTile(null); // B-2852
     els.invArrivalsCount.textContent = els.invProductCount.textContent = "";
     renderInvBucket(null);
     return;
@@ -3151,7 +3161,7 @@ function renderInventory(inv) {
   els.invHouse.textContent = invUnits(inv.totals.house);
   els.invPrep.textContent = invUnits(inv.totals.prep);
   els.invTransit.textContent = invUnits(inv.totals.inTransit);
-  { const ht = document.getElementById("invHelperTile"), hn = Number(inv.totals.helper) || 0; if (ht) { ht.hidden = !(hn > 0); document.getElementById("invHelper").textContent = invUnits(hn); } } // B-2827: the Helper tile, only while units are out
+  invPaintHelperTile(inv); // B-2827 / B-2852: the Prep Helper tile - third, always shown, one badge per batch out
   renderInvBucket(inv);
 
   const a = inv.arrivals;
@@ -3211,7 +3221,7 @@ function renderInventory(inv) {
 const INV_BUCKETS = {
   house: { field: "house", label: "House" },
   prep: { field: "prep", label: "Prep" },
-  helper: { field: "helper", label: "With the helper" }, // B-2827
+  helper: { field: "helper", label: "Prep Helper" }, // B-2827 (B-2852: the tile and the list carry the page's name)
   transit: { field: "inTransit", label: "In transit" },
 };
 
@@ -3638,6 +3648,8 @@ function renderInvBucket(inv) {
   els.invBucketTable.textContent = "";
   invPaintReceiveAll(inv);
   const b = INV_BUCKETS[invBucket];
+  const HS = self.ShopperHelperSend; // B-2852: tick House products to send to the Prep Helper
+  if (HS) HS.paintBar(false);
   if (!b || !inv || !inv.available) { els.invBucketPanel.hidden = true; return; }
   els.invBucketPanel.hidden = false;
   const rows = invBucketRows(inv.rows, invBucket);
@@ -3651,6 +3663,8 @@ function renderInvBucket(inv) {
     return;
   }
   const head = invNode("tr");
+  const withPick = invBucket === "house" && !!HS; // B-2852: a tick beside each House product's photo / name (no extra column: the name keeps its width)
+  if (withPick) HS.keepOnly(rows);
   head.appendChild(invNode("th", null, "Product"));
   head.appendChild(invNode("th", null, "ASIN"));
   head.appendChild(invNode("th", "inv-num", "Units"));
@@ -3661,6 +3675,7 @@ function renderInvBucket(inv) {
   const withReceive = invBucket === "house" && !!self.ShopperReceive;
   for (const r of rows) {
     const tr = invNode("tr");
+    tr.dataset.asin = String(r.asin || "").toUpperCase();
     // B-2522: only the title text links - it is its own span, so the chips appended to this cell keep their own taps.
     const cell = invNode("td", "inv-title");
     // B-2678: photo | column (flex), so the title, chips and expiry never wrap back under the photo. Everything below goes into the column.
@@ -3669,6 +3684,7 @@ function renderInvBucket(inv) {
     const titleCell = invNode("div", "inv-title-body");
     if (parts.thumb) titleWrap.appendChild(parts.thumb);
     titleCell.appendChild(parts.title);
+    if (withPick) titleCell.insertBefore(HS.pickCell(r), titleCell.firstChild); // B-2852: the tick floats in the name, so a long name keeps its width below it
     titleWrap.appendChild(titleCell);
     cell.appendChild(titleWrap);
     // B-844 (v2.0.22): a count in progress shows as a clear pill on the product's own line.
@@ -3680,6 +3696,8 @@ function renderInvBucket(inv) {
       self.ShopperHouseExpiry.decorate(titleCell, r, (lastPayload && lastPayload.houseExpiry) || {});
     }
     // B-2491: Claude's answer to an Investigate on this product, newest first - one small chip; tap for the finding.
+    // B-2852: the Prep Helper list says which batch holds each product ("#1 · 30", in the batch's colour).
+    if (invBucket === "helper" && HS) { const hc = HS.chips(r.asin); if (hc) titleCell.appendChild(hc); }
     if (r.investigation && self.ShopperReceive && self.ShopperReceive.claudeChip) {
       const claudeChip = self.ShopperReceive.claudeChip(r.investigation, { onDismiss: () => { try { if (self.ShopperRemote) self.ShopperRemote.sendCommand("investigationDismiss", { asin: r.asin }); } catch (e) { /* the chip is already hidden here */ } } }); // B-2525
       if (claudeChip) titleCell.appendChild(claudeChip);
@@ -3713,6 +3731,7 @@ function renderInvBucket(inv) {
   }
   els.invBucketTable.appendChild(thead);
   els.invBucketTable.appendChild(tbody);
+  if (withPick) HS.paintBar(true);
   invPkSchedule();
 }
 

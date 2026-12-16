@@ -105,6 +105,11 @@
 }
 
 /* B-1416 (v2.0.89): Pipeline "Pack Of" cells above 1 - dark blue, white text (same in the phone's styles.css). */
+/* B-2852 Part H: the six Prep Helper batch tints (same values as lib/shopper-ui.css; batch #N has tint ((N - 1) % 6) + 1). */
+:root { --s-batch-1: #2784ed; --s-batch-2: #d6249f; --s-batch-3: #f2661f; --s-batch-4: #0f9d86; --s-batch-5: #c98a00; --s-batch-6: #7a4ee0; }
+:root[data-theme="dark"] { --s-batch-1: #6aa8ff; --s-batch-2: #ff5ad8; --s-batch-3: #ff8a4a; --s-batch-4: #3fd8bd; --s-batch-5: #f5c542; --s-batch-6: #a88bff; }
+:root[data-theme="retro"] { --s-batch-1: #0058f8; --s-batch-2: #e40058; --s-batch-3: #e45c10; --s-batch-4: #008888; --s-batch-5: #c89000; --s-batch-6: #6844fc; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-theme="retro"]) { --s-batch-1: #6aa8ff; --s-batch-2: #ff5ad8; --s-batch-3: #ff8a4a; --s-batch-4: #3fd8bd; --s-batch-5: #f5c542; --s-batch-6: #a88bff; } }
 :root { --s-pack-multi-bg: #1c3f94; --s-pack-multi-fg: #ffffff; }
 :root[data-theme="dark"] { --s-pack-multi-bg: #2f5fd0; --s-pack-multi-fg: #ffffff; }
 /* B-2682: the Amazon size chip's own warm colour (same in the laptop's shopper-ui.css). */

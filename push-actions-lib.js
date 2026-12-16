@@ -102,7 +102,7 @@ function pushActionFor(row) {
 
   if (tag === "shopper-account-health") return act("health", "health", true, "Open Account Health", "health");
 
-  if (/^reimb-(case|file|cost|sc-payout|recon)$/.test(tag)) {
+  if (/^reimb-(case|file|cost|sc-payout|recon|look)$/.test(tag)) {
     // two known good-news titles; every other reimbursement push ("Couldn't ...", "... stopped", "Check ...", "needs you", "rejected") needs him
     const fine = /^Reimbursement claim filed$/i.test(title) || /^Amazon's costs updated$/i.test(title);
     const ref = /^reimb-(case|file)$/.test(tag) ? claimRef(body) : "";

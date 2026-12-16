@@ -1,0 +1,64 @@
+/* remote/helper-send.css - B-2852 (phone Pipeline): the Prep Helper tile (third), the tick column + bar on the House list, the batch chips, and the "Send to Prep Helper" sheet.
+   Tokens only (--s-*): the batch colours are --s-batch-1..6 (remote/styles.css, the same values as lib/shopper-ui.css). Nothing scrolls sideways (min-width: 0, long text wraps). [hidden] last. */
+
+/* the tiles: House, Prep / Prep Helper, In transit (two across - the Prep Helper tile carries its batch badges) */
+.inv-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inv-totals .inv-total.inv-helper { grid-column: auto; border-top-color: var(--s-batch-1); } /* the same blue as the laptop card edge */
+.inv-total .inv-hsub { display: block; font-size: 12px; color: var(--s-text-muted); overflow-wrap: anywhere; }
+.inv-total .inv-hsub:empty { display: none; }
+.inv-hbadges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-width: 0; }
+.inv-hbadges:empty { display: none; }
+.inv-hbadge { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 6px; border: 1px solid var(--s-line); border-radius: var(--s-r-pill); background: var(--s-surface); color: var(--s-text); font-size: 11px; font-weight: 700; line-height: 1.5; font-variant-numeric: tabular-nums; min-width: 0; }
+.inv-hbadge-text { min-width: 0; overflow-wrap: anywhere; }
+.inv-hdot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--s-batch-1); }
+.inv-hbadge[data-tint="1"] .inv-hdot { background: var(--s-batch-1); }
+.inv-hbadge[data-tint="2"] .inv-hdot { background: var(--s-batch-2); }
+.inv-hbadge[data-tint="3"] .inv-hdot { background: var(--s-batch-3); }
+.inv-hbadge[data-tint="4"] .inv-hdot { background: var(--s-batch-4); }
+.inv-hbadge[data-tint="5"] .inv-hdot { background: var(--s-batch-5); }
+.inv-hbadge[data-tint="6"] .inv-hdot { background: var(--s-batch-6); }
+.inv-hbadge.is-overdue { background: var(--s-yellow-bg); border-color: var(--s-yellow-soft); color: var(--s-yellow-ink); }
+.inv-hupdating { font-size: 11px; color: var(--s-text-muted); font-style: italic; }
+.inv-hchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* the House list: a tick column, and the bar under the heading */
+.inv-title-wrap .inv-pick { float: left; margin: 0 6px 0 0; line-height: 0; }
+.inv-pick-box { width: 22px; height: 22px; margin: 0; accent-color: var(--s-accent); }
+.inv-pick-box:disabled { opacity: .35; }
+.inv-pickbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0; padding: 6px 8px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface-2); min-width: 0; }
+.inv-pickbar #invPickCount { flex: 1 1 auto; font-weight: 700; }
+.inv-pickbar .primary-btn { flex: 1 1 100%; }
+.inv-pickbar .primary-btn:disabled, .hpk-send:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); box-shadow: none; }
+
+/* the sheet */
+.hpk-overlay { position: fixed; inset: 0; z-index: 2500; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--s-n7) 45%, transparent); }
+.hpk-sheet { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; max-height: 94vh; max-height: 94dvh; overflow-y: auto; overflow-x: hidden; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--s-surface); color: var(--s-text); border: 1px solid var(--s-line); border-radius: var(--s-r-lg) var(--s-r-lg) 0 0; }
+.hpk-head { min-width: 0; }
+.hpk-title { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.hpk-sub { margin: 2px 0 0; }
+.hpk-status { margin: 0; overflow-wrap: anywhere; }
+.hpk-list { display: flex; flex-direction: column; min-width: 0; }
+.hpk-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--s-line); min-width: 0; }
+.hpk-line.hpk-bad { background: var(--s-red-bg); }
+.hpk-prod { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.hpk-name { font-weight: 700; }
+.hpk-prep { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--s-text-2); }
+.hpk-have { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.hpk-pick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+input.pg-input.hpk-qty { flex: none; width: 96px; max-width: 96px; text-align: right; }
+.hpk-err { color: var(--s-red-ink); overflow-wrap: anywhere; }
+.hpk-err:empty { display: none; }
+.hpk-panel { grid-column: 1 / -1; min-width: 0; }
+.hpk-msg { margin: 0; padding: 6px 8px; border-radius: var(--s-r-sm); background: var(--s-yellow-bg); border: 1px solid var(--s-yellow-soft); color: var(--s-yellow-ink); overflow-wrap: anywhere; }
+.hpk-result { padding: 8px 10px; border-radius: var(--s-r-sm); border: 1px solid var(--s-line); background: var(--s-surface-2); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.hpk-result p { margin: 0; overflow-wrap: anywhere; }
+.hpk-result.hpk-done { background: var(--s-green-bg); border-color: var(--s-green-soft); color: var(--s-green-ink); }
+.hpk-result.hpk-pending { background: var(--s-cyan-bg); border-color: var(--s-cyan-soft); color: var(--s-cyan-ink); }
+.hpk-foot { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--s-line); padding-top: 8px; }
+.hpk-totals { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.hpk-totals:empty { display: none; }
+.hpk-btns { display: flex; gap: 8px; }
+.hpk-btns > button { flex: 1 1 0; }
+.hpk-edit { margin-left: 0; }
+.hpk-inbatch { align-self: flex-start; }
+.hpk-overlay [hidden], .inv-pickbar[hidden], .hpk-msg[hidden], .hpk-result[hidden] { display: none !important; }

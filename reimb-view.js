@@ -11,7 +11,7 @@
   var pane = doc.getElementById("reimbPane");
   if (!P || !pane) return;
   var U = P.ui;
-  try { if (typeof REMOTE_LABELS !== "undefined") { REMOTE_LABELS.reimbRunNow = "Run the reimbursement finder"; REMOTE_LABELS.reimbNotClaim = "Mark a reimbursement Not a claim"; REMOTE_LABELS.reimbCasesCheck = "Check the reimbursement cases"; REMOTE_LABELS.reimbFileNow = "File a reimbursement claim"; REMOTE_LABELS.reimbFileTest = "Test the reimbursement claim form"; REMOTE_LABELS.reimbFileToggle = "File reimbursement claims automatically on / off"; REMOTE_LABELS.reimbGetReceipts = "Get the reimbursement receipts"; } } catch (e) { /* labels are cosmetic */ }
+  try { if (typeof REMOTE_LABELS !== "undefined") { REMOTE_LABELS.reimbRunNow = "Run the reimbursement finder"; REMOTE_LABELS.reimbNotClaim = "Mark a reimbursement Not a claim"; REMOTE_LABELS.reimbArrived = "All of an order arrived"; REMOTE_LABELS.reimbCasesCheck = "Check the reimbursement cases"; REMOTE_LABELS.reimbFileNow = "File a reimbursement claim"; REMOTE_LABELS.reimbFileTest = "Test the reimbursement claim form"; REMOTE_LABELS.reimbFileToggle = "File reimbursement claims automatically on / off"; REMOTE_LABELS.reimbGetReceipts = "Get the reimbursement receipts"; } } catch (e) { /* labels are cosmetic */ }
 
   var SECTIONS = [["ready", "Ready to file"], ["needs_evidence", "Needs evidence"], ["paperwork_needed", "Paperwork to collect"], ["waiting", "Waiting for the window"], ["filed", "Filed"], ["paid", "Paid"], ["denied", "Denied / missed the deadline"], ["skipped_no_paperwork", "Skipped - no paperwork (under $50)"], ["skipped_small", "Too small to file (under $5)"], ["dismissed", "Not a claim"]];
   var FOLD_KEY = { ready: "ready", needs_evidence: "needs", paperwork_needed: "paperwork", skipped_no_paperwork: "skipped", skipped_small: "small", waiting: "waiting", filed: "filed", paid: "paid", denied: "denied", dismissed: "dismissed" };
@@ -155,6 +155,7 @@
       if (r.paid) d.appendChild(el("p", "muted small", "Amazon paid " + r.paid.units + " unit(s)" + (r.paid.amount ? " (" + money(r.paid.amount) + ")" : "") + (r.paid.at ? " on " + dayShow(r.paid.at) : "") + "."));
       paperworkLines(d, r); // B-2758
       proofLines(d, r);
+      arriveRow(d, r); // B-2854
       fileRow(d, r); // B-2749
       if (r.status === "ready" || r.status === "needs_evidence" || r.status === "waiting" || r.status === "paperwork_needed" || r.status === "skipped_no_paperwork" || r.status === "skipped_small") {
         var sel = el("select", "rb-reason-pick");
@@ -189,6 +190,20 @@
       d.appendChild(el("p", "small rb-proof-line", (p.store || "Store") + " " + p.order + " - receipt: " + yn(p.receipt) + " · e-mail: " + yn(p.email) + " · delivery: " + yn(p.delivery) + (p.hand ? " · checked by hand" : "")));
     });
   }
+  // B-2854: no e-mail of the store says how many arrived - one button per order, his word ("All 8 arrived"); Main keeps it and rebuilds the claim
+  function arriveRow(d, r) {
+    (r.arrive || []).forEach(function (a) {
+      var row = el("div", "rb-actions rb-arrive-row");
+      row.appendChild(el("p", "small rb-arrive-line", "The " + (a.store || "store") + " e-mail does not say how many of order " + a.order + " arrived." + (a.sheet ? " Your order sheet says " + a.n + "." : "")));
+      var b = el("button", "mini-btn rb-arrive", "All " + a.n + " arrived");
+      b.type = "button";
+      b.addEventListener("click", function () {
+        U.send("reimbArrived", { id: r.id, order: a.order }, b).then(function (res) { U.say(res, "Saved - Main adds it to the claim. Nothing is filed by this alone."); });
+      });
+      row.appendChild(b);
+      d.appendChild(row);
+    });
+  }
   function receiptsLine(d) {
     var rc = d.receipts, pw = d.paperwork;
     if (!rc) return null;
@@ -197,7 +212,7 @@
     return el("p", "muted small rb-receipts-line", bits.join(" "));
   }
   // ---- B-2749: filing ------------------------------------------------------------------------------------------------------------------------
-  function fileOn() { var f = data && data.file; if (want != null && Date.now() - wantAt < 120000) return want; return f ? f.on !== false : true; }
+  function fileOn() { var f = data && data.file; if (want != null && Date.now() - wantAt < 120000) return want; return !!(f && f.on === true); } // B-2854 review: not known = off
   function fileRow(d, r) {
     if (r.status !== "ready" && r.status !== "needs_evidence") return;
     var row = el("div", "rb-actions rb-file-row");
@@ -316,6 +331,7 @@
     if (data && data.has && data.cases) pane.appendChild(casesLine(data.cases)); // B-2750
     if (data && data.has && data.receipts) pane.appendChild(receiptsLine(data)); // B-2758
     if (root.ShopperReimbCostLine) pane.appendChild(root.ShopperReimbCostLine(data && data.cost ? data.cost : null)); // B-2751: Amazon's cost line (remote/reimb-cost-view.js)
+    if (root.ShopperReimbLook && data && data.look) pane.appendChild(root.ShopperReimbLook(data.look)); // B-2841: the second look at rows left out for the match (remote/reimb-look-view.js)
     if (!data || !data.has) return;
     if (data.run && data.run.state === "running") {
       var pr = el("div", "rb-progress");
