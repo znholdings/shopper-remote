@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.288";
+const APP_BUILD = "v2.0.289";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2888,7 +2888,7 @@ function maybePlaySounds(p) {
 // 30 minutes, where he had scrolled to) - remembered on THIS phone only
 // (localStorage through store, which is try/catch'd: private mode = default tab).
 const LAST_VIEW_KEY = "shopperLastView";
-const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb", "notifs"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home) /* B-2804: + the bell's Notifications page (notifs). */
+const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "helper", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb", "notifs"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home) /* B-2804: + the bell's Notifications page (notifs). */
 const LAST_VIEW_SCROLL_MS = 30 * 60000;
 let currentTab = "run";
 let pendingScrollY = null;
@@ -3136,6 +3136,7 @@ function renderInventory(inv) {
   els.invHouse.textContent = invUnits(inv.totals.house);
   els.invPrep.textContent = invUnits(inv.totals.prep);
   els.invTransit.textContent = invUnits(inv.totals.inTransit);
+  { const ht = document.getElementById("invHelperTile"), hn = Number(inv.totals.helper) || 0; if (ht) { ht.hidden = !(hn > 0); document.getElementById("invHelper").textContent = invUnits(hn); } } // B-2827: the Helper tile, only while units are out
   renderInvBucket(inv);
 
   const a = inv.arrivals;
@@ -3195,6 +3196,7 @@ function renderInventory(inv) {
 const INV_BUCKETS = {
   house: { field: "house", label: "House" },
   prep: { field: "prep", label: "Prep" },
+  helper: { field: "helper", label: "With the helper" }, // B-2827
   transit: { field: "inTransit", label: "In transit" },
 };
 
@@ -4320,6 +4322,7 @@ function renderDashboard(d, p) {
     sustain: ex.sustain || null, // B-1479
     stock: {
       house: money ? money.house : null,
+      helper: money ? money.helper : null, // B-2827
       prep: money ? money.prep : null,
       inTransit: money ? money.inTransit : null,
       fba: fba.ok && !fba.empty ? G.fbaStockValue(fba.tiles) : null,
@@ -4376,6 +4379,7 @@ function renderDashboard(d, p) {
       now: Date.now(),
       fbaTiles: fba.ok && !fba.empty ? fba.tiles : null,
       house: d.pipeline.available ? d.pipeline.house : null,
+      helper: d.pipeline.available && d.pipeline.helper > 0 ? d.pipeline.helper : null, // B-2827
       prep: d.pipeline.available ? d.pipeline.prep : null,
       aged: ex.agedInventory || null,
       plaid: ex.plaid || null,

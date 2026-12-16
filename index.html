@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.288">
+<html lang="en" data-build="v2.0.289">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -220,6 +220,7 @@
   <link rel="stylesheet" href="underwater.css" /><!-- B-2700: Virtual Bank > Underwater ASINs -->
   <link rel="stylesheet" href="reimb.css" /><!-- B-2748: Money > Reimbursements -->
   <link rel="stylesheet" href="notifs.css" /><!-- B-2804: the notification bell + the Notifications page -->
+  <link rel="stylesheet" href="helper.css" /><!-- B-2827: Inventory > Prep helper -->
   <link rel="stylesheet" href="asin-scorecard.css" /><!-- B-2701: Money > ASIN Scorecard -->
   <link rel="stylesheet" href="phone-polish.css" /><!-- B-2713/B-2716: the phone's executive polish layer -->
   <link rel="stylesheet" href="chart-polish.css" /><!-- B-2713/B-2714: chart polish (content merged by the lead) -->
@@ -536,6 +537,7 @@
       <div id="competitorsPane" hidden></div><!-- B-2043 (v2.0.154): Sourcing - Competitor ASINs -->
       <div id="leadsPane" hidden></div><!-- B-2103 (v2.0.162): Sourcing - Tracked Leads -->
       <div id="asinScorePane" hidden></div><!-- B-2701: Money - ASIN Scorecard (remote/asin-scorecard-view.js) -->
+      <div id="helperPane" hidden></div><!-- B-2827: Inventory - Prep helper (remote/helper-view.js) -->
       <div id="reimbPane" hidden></div><!-- B-2748: Money - Reimbursements (remote/reimb-view.js) -->
       <div id="notifsPane" hidden></div><!-- B-2804: the bell's page (remote/notifs-view.js) - not in the drawer -->
       <div id="runStatusPane" hidden></div>
@@ -576,6 +578,7 @@
           <div class="inv-total inv-house" data-bucket="house" role="button" tabindex="0" aria-pressed="false"><span class="t-label">House</span><b id="invHouse">-</b></div>
           <div class="inv-total inv-prep" data-bucket="prep" role="button" tabindex="0" aria-pressed="false"><span class="t-label">Prep</span><b id="invPrep">-</b></div>
           <div class="inv-total inv-transit" data-bucket="transit" role="button" tabindex="0" aria-pressed="false"><span class="t-label">In transit</span><b id="invTransit">-</b></div>
+          <div class="inv-total inv-helper" id="invHelperTile" data-bucket="helper" role="button" tabindex="0" aria-pressed="false" hidden><span class="t-label">With the helper</span><b id="invHelper">-</b></div><!-- B-2827: only while units are out with the prep helper -->
         </div>
         <!-- B-1309 (v2.0.78): one search for every list on this tab (remote/stock-search.js) - it was the Products filter. -->
         <div class="inv-search" role="search">
@@ -952,6 +955,8 @@
   <!-- B-2701: asin-scorecard-lib.js is GENERATED from lib/asin-scorecard.js + lib/donut-svg.js (test/_asin-scorecard-bundle.mjs); the Money > ASIN Scorecard pane. -->
   <script src="asin-scorecard-lib.js"></script>
   <script src="asin-scorecard-view.js"></script>
+  <script src="helper-lib.js"></script><!-- B-2827: GENERATED from lib/helper-page-model.js + lib/helper-sheet-dom.js (test/_helper-bundle.mjs) -->
+  <script src="helper-view.js"></script><!-- B-2827: Inventory > Prep helper -->
   <script src="reimb-cost-view.js"></script><!-- B-2751: the cost line (before reimb-view.js draws it) -->
   <script src="reimb-view.js"></script><!-- B-2748 -->
   <script src="push-actions-lib.js"></script><!-- B-2804: GENERATED from lib/push-actions.js (test/_push-actions-bundle.mjs) -->

@@ -11,7 +11,7 @@
   var TAB_NAMES = { dashboard: "Dashboard", bank: "Virtual Bank", run: "Buy Queue", buylist: "Buylist", inventory: "Pipeline",
     fba: "Inv. Analysis", wizard: "Ship to Amazon", belowmin: "Pricing", cashflow: "Cash", catalog: "Catalog", books: "Books", settings: "Settings",
     // B-1792 (v2.0.135): the pages the phone gained.
-    daily: "The Daily", manualbuy: "Manual Buy", blacklist: "Blacklist", booksrules: "Books rules", runstatus: "Run status", runreviews: "Old run reviews", competitors: "Competitor ASINs", leads: "Tracked Leads", asinscore: "ASIN Scorecard", reimb: "Reimbursements", notifs: "Notifications" }; // B-2804: notifs = the bell's page (not in the drawer)
+    daily: "The Daily", manualbuy: "Manual Buy", blacklist: "Blacklist", booksrules: "Books rules", runstatus: "Run status", runreviews: "Old run reviews", competitors: "Competitor ASINs", leads: "Tracked Leads", asinscore: "ASIN Scorecard", helper: "Prep helper", reimb: "Reimbursements", notifs: "Notifications" }; // B-2804: notifs = the bell's page (not in the drawer)
   var state = null;
   var timer = 0;
 

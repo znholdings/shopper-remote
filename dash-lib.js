@@ -796,7 +796,7 @@ function buildTiles(input = {}) {
   if (i.sustain) out.push(sustainTile(i.sustain));
 
   const st = i.stock || {};
-  const parts = [["House", num(st.house)], ["Prep", num(st.prep)], ["In transit", num(st.inTransit)], ["FBA", num(st.fba)]];
+  const parts = [["House", num(st.house)], ...(num(st.helper) > 0 ? [["Helper", num(st.helper)]] : []), ["Prep", num(st.prep)], ["In transit", num(st.inTransit)], ["FBA", num(st.fba)]]; // B-2827: "Helper N" only while units are out (and it is in the Stock at cost sum)
   const known = parts.filter(([, v]) => v != null);
   const sg = i.stranded || null;
   const strandedUnits = sg && sg.known ? num(sg.units) : null;
@@ -1436,7 +1436,7 @@ function dailyPayoutRows(g, now) {
 //   cash      the Cash Flow summary ({ days }) - yesterday vs the 7 days before it
 //   now       ms
 //   fbaTiles  fbaCardModel().tiles ([{ key, units }]) - Available / Inbound units
-//   house, prep   pipeline units
+//   house, prep   pipeline units (helper: units out with the prep helper, B-2827 - a row only while there are some)
 //   aged      agedGlance()
 //   plaid     plaidGlance()   virtualBank (number)
 //   payoutNext30  { total, low, high } (Cash Flow summary) - the projected payout
@@ -1513,6 +1513,7 @@ function dailyOverview(input = {}) {
       { label: "Available", value: units(tile("available")) },
       { label: "Inbound", value: units(tile("inboundAll")) },
       { label: "House", value: unitsText(i.house) },
+      ...(numOr(i.helper) > 0 ? [{ label: "Helper", value: unitsText(i.helper) }] : []), // B-2827
       { label: "Prep", value: unitsText(i.prep) },
       { label: "Aged", value: ag ? (agPay || agSoon ? `${agPay.toLocaleString("en-US")} paying${agSoon ? ` · ${agSoon.toLocaleString("en-US")} soon` : ""}` : "none") : NR, dir: agPay ? "down" : "flat" },
     ],
@@ -2514,7 +2515,7 @@ function pipelineNeedItems(lists) {
   const add = (id, title, text) => { if (id) out.push(mk("needsYou", id, { severity: "medium", title, text, target: "pipeline", rowTitle: "Waiting on your answer" })); };
   for (const c of arr(l.tileChecks)) add(checkIdentity("tile", c), `${str(c.retailer) || "delivery"} #${str(c.orderNumber)}: the product tiles disagree`, `The email's product tiles name ${(Array.isArray(c.saw) ? c.saw : []).join(", ")}, and this order line says ${str(c.expected)}.`);
   for (const c of arr(l.quantityChecks)) add(checkIdentity("quantity", c), `${str(c.asin)} · All Orders row ${str(c.rowNumber)}: quantity disagrees`, `All Orders says ${str(c.sheetQty)} units; the order lines come to ${str(c.lineQty)}.`);
-  for (const r of arr(l.negativeRows)) add(checkIdentity("negative", r), `${str(r.title || r.asin)} reads negative`, `House ${str(r.house)}, prep ${str(r.prep)} - a missed arrival, not a loss.`);
+  for (const r of arr(l.negativeRows)) add(checkIdentity("negative", r), `${str(r.title || r.asin)} reads negative`, `House ${str(r.house)}, prep ${str(r.prep)} - ${Number(r.helper) > 0 ? `${str(r.helper)} are with the helper - mark them back first.` : "a missed arrival, not a loss."}`);
   for (const c of arr(l.overBatchChecks)) add(checkIdentity("overbatch", c), `${str(c.batchName || c.batchId)}: rows run over the batch total`, `The batch is over its own total by ${str(c.diff)}.`);
   for (const c of arr(l.builtOverShelf)) add(checkIdentity("builtover", c), `${str((c.title || c.asin))}: the batch takes more than the shelf holds`, `Short ${str(c.shortfall)} at ${str(c.location)} while units are on the way.`);
   for (const s of arr(l.stayedBehind)) {

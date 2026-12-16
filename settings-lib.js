@@ -806,6 +806,10 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   // B-2751: Money > Reimbursements - Shopper keeps Amazon's "Sourcing cost" equal to Sellerboard's cost (once a day, one SKU at a time, each with its invoice; none 11 PM - 6 AM; Main only).
   // On until Zach turns it off (Zach 12/11 "ship it on"); one tap on the Reimbursements page (laptop + phone) or the phone's Settings.
   S({ key: "shopperReimbCostAuto", group: "books", label: "Keep Amazon's cost in sync", kind: "bool", def: true, phone: true, note: "Shopper copies Sellerboard's cost into Amazon's Sourcing cost page - once a day, one SKU at a time, each with its invoice, never 11 PM - 6 AM. Off = nothing is uploaded, and the page is read only when you press Sync costs now." }),
+  // B-2827: the prep helper (helper/helper.html, the phone's Helper pages). The name prints on his sheet; the rate is dollars a unit - each batch copies it when it is sent, so a
+  // change never reprices old batches. The name is a text box on the helper page only (the phone's Settings draws numbers, switches and choices).
+  S({ key: "shopperHelperName", group: "pipeline", label: "Prep helper's name", kind: "string", note: "Printed on his sheet. Default: Helper." }),
+  S({ key: "shopperHelperRate", group: "pipeline", label: "Prep helper pay per unit", kind: "number", min: 0, max: 20, step: 0.01, phone: true, unit: "$", note: "Dollars a unit. A batch keeps the rate it was sent at. Default: 0.25." }),
   // ---- Labels: the policy is shared, the hardware stays with its computer ---
   S({ key: "shopperLabelSettings", group: "labels", label: "Labels", kind: "object",
     fields: ["enabled", "labelSource", "fallbackToShopper", "cut", "headerLabel", "numberLabels", "watchPrinter", "copiesCap", "triggers", "schedule", "quiet", "which"], phone: [

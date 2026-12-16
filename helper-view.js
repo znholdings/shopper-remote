@@ -1,0 +1,470 @@
+// remote/helper-view.js - B-2827 (Part B): Inventory > Prep helper on the phone - the same feature as the laptop page (helper/helper.js), same words, same rules.
+// Data: payload.pages.helper (lib/remote-helper.js: the laptop's own SHOPPER_HELPER_GET, trimmed) and pages.helperShipments (units already in a ScanPower batch not shipped yet).
+// Presses: helperSend / helperReturn / helperCancel / helperMarkPaid / helperFinish -> the SAME handlers as the laptop page (background/helper-handlers.js).
+// Three sections folded closed with their counts (B-2658, remote/fold-targets.js): Out with the helper, Send a batch, Pay. Print: the sheet opens over the page and window.print() prints it.
+// Rules kept (part A review): an id is made ONCE per form and reused until "done" (no answer = look first, never a new id); "pending" is a saved press, not an error;
+// Mark back asks when the units came back; the House figure on a pick is the true House. DOM API only, textContent for every string.
+(function (root) {
+  "use strict";
+  var P = root.ShopperPhonePages;
+  var L = root.ShopperHelperLib;
+  var doc = root.document;
+  var pane = doc.getElementById("helperPane");
+  if (!P || !L || !pane) return;
+  var U = P.ui;
+  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep helper: send a batch", helperReturn: "Prep helper: mark a batch back", helperCancel: "Prep helper: cancel a batch", helperMarkPaid: "Prep helper: mark paid", helperFinish: "Prep helper: finish a saved press" }); } catch (e) { /* labels are cosmetic */ }
+
+  var data = null; // pages.helper (null = not sent yet)
+  var ships = {}; // ASIN -> units in an unshipped ScanPower batch
+  var sig = "";
+  var typed = {}; // ASIN -> the text in its quantity box
+  var search = "";
+  var sendForm = null; // { id, unsure } - made at the first press, kept until "done"
+  var sending = false;
+  var backForms = {}; // batchId -> { lines, day, answer, qText, returnId, unsure, error }
+  var cancelForms = {}; // batchId -> { answer, qText, error } - a Cancel that must ask the House-count question (House was counted after the send)
+  var hold = null; // a note shown at the top after a press
+  var finished = false;
+  var f = {}; // the persistent nodes
+  var redrawLater = false;
+
+  function el(tag, cls, text) { return U.el(tag, cls, text); }
+  function rate() { return data ? data.rate : 0.25; }
+  function shelfRows() { return data && data.shelf ? data.shelf.rows.map(function (x) { return { asin: x.a, title: x.t, house: x.h, helper: x.p, countedAt: x.c, countedUnits: x.u, prep: { onFile: x.f, words: x.w } }; }) : []; }
+  function openBatches() { return data ? data.open : []; }
+  // The one question asked when House was counted after the send (Mark back and Cancel): Yes / No. Another question (other ticked lines) clears the answer.
+  function askBox(key, state, onChange) {
+    var box = doc.createElement("fieldset");
+    box.className = "hlp-q";
+    box.hidden = true;
+    var legend = el("legend", "hlp-q-text", "");
+    box.appendChild(legend);
+    var radios = [];
+    function opt(value, label) {
+      var l = el("label", "hlp-q-opt", "");
+      var r = doc.createElement("input");
+      r.type = "radio"; r.name = "hlpq-" + key; r.value = value; r.required = true; r.checked = state.answer === value;
+      r.addEventListener("change", function () { state.answer = value; onChange(); });
+      radios.push(r);
+      l.appendChild(r); l.appendChild(doc.createTextNode(" " + label));
+      return l;
+    }
+    box.appendChild(opt("yes", "Yes")); box.appendChild(opt("no", "No"));
+    return {
+      node: box,
+      show: function (q) {
+        if (!q) { box.hidden = true; return; }
+        if (state.qText !== q.text) { state.qText = q.text; state.answer = ""; radios.forEach(function (r) { r.checked = false; }); }
+        legend.textContent = q.text;
+        box.hidden = false;
+      }
+    };
+  }
+  function allBatchIds() { return (data ? data.open.concat(data.earlier) : []).map(function (b) { return b.id; }); }
+
+  // ---- the page frame (built once; only the bodies are redrawn) ----
+  function build() {
+    pane.textContent = "";
+    f.status = el("p", "hlp-status muted small", "Reading...");
+    f.note = el("div", "hlp-note", "");
+    f.note.hidden = true;
+    pane.appendChild(f.status);
+    pane.appendChild(f.note);
+    f.outSec = U.section("Out with the helper"); f.outSec.id = "helperOutSec";
+    f.outBody = el("div", "hlp-body"); f.outSec.appendChild(f.outBody);
+    f.sendSec = U.section("Send a batch"); f.sendSec.id = "helperSendSec";
+    f.sendBody = el("div", "hlp-body"); f.sendSec.appendChild(f.sendBody);
+    f.paySec = U.section("Pay"); f.paySec.id = "helperPaySec";
+    f.payBody = el("div", "hlp-body"); f.paySec.appendChild(f.payBody);
+    pane.appendChild(f.outSec); pane.appendChild(f.sendSec); pane.appendChild(f.paySec);
+    f.foot = el("p", "hlp-foot muted small", "");
+    pane.appendChild(f.foot);
+    // the Send list's search box + the totals bar are persistent nodes (typing in them must never be thrown away)
+    f.search = U.input("search", { placeholder: "Search the House: name or ASIN", autocomplete: "off" });
+    f.search.addEventListener("input", function () { search = f.search.value; drawRows(); });
+    f.sendNote = el("p", "muted small", "Pick what he takes from the House. The units leave the House and show as Helper on the Pipeline until they are marked back. Press Send when the units leave the house.");
+    f.rows = el("div", "hlp-rows");
+    f.bar = el("div", "hlp-bar");
+    f.barText = el("div", "hlp-bar-text", "Nothing picked.");
+    f.sendBtn = U.btn("Send", "primary-btn", doSend);
+    f.clearBtn = U.btn("Clear picks", "secondary-btn", function () { typed = {}; drawRows(); });
+    f.bar.appendChild(f.barText);
+    var bb = el("div", "hlp-bar-btns"); bb.appendChild(f.clearBtn); bb.appendChild(f.sendBtn); f.bar.appendChild(bb);
+    f.sendBody.appendChild(f.sendNote); f.sendBody.appendChild(f.search); f.sendBody.appendChild(f.rows); f.sendBody.appendChild(f.bar);
+  }
+
+  function note(kind, text, printId) {
+    hold = text ? { kind: kind, text: text, printId: printId || "" } : null;
+    drawNote();
+  }
+  function drawNote() {
+    f.note.textContent = "";
+    var h = hold;
+    if (!h && data && data.pending > 0) h = { kind: "info", text: data.pending + " press" + (data.pending === 1 ? " is" : "es are") + " still being written - the computer finishes them by itself." };
+    if (!h && data && data.shelf && !data.shelf.known) h = { kind: "warn", text: "The computer has not read the Pipeline yet - the House shelf will appear after its next refresh." };
+    f.note.hidden = !h;
+    f.note.className = "hlp-note hlp-note-" + (h ? h.kind : "info");
+    if (!h) return;
+    f.note.appendChild(el("span", "", h.text));
+    if (h.printId) {
+      f.note.appendChild(doc.createTextNode(" "));
+      f.note.appendChild(U.btn("Print the sheet", "link-btn linkish", function () { printBatch(h.printId); }));
+    }
+  }
+
+  // ---- drawing ----
+  function drawAll() {
+    if (!data) {
+      f.status.textContent = "The helper page loads from the computer...";
+      f.outBody.textContent = ""; f.payBody.textContent = ""; f.rows.textContent = "";
+      return;
+    }
+    var open = openBatches();
+    var ledger = data.shelf && data.shelf.known ? data.shelf.rows.reduce(function (t, x) { return t + (x.p || 0); }, 0) : null;
+    var outUnits = open.reduce(function (t, b) { return t + b.outUnits; }, 0);
+    var bits = open.length ? [open.length + " batch" + (open.length === 1 ? "" : "es") + " out - " + L.unitsText(ledger != null ? ledger : outUnits) + " units with " + data.name] : ["Nothing is out with " + data.name];
+    if (data.owed.total > 0) bits.push(L.moneyText(data.owed.total) + " to pay");
+    f.status.textContent = bits.join(" - ");
+    f.foot.textContent = "Pay " + L.moneyText(data.rate) + " a unit (change it in Settings). A batch keeps the rate it was sent at.";
+    drawNote();
+    drawOut();
+    drawRows();
+    drawPay();
+    resolveUnsure();
+  }
+
+  // a press with no answer: once the batch shows up in the data, the press WAS done
+  function resolveUnsure() {
+    if (sendForm && sendForm.unsure && allBatchIds().indexOf(sendForm.id) >= 0) {
+      var b = (data.open.concat(data.earlier)).filter(function (x) { return x.id === sendForm.id; })[0];
+      sendForm = null; typed = {};
+      note("good", "Batch #" + b.no + " went through - " + L.unitsText(b.lines.reduce(function (t, l) { return t + l.units; }, 0)) + " units.", b.id);
+      drawRows();
+    }
+    Object.keys(backForms).forEach(function (id) {
+      var bf = backForms[id];
+      var b = data.open.concat(data.earlier).filter(function (x) { return x.id === id; })[0];
+      if (bf.unsure && b && (b.state === "back" || b.state === "canceled" || backGone(b, bf))) { delete backForms[id]; note("good", "Batch #" + b.no + ": the return went through.", ""); drawOut(); }
+    });
+  }
+  function backGone(b, bf) { // the return shows as earned money or fewer units out than the form held
+    var held = bf.lines.reduce(function (t, l) { return t + l.out; }, 0);
+    return b.outUnits < held - 0.0005;
+  }
+
+  function drawOut() {
+    f.outBody.textContent = "";
+    var open = openBatches();
+    if (!open.length) f.outBody.appendChild(el("p", "muted small", "Nothing is out with the helper."));
+    open.forEach(function (b) { f.outBody.appendChild(batchCard(b)); });
+    var earlier = data.earlier || [];
+    if (earlier.length) {
+      f.outBody.appendChild(el("h4", "hlp-sub", "Earlier batches"));
+      earlier.forEach(function (b) {
+        var row = el("div", "hlp-earlier");
+        var total = b.lines.reduce(function (t, l) { return t + l.units; }, 0);
+        row.appendChild(el("span", "hlp-earlier-t", "#" + b.no + " - sent " + L.dayText(b.sentAt) + " - " + L.unitsText(total) + " units - " + (b.state === "canceled" ? "canceled" : "all back")));
+        row.appendChild(U.btn("Print sheet", "link-btn linkish", function () { printBatch(b.id); }));
+        f.outBody.appendChild(row);
+      });
+    }
+  }
+
+  function batchCard(b) {
+    var card = el("div", "hlp-batch");
+    card.setAttribute("data-id", b.id);
+    var head = el("div", "hlp-b-head");
+    head.appendChild(el("b", "", "Batch #" + b.no));
+    var total = b.lines.reduce(function (t, l) { return t + l.units; }, 0);
+    head.appendChild(el("span", "muted small", "sent " + L.dayText(b.sentAt) + " - " + L.unitsText(b.outUnits) + " of " + L.unitsText(total) + " units still out"));
+    if (b.state === "sending") head.appendChild(el("span", "hlp-chip hlp-chip-info", "Still being written"));
+    var od = L.overdueText(b);
+    if (od) head.appendChild(el("span", "hlp-chip hlp-chip-warn", od));
+    card.appendChild(head);
+    if (b.earned > 0) card.appendChild(el("div", "muted small", "Back so far: " + L.moneyText(b.earned) + " earned at " + L.moneyText(b.rate) + " a unit."));
+    var acts = el("div", "hlp-b-acts");
+    var form = backForms[b.id];
+    // no Close while a press has no answer: closing and opening again would make a NEW return id (it could count twice) - only Save again, which reuses the id
+    if (b.state === "out" && !(form && form.unsure)) acts.appendChild(U.btn(form ? "Close" : "Mark back", form ? "secondary-btn" : "primary-btn", function () {
+      if (backForms[b.id]) delete backForms[b.id]; else backForms[b.id] = { lines: L.returnForm(b.out), day: L.localDay(Date.now()), answer: "", qText: "", returnId: "", unsure: false, error: "" };
+      drawOut();
+    }));
+    acts.appendChild(U.btn("Print sheet", "secondary-btn", function () { printBatch(b.id); }));
+    if (b.state === "out" && !b.returns) {
+      var cb = U.btn(cancelForms[b.id] ? "Close" : "Cancel batch", "link-btn linkish", function () {
+        // House counted after the send: the units may be in that count twice - ask the one question, like Mark back (a panel, not the one-line confirm)
+        if (L.countQuestion(b.out, shelfRows(), b.sentAt)) {
+          if (cancelForms[b.id]) delete cancelForms[b.id]; else cancelForms[b.id] = { answer: "", qText: "", error: "" };
+          drawOut();
+          return;
+        }
+        var asked = typeof inPageConfirm === "function" ? inPageConfirm(cb, "Take the whole batch back? Nothing is paid.", { yes: "Yes, cancel it", no: "Not now" }) : Promise.resolve(false);
+        Promise.resolve(asked).then(function (yes) {
+          if (!yes) return;
+          U.send("helperCancel", { batchId: b.id }, cb).then(function (r) {
+            if (r.ok && r.result && r.result.batch) note(r.result.pending ? "info" : "good", r.result.pending ? L.pendingText(r.result) : "Batch #" + b.no + " canceled - the units are back in the House.");
+            else if (!r.ok) U.say(r);
+            else { // an answer that is not an answer (too long for the phone, or none): look at the batch before pressing again
+              note("warn", "No answer yet - the phone cannot tell if the batch was canceled. Wait a minute and look at the batch before pressing again.");
+              U.send("helperFinish", {}, null);
+            }
+          });
+        });
+      });
+      acts.appendChild(cb);
+    }
+    card.appendChild(acts);
+    if (form && b.state === "out") card.appendChild(backPanel(b, form));
+    if (cancelForms[b.id] && b.state === "out" && !b.returns) card.appendChild(cancelPanel(b, cancelForms[b.id]));
+    return card;
+  }
+
+  function cancelPanel(b, form) {
+    var panel = el("div", "hlp-back");
+    var q = L.countQuestion(b.out, shelfRows(), b.sentAt);
+    panel.appendChild(el("p", "muted small", "Take the whole batch back? Nothing is paid."));
+    var err = el("div", "hlp-err");
+    err.textContent = form.error || "";
+    var yes = U.btn("Yes, cancel it", "primary-btn", async function () {
+      var when = L.whenBack({ q: q, answer: form.answer, now: Date.now(), sentAt: b.sentAt, cancel: true });
+      if (!when.ok) { err.textContent = when.error; return; }
+      var payload = { batchId: b.id };
+      if (when.at != null) payload.cameBackAt = when.at;
+      err.textContent = "";
+      var res = await U.send("helperCancel", payload, yes);
+      if (res.ok && res.result && res.result.batch) { delete cancelForms[b.id]; note(res.result.pending ? "info" : "good", res.result.pending ? L.pendingText(res.result) : "Batch #" + b.no + " canceled - the units are back in the House."); drawOut(); return; }
+      if (!res.ok && res.result) { form.error = res.reason || "Not canceled."; err.textContent = form.error; return; } // a refusal: nothing was saved
+      form.error = "No answer yet - look at the batch before pressing again.";
+      err.textContent = form.error;
+      U.send("helperFinish", {}, null);
+    });
+    var ask = askBox("c-" + b.id, form, function () { yes.disabled = !!q && !form.answer; });
+    ask.show(q);
+    panel.appendChild(ask.node);
+    yes.disabled = !!q && !form.answer;
+    panel.appendChild(yes); panel.appendChild(err);
+    return panel;
+  }
+
+  function backPanel(b, form) {
+    var panel = el("div", "hlp-back");
+    panel.appendChild(el("p", "muted small", "Tick what came back. Type a smaller number if only some did; the rest stays out on this batch."));
+    var list = el("div", "hlp-back-lines");
+    var sum = el("div", "hlp-back-sum");
+    var err = el("div", "hlp-err");
+    var save = U.btn("Save - mark back", "primary-btn", doSave);
+    function recalc() {
+      var r = L.returnLines(form.lines, b.rate);
+      sum.textContent = r.units ? L.unitsText(r.units) + " units back - " + L.moneyText(r.pay) + " to pay" : "Nothing ticked.";
+      var q = L.countQuestion(r.lines, shelfRows(), b.sentAt);
+      ask.show(q);
+      dayField.hidden = !!q;
+      form.q = q;
+      save.disabled = !r.lines.length || (!!q && !form.answer);
+      Array.prototype.forEach.call(list.children, function (row) {
+        var e = r.errors.filter(function (x) { return x.asin === row.getAttribute("data-asin"); })[0];
+        row.classList.toggle("hlp-bad", !!e);
+        row.querySelector(".hlp-line-err").textContent = e ? e.error : "";
+      });
+    }
+    form.lines.forEach(function (ln) {
+      var row = el("div", "hlp-back-line");
+      row.setAttribute("data-asin", ln.asin);
+      var top = el("div", "hlp-back-top");
+      var cb = doc.createElement("input");
+      cb.type = "checkbox"; cb.checked = ln.checked;
+      cb.setAttribute("aria-label", (ln.title || ln.asin) + " came back");
+      var name = el("div", "hlp-line-name");
+      name.appendChild(el("b", "", ln.title || "Name not on file"));
+      name.appendChild(el("span", "muted small", ln.asin));
+      var qty = U.input("number", { min: "0", max: String(ln.out), step: "1", inputmode: "numeric" });
+      qty.className = "pg-input hlp-qty"; qty.value = ln.text;
+      qty.setAttribute("aria-label", "Units back for " + (ln.title || ln.asin));
+      cb.addEventListener("change", function () { ln.checked = cb.checked; qty.disabled = !cb.checked; recalc(); });
+      qty.addEventListener("input", function () { ln.text = qty.value; recalc(); });
+      top.appendChild(cb); top.appendChild(name); top.appendChild(qty);
+      row.appendChild(top);
+      row.appendChild(el("div", "muted small hlp-of", "of " + L.unitsText(ln.out) + " out"));
+      row.appendChild(el("div", "hlp-line-err small", ""));
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    // when did they come back: the day field, unless House was counted after the send - then ONE question (Yes / No) replaces it
+    var day = U.input("date", {});
+    day.value = form.day; day.max = L.localDay(Date.now());
+    day.addEventListener("change", function () { form.day = day.value; });
+    var dayField = U.field("They came back on", day);
+    panel.appendChild(dayField);
+    var ask = askBox("b-" + b.id, form, function () { recalc(); });
+    panel.appendChild(ask.node);
+    panel.appendChild(sum); panel.appendChild(save); panel.appendChild(err);
+    err.textContent = form.error || "";
+    async function doSave() {
+      var r = L.returnLines(form.lines, b.rate);
+      if (!r.ok) { err.textContent = r.errors.length ? "Fix the lines marked red." : "Tick at least one line."; return; }
+      var when = L.whenBack({ q: form.q, answer: form.answer, day: day.value, now: Date.now(), sentAt: b.sentAt });
+      if (!when.ok) { err.textContent = when.error; return; }
+      if (!form.returnId) form.returnId = L.newReturnId(); // made once per form, kept until "done"
+      var payload = { batchId: b.id, returnId: form.returnId, lines: r.lines };
+      if (when.at != null) payload.cameBackAt = when.at;
+      err.textContent = "";
+      var res = await U.send("helperReturn", payload, save);
+      if (res.ok && res.result && res.result.ret) { delete backForms[b.id]; note(res.result.pending ? "info" : "good", res.result.pending ? L.pendingText(res.result) : "Batch #" + b.no + ": " + L.unitsText(r.units) + " units back - " + L.moneyText(r.pay) + " added to Pay."); drawOut(); return; }
+      if (!res.ok && res.result) { form.error = res.reason || "Not saved."; err.textContent = form.error; return; } // a refusal: nothing was saved
+      form.unsure = true; // no answer: look before anything else, never a new id
+      form.error = "No answer yet - the phone cannot tell if it was saved. Press Save again in a minute; it will not count twice.";
+      err.textContent = form.error;
+      drawOut(); // the card is drawn again so Close / Mark back are gone (no new return id while this one is unanswered)
+      U.send("helperFinish", {}, null);
+      resolveUnsure();
+    }
+    recalc();
+    return panel;
+  }
+
+  // ---- send ----
+  function visibleRows() {
+    var rows = shelfRows().filter(function (r) { return L.pickMax(r) > 0; }).sort(function (a, b) { return String(a.title || a.asin).localeCompare(String(b.title || b.asin)); });
+    return L.shelfMatches(rows, search);
+  }
+  function drawRows() {
+    f.rows.textContent = "";
+    if (!data) return;
+    var rows = visibleRows();
+    var all = shelfRows().filter(function (r) { return L.pickMax(r) > 0; });
+    if (!rows.length) f.rows.appendChild(el("p", "muted small", !data.shelf || !data.shelf.known ? "The Pipeline has not been read yet." : !all.length ? "Nothing is in the House to send." : "Nothing matches that search."));
+    rows.forEach(function (r) { f.rows.appendChild(shelfRow(r)); });
+    if (data.shelf && data.shelf.more > 0) f.rows.appendChild(el("p", "muted small", data.shelf.more + " smaller product" + (data.shelf.more === 1 ? "" : "s") + " not shown here - send those from the computer."));
+    if (data.shelf && data.shelf.factsError) f.rows.insertBefore(el("p", "muted small", "The Products tab could not be read just now - you can still send; lines print \"prep not on file\"."), f.rows.firstChild);
+    drawBar();
+  }
+  function shelfRow(r) {
+    var row = el("div", "hlp-row");
+    row.setAttribute("data-asin", r.asin);
+    var top = el("div", "hlp-row-top");
+    var prod = el("div", "hlp-prod");
+    prod.appendChild(el("b", "", r.title || "Name not on file"));
+    prod.appendChild(el("span", "muted small", r.asin));
+    var have = el("div", "hlp-have");
+    have.appendChild(el("b", "", L.unitsText(L.pickMax(r))));
+    have.appendChild(el("span", "muted small", "in House"));
+    top.appendChild(prod); top.appendChild(have);
+    row.appendChild(top);
+    if (r.helper > 0) row.appendChild(el("div", "muted small", L.unitsText(r.helper) + " with the helper"));
+    if (r.prep.onFile) row.appendChild(el("div", "small hlp-prep", r.prep.words || "Prep on file"));
+    else row.appendChild(el("div", "small hlp-noprep", "No prep on file - add it in Plan boxes on the computer."));
+    var u = ships[r.asin] || 0;
+    if (u > 0) row.appendChild(el("div", "small hlp-chip hlp-chip-info", L.unitsText(u) + " already in a ScanPower batch not shipped yet"));
+    var pick = el("div", "hlp-pick");
+    var qty = U.input("number", { min: "0", max: String(L.pickMax(r)), step: "1", inputmode: "numeric", placeholder: "0" });
+    qty.className = "pg-input hlp-qty"; qty.value = typed[r.asin] || "";
+    qty.setAttribute("aria-label", "Units to send: " + (r.title || r.asin));
+    var msg = el("span", "hlp-err small", "");
+    function sync() {
+      if (qty.value === "") delete typed[r.asin]; else typed[r.asin] = qty.value;
+      var p = L.pickUnits(qty.value, r);
+      msg.textContent = p.ok ? "" : p.error;
+      row.classList.toggle("hlp-bad", !p.ok); row.classList.toggle("hlp-picked", p.ok && p.units > 0);
+      drawBar();
+    }
+    qty.addEventListener("input", sync);
+    pick.appendChild(qty);
+    pick.appendChild(U.btn("All", "secondary-btn hlp-all", function () { qty.value = String(L.pickMax(r)); sync(); }));
+    pick.appendChild(msg);
+    row.appendChild(pick);
+    var p0 = L.pickUnits(qty.value, r);
+    row.classList.toggle("hlp-picked", p0.ok && p0.units > 0);
+    return row;
+  }
+  function totals() { return L.pickTotals(typed, shelfRows(), rate()); }
+  function drawBar() {
+    var t = totals();
+    f.barText.textContent = t.errors ? "Fix the lines marked red." : t.units ? L.unitsText(t.units) + " unit" + (t.units === 1 ? "" : "s") + " picked - " + t.picks.length + " product" + (t.picks.length === 1 ? "" : "s") + " - pay " + L.moneyText(t.pay) + (t.noPrep ? " - " + t.noPrep + " with no prep on file" : "") : "Nothing picked.";
+    f.sendBtn.disabled = sending || !t.units || !!t.errors;
+    f.clearBtn.hidden = !Object.keys(typed).length;
+  }
+  async function doSend() {
+    var t = totals();
+    if (!t.picks.length || t.errors || sending) return;
+    var asked = typeof inPageConfirm === "function" ? inPageConfirm(f.sendBtn, "Send " + L.unitsText(t.units) + " units to " + (data ? data.name : "the helper") + "? They leave the House now.", { yes: "Yes, send it", no: "Not yet" }) : Promise.resolve(false);
+    if (!(await asked)) return;
+    if (!sendForm) sendForm = { id: L.newBatchId(), unsure: false }; // made once per form, kept until "done"
+    sending = true; drawBar();
+    var r = await U.send("helperSend", { batchId: sendForm.id, picks: t.picks }, f.sendBtn);
+    sending = false;
+    if (r.ok && r.result && r.result.batch) { // only an answer that holds the batch is "done"; a too-long or empty answer is "no answer yet" (the form and its id stay)
+      var b = r.result.batch;
+      sendForm = null; typed = {};
+      note(r.result.pending ? "info" : "good", r.result.pending ? L.pendingText(r.result) : "Batch #" + b.no + " sent - " + L.unitsText(b.lines.reduce(function (s, l) { return s + l.units; }, 0)) + " units.", r.result.pending ? "" : b.id);
+      if (!r.result.pending) showSheet(b);
+      drawRows();
+      return;
+    }
+    if (!r.ok && r.result) { U.say(r); drawBar(); return; } // a refusal: nothing was saved, the same id stays
+    sendForm.unsure = true; // no answer: look before anything else, never a new id
+    note("warn", "No answer yet - the phone cannot tell if the batch went through. Wait a minute and open this page again before pressing Send; if it did go, it will not go twice.");
+    U.send("helperFinish", {}, null);
+    drawBar();
+    resolveUnsure(); // the republished data may already hold the batch (it can arrive before the press's own answer is given up on)
+  }
+
+  // ---- pay ----
+  function drawPay() {
+    f.payBody.textContent = "";
+    var owed = data.owed;
+    if (!owed.items.length) { f.payBody.appendChild(el("p", "muted small", "Nothing to pay.")); return; }
+    owed.items.forEach(function (it) {
+      var row = el("div", "hlp-payrow");
+      row.appendChild(el("span", "hlp-pay-t", "Batch #" + it.no + " - back " + L.dayText(it.at) + " - " + L.unitsText(it.units) + " units"));
+      row.appendChild(el("b", "hlp-pay-m", L.moneyText(it.pay)));
+      var btn = U.btn("Mark paid", "secondary-btn", function () { U.send("helperMarkPaid", { which: [{ batchId: it.batchId, returnId: it.returnId }] }, btn).then(function (r) { if (r.ok) note("good", "Marked paid. Paid on the record only - no money moves from here."); else U.say(r); }); });
+      row.appendChild(btn);
+      f.payBody.appendChild(row);
+    });
+    var all = U.btn("Mark all paid - " + L.moneyText(owed.total), "primary-btn", function () { U.send("helperMarkPaid", { which: "all" }, all).then(function (r) { if (r.ok) note("good", "Marked paid. Paid on the record only - no money moves from here."); else U.say(r); }); });
+    f.payBody.appendChild(all);
+  }
+
+  // ---- the print sheet: opens over the page; window.print() prints only it ----
+  function printBatch(id) {
+    var b = (data ? data.open.concat(data.earlier) : []).filter(function (x) { return x.id === id; })[0];
+    if (b) showSheet(b);
+  }
+  function showSheet(b) {
+    var old = doc.querySelector(".hlp-sheet-overlay");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ov = el("div", "hlp-sheet-overlay");
+    var bar = el("div", "hlp-sheet-bar");
+    var close = U.btn("Close", "secondary-btn", function () { doc.body.classList.remove("hlp-printing"); if (ov.parentNode) ov.parentNode.removeChild(ov); });
+    var pr = U.btn("Print", "primary-btn", function () { doc.body.classList.add("hlp-printing"); try { root.print(); } catch (e) { /* the browser's own menu prints too */ } });
+    bar.appendChild(close); bar.appendChild(pr);
+    ov.appendChild(bar);
+    ov.appendChild(L.buildSheet(doc, L.sheetModel(b, Date.now())));
+    doc.body.appendChild(ov);
+    doc.body.classList.add("hlp-printing");
+  }
+
+  // ---- data in ----
+  function editing() { var a = doc.activeElement; return !!(a && pane.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox"); }
+  function render(p) {
+    var d = U.pageData(p, "helper");
+    var sh = U.pageData(p, "helperShipments");
+    var s = JSON.stringify([d, sh]);
+    if (s === sig) return;
+    if (editing()) { redrawLater = true; return; } // never throw away what is being typed
+    sig = s;
+    data = d;
+    ships = sh && sh.byAsin ? sh.byAsin : {};
+    drawAll();
+  }
+  doc.addEventListener("focusout", function () { if (redrawLater) setTimeout(function () { if (!editing()) { redrawLater = false; var p = root.lastPayload || (typeof lastPayload !== "undefined" ? lastPayload : null); if (p) { sig = ""; render(p); } } }, 50); });
+  function shown() {
+    if (!finished) { finished = true; U.send("helperFinish", {}, null); } // a press that stopped half way is finished from its record
+    var p = root.lastPayload || (typeof lastPayload !== "undefined" ? lastPayload : null);
+    if (p) { sig = ""; render(p); }
+  }
+
+  build();
+  drawAll();
+  P.register("helper", { pane: pane, render: render, shown: shown });
+})(self);

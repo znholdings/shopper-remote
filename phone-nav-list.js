@@ -31,6 +31,7 @@
     pipeline: { tab: "inventory", id: "tabInventory", legacy: true },
     wizard: { tab: "wizard", id: "tabWizard", legacy: true },
     packing: { tab: "", id: "tabPacking", legacy: true },
+    helper: { tab: "helper", id: "tabHelper" }, // B-2827: Inventory > Prep helper
     catalog: { tab: "catalog", id: "tabCatalog", legacy: true },
     fba: { tab: "fba", id: "tabFba", legacy: true },
     belowmin: { tab: "belowmin", id: "tabBelowMin", legacy: true },

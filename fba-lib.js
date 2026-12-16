@@ -130,6 +130,8 @@ const SERIES = [
   ["ordInTransit", "In transit (Shopper)", "#7a5a34", "", "ordInTransit"],
   ["ordHouse", "House (Shopper)", "#a67c47", "", "ordHouse"],
   ["ordPrep", "Prep (Shopper)", "#d0ab78", "", "ordPrep"],
+  // B-2827: units out with the prep helper - still Shopper's stock. No column of its own on the Hourly tab: parseHistory reads it as Ordered less the three.
+  ["ordHelper", "With helper (Shopper)", "#4a331b", "", "ordHelper"],
   ["allInventory", "All inventory", "#3d2b1f", "", "allInventory"],
   // B-836 (v2.0.20): Available split by days of cover - the stock that SELLS
   // (under 30 days at its last 30 days' sales) and the rest. Blue like
@@ -150,14 +152,16 @@ const AVAILABLE_SPLIT_COLS = Object.freeze([
 const AVAILABLE_PARTS = Object.freeze(["availSelling", "availSlow"]);
 const AVAILABLE_SPLIT_HOVER = "Available split by days of cover: selling = would sell out in under 30 days at the last 30 days' sales (Amazon's orders report); slow = the rest, incl. no sales. Rows before v2.0.20 have no split.";
 // B-566: the Shopper segments, in stack order (after Amazon's + Other).
-const SHOPPER_PARTS = Object.freeze(["ordInTransit", "ordHouse", "ordPrep"]);
+const SHOPPER_PARTS = Object.freeze(["ordInTransit", "ordHouse", "ordPrep", "ordHelper"]);
+// B-2827: the parts the Hourly tab has columns for (ordHelper has none - it is Ordered less these).
+const SHOPPER_COLUMN_PARTS = Object.freeze(["ordInTransit", "ordHouse", "ordPrep"]);
 // ⚠ Same labels as lib/ordered-inventory.js ORDERED_PARTS_HISTORY_HEADER (a test holds them equal).
 const ORDERED_PART_COLS = Object.freeze([
   ["ordInTransit", "In transit Units", "In transit $"],
   ["ordHouse", "House Units", "House $"],
   ["ordPrep", "Prep Units", "Prep $"],
 ]);
-const ALL_INVENTORY_HOVER = "All inventory = Amazon's Total + Shopper's in transit + house + prep (bought, not at Amazon yet).";
+const ALL_INVENTORY_HOVER = "All inventory = Amazon's Total + Shopper's in transit + house + prep + with helper (bought, not at Amazon yet).";
 // B-547: series that are NOT part of Amazon's Total - drawn as a line only,
 // never stacked into a column or an area band.
 // B-566: + All inventory (a total line over the stack, like Amazon's Total).
@@ -166,7 +170,7 @@ const ALL_INVENTORY_HOVER = "All inventory = Amazon's Total + Shopper's in trans
 // now stacks inside Available's slot (AVAILABLE_PARTS); this list keeps only
 // the blank-is-unknown rule and the hover for it.
 const SEPARATE_SERIES = Object.freeze(["ordered", "allInventory", "availSelling", "availSlow"]);
-const ORDERED_SERIES_HOVER = "Shopper's figure, not Amazon's: bought but not at Amazon yet = in transit + house + prep.";
+const ORDERED_SERIES_HOVER = "Shopper's figure, not Amazon's: bought but not at Amazon yet = in transit + house + prep + with helper.";
 // B-836 (v2.0.20): the hover for each separate series (Ordered's by default).
 function separateHover(k) {
   return k === "availSelling" || k === "availSlow" ? AVAILABLE_SPLIT_HOVER : ORDERED_SERIES_HOVER;
@@ -360,7 +364,15 @@ function parseHistory(values) {
       if (u == null) partsOk = false;
     }
     if (!partsOk) for (const k of SHOPPER_PARTS) { units[k] = null; value[k] = null; }
-    else if (units.ordered == null) {
+    else {
+      // B-2827: "Ordered" totals every part, the helper's too, and the always-on script copies those cells. So the helper = Ordered less the three
+      // (units: under 0.0005 = 0; $: 2 cents or less = 0 - each part is rounded to the cent). No Ordered figure on the row = no helper.
+      const subU = SHOPPER_COLUMN_PARTS.reduce((a, k) => a + units[k], 0), subV = SHOPPER_COLUMN_PARTS.reduce((a, k) => a + value[k], 0);
+      const hu = units.ordered != null ? units.ordered - subU : 0, hv = units.ordered != null && value.ordered != null ? value.ordered - subV : 0;
+      units.ordHelper = hu > 0.0005 ? Math.round(hu * 1000) / 1000 : 0;
+      value.ordHelper = hv > 0.02 ? Math.round(hv * 100) / 100 : 0;
+    }
+    if (partsOk && units.ordered == null) {
       units.ordered = SHOPPER_PARTS.reduce((a, k) => a + units[k], 0);
       value.ordered = SHOPPER_PARTS.reduce((a, k) => a + value[k], 0);
     }
@@ -571,7 +583,7 @@ function barSegments(point, measure, splitInbound) {
   // stays Amazon-only and says so (allInventory false).
   const shopper = [];
   if (SHOPPER_PARTS.every((k) => point[m][k] != null)) {
-    for (const k of SHOPPER_PARTS) shopper.push({ ...SERIES_BY_KEY[k], v: Math.max(0, point[m][k] || 0) });
+    for (const k of SHOPPER_PARTS) { if (k === "ordHelper" && !(point[m][k] > 0)) continue; shopper.push({ ...SERIES_BY_KEY[k], v: Math.max(0, point[m][k] || 0) }); } // B-2827: "With helper" only while there is something out
   } else if (point[m].ordered != null) {
     shopper.push({ ...SERIES_BY_KEY.ordered, label: "Ordered (Shopper, not split)", dash: "", v: Math.max(0, point[m].ordered || 0) });
   }
@@ -592,7 +604,7 @@ function barSegments(point, measure, splitInbound) {
 function withLiveParts(point, ordered) {
   if (!point || !ordered || !ordered.parts) return point;
   if (SHOPPER_PARTS.every((k) => point.units[k] != null)) return point;
-  const map = { ordInTransit: "inTransit", ordHouse: "house", ordPrep: "prep" };
+  const map = { ordInTransit: "inTransit", ordHouse: "house", ordPrep: "prep", ordHelper: "helper" };
   const units = { ...point.units }, value = { ...point.value };
   for (const k of SHOPPER_PARTS) {
     const part = ordered.parts[map[k]] || {};
@@ -611,6 +623,7 @@ const ORDERED_BAR_PARTS = Object.freeze([
   ["inTransit", "In transit", 1],
   ["house", "House", 0.7],
   ["prep", "Prep center", 0.45],
+  ["helper", "With helper", 0.25], // B-2827: drawn only while there are units out (orderedSegments)
 ]);
 
 // `ordered` = what SHOPPER_AMZINV_GET answers as `ordered` (or null).
@@ -623,7 +636,7 @@ function orderedSegments(ordered, measure) {
     const part = ordered.parts[k] || {};
     const v = Number(part[m]) || 0;
     return { key: k, label, color, opacity, v };
-  });
+  }).filter((x) => x.key !== "helper" || x.v !== 0); // B-2827: "With helper" only while there is something out
   const total = m === "units" ? Number(ordered.units) || 0 : Number(ordered.value) || 0;
   const base = segments.reduce((acc, x) => acc + Math.max(0, x.v), 0);
   return {
@@ -637,7 +650,7 @@ function orderedSegments(ordered, measure) {
 function orderedNote(ordered) {
   if (!ordered || !ordered.parts) return "";
   const when = ordered.asOf ? ` Pipeline as of ${fmtCT(ordered.asOf)}.` : "";
-  return `All inventory = Amazon's Total + Shopper's own in transit + house + prep (bought, not at Amazon yet).${when}`;
+  return `All inventory = Amazon's Total + Shopper's own in transit + house + prep + with helper (bought, not at Amazon yet).${when}`;
 }
 
 // ---- formatting ----------------------------------------------------------------
@@ -646,7 +659,7 @@ function fmt(v, measure) {
   if (measure === "units") return formatUnitsFraction(v); // B-2556 10a
   return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
-__m["amzinv.js"] = { AMZINV_SETTINGS_KEY, DAY_MS, SLOT, PART_STACK_TINT, SERIES, AVAILABLE_SPLIT_COLS, AVAILABLE_PARTS, AVAILABLE_SPLIT_HOVER, SHOPPER_PARTS, ORDERED_PART_COLS, ALL_INVENTORY_HOVER, SEPARATE_SERIES, ORDERED_SERIES_HOVER, separateHover, ORDERED_COLS, SERIES_BY_KEY, OTHER, BAR_BASE, BAR_SPLIT, SERIES_PARTS, FULL_STACK_SERIES, LINE_ONLY_HOVER, chipHover, sameSeries, AMZINV_DEFAULTS, normalizeSettings, rangeLabel, parseHistory, CT_ZONE, centralParts, centralDayKey, localDayKey, fmtCT, centralDayStart, centralDayEnd, dailyPoints, sliceRange, previousPeriod, dipSignal, extraAlerts, parseScanpowerTime, shipmentMarkers, barSegments, withLiveParts, ORDERED_BAR_PARTS, orderedSegments, orderedNote, fmt };
+__m["amzinv.js"] = { AMZINV_SETTINGS_KEY, DAY_MS, SLOT, PART_STACK_TINT, SERIES, AVAILABLE_SPLIT_COLS, AVAILABLE_PARTS, AVAILABLE_SPLIT_HOVER, SHOPPER_PARTS, SHOPPER_COLUMN_PARTS, ORDERED_PART_COLS, ALL_INVENTORY_HOVER, SEPARATE_SERIES, ORDERED_SERIES_HOVER, separateHover, ORDERED_COLS, SERIES_BY_KEY, OTHER, BAR_BASE, BAR_SPLIT, SERIES_PARTS, FULL_STACK_SERIES, LINE_ONLY_HOVER, chipHover, sameSeries, AMZINV_DEFAULTS, normalizeSettings, rangeLabel, parseHistory, CT_ZONE, centralParts, centralDayKey, localDayKey, fmtCT, centralDayStart, centralDayEnd, dailyPoints, sliceRange, previousPeriod, dipSignal, extraAlerts, parseScanpowerTime, shipmentMarkers, barSegments, withLiveParts, ORDERED_BAR_PARTS, orderedSegments, orderedNote, fmt };
 })();
 // ---- lib/amzinv-chart.js ----
 (function () {
@@ -1184,10 +1197,11 @@ function chosenStacks(points, m, plan) {
     // after them; a row before v4.74 has Ordered but no parts - a null part
     // draws 0, so it draws Ordered whole (rest = Ordered - 0).
     const hasShopper = shopperKeys.length > 0 && shopperKeys.some((k) => p[m][k] != null);
-    if (hasShopper) for (const k of shopperKeys) segs.push({ ...stackStyle(k, restSplitAt(p, m, k, plan) ? plan : null), v: stackValue(p, m, k, plan) });
+    // B-2827: "With helper" is drawn only while units are with the helper; a column with none is what it was.
+    if (hasShopper) for (const k of shopperKeys) { const v = stackValue(p, m, k, plan); if (k === "ordHelper" && !(v > 0)) continue; segs.push({ ...stackStyle(k, restSplitAt(p, m, k, plan) ? plan : null), v }); }
     let acc = 0;
     const segments = segs.map((s) => ({ key: s.key, label: s.label, color: s.color, dash: s.dash, v: s.v, y0: acc, y1: (acc += s.v) }));
-    const full = plan.other && hasShopper && (shopperKeys.includes("ordered") || shopperKeys.length === SHOPPER_PARTS.length);
+    const full = plan.other && hasShopper && (shopperKeys.includes("ordered") || shopperKeys.filter((k) => k !== "ordHelper").length === SHOPPER_PARTS.length - 1);
     // B-2553: "Amazon Total" only when the column really equals it; Researching sits outside it.
     const researchOut = Math.max(0, p[m].researching || 0);
     const eqAmazon = Math.abs(acc - (p[m].total || 0)) < 0.005;
@@ -1355,7 +1369,7 @@ function drawColumnsTrend(doc, { points, keys = [], measure, splitInbound = fals
   allNote.title = ALL_INVENTORY_HOVER;
   legend.append(allNote);
   if (lines.includes("ordered") && !plan.stack.includes("ordered")) {
-    const note = el(doc, "span", "ai-legend-note", "Ordered (dotted) = Shopper's in transit + house + prep");
+    const note = el(doc, "span", "ai-legend-note", "Ordered (dotted) = Shopper's in transit + house + prep + with helper");
     note.title = ORDERED_SERIES_HOVER;
     legend.append(note);
   }
@@ -1660,7 +1674,7 @@ function shapeOrdered(o) {
     value: r2(o.value),
     unpricedUnits: r2(o.unpricedUnits),
     unpricedAsinCount: Number(o.unpricedAsinCount) || 0,
-    parts: { inTransit: part("inTransit"), house: part("house"), prep: part("prep") },
+    parts: { inTransit: part("inTransit"), house: part("house"), prep: part("prep"), ...(o.parts.helper && Number(o.parts.helper.units) ? { helper: part("helper") } : {}) }, // B-2827: only while units are out
     asOf: Number.isFinite(Number(o.asOf)) ? Number(o.asOf) : null,
   };
 }

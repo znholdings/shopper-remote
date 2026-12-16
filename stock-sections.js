@@ -250,6 +250,7 @@
     const nums = node("span", "s55-nums");
     nums.append(
       node("span", "inv-n inv-house" + (r.house < 0 ? " inv-neg" : ""), "H " + units(r.house) + pcsText(r.house, r.packOf)),
+      ...(Number(r.helper) > 0 ? [node("span", "inv-n inv-helper", "Hlp " + units(r.helper))] : []), // B-2827: units with the prep helper (only while some are out)
       node("span", "inv-n inv-prep" + (r.prep < 0 ? " inv-neg" : ""), "P " + units(r.prep)),
       node("span", "inv-n inv-transit", "T " + units(r.inTransit))
     );

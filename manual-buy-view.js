@@ -177,7 +177,7 @@
     var prod = res.product && typeof res.product === "object" ? res.product : null;
     var st = res.stock && typeof res.stock === "object" ? res.stock : null;
     f.lookupBox.textContent = (prod ? String(prod.title || prod.name || asin).slice(0, 200) : asin) +
-      (st ? " - House " + (st.house == null ? "-" : st.house) + ", Prep " + (st.prep == null ? "-" : st.prep) + ", In transit " + (st.inTransit == null ? "-" : st.inTransit) : "");
+      (st ? " - House " + (st.house == null ? "-" : st.house) + (Number(st.helper) > 0 ? ", Helper " + st.helper : "") + ", Prep " + (st.prep == null ? "-" : st.prep) + ", In transit " + (st.inTransit == null ? "-" : st.inTransit) : "");
     paintSetPart(prod);
   }
   async function doPlan() {

@@ -30,7 +30,7 @@
     "fba:now", "fba:split", "fba:stranded", "fba:lead", "fba:overTime",
     "books:needs", "books:gusto", "books:glance", "books:journal", "books:entries", "books:checkcard", "books:switches", "books:comingup",
     "rules:add", "rules:addFull", "rules:loans",
-    "bank:recent", "bank:manual", "bank:underwater", "leads:listing", "leads:source", "leads:pricing", "asinscore:best", "asinscore:worst",
+    "bank:recent", "bank:manual", "bank:underwater", "leads:listing", "leads:source", "leads:pricing", "asinscore:best", "asinscore:worst", "helper:out", "helper:send", "helper:pay" /* B-2827 */,
     "reimb:ready", "reimb:needs", "reimb:paperwork", "reimb:waiting", "reimb:filed", "reimb:paid", "reimb:denied", "reimb:skipped", "reimb:dismissed"]; // B-2748: Money > Reimbursements
   // Folds whose keys are built from the view's own card id / title (the Margin / Goal / Books-actions cards): "<prefix>:<slug>" - not listed above.
   const DYNAMIC_PREFIXES = ["margin:", "goal:", "books:"];
@@ -75,6 +75,9 @@
     el = $("#bankRows"); sec(el && el.parentNode, "bank:recent", null);
     sec($("#bankActionsHost"), "bank:manual", null);
     sec($("#bankUnderwaterSec"), "bank:underwater", null); // B-2700: the Underwater ASINs (the h3 carries its own count)
+    el = $("#helperOutSec"); sec(el, "helper:out", count(el, ".hlp-batch")); // B-2827: Prep helper
+    el = $("#helperSendSec"); sec(el, "helper:send", count(el, ".hlp-row"));
+    el = $("#helperPaySec"); sec(el, "helper:pay", count(el, ".hlp-payrow"));
     el = $("#asinScorePane > div[data-asc=best]"); sec(el, "asinscore:best", count(el, ".asp-card")); // B-2701: the ASIN Scorecard (Best 15 / Worst 15)
     el = $("#asinScorePane > div[data-asc=worst]"); sec(el, "asinscore:worst", count(el, ".asp-card"));
     el = $("#asinScorePane > div[data-asc=early]"); sec(el, "asinscore:early", count(el, ".asp-card")); // B-2808: Too early to judge

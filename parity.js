@@ -491,6 +491,7 @@
         run("setCount", { asin: r.asin, destination: where.value, units: Number(num.value) || 0, note: note.value || "Set from the phone" }, save, async () => setTimeout(() => box.remove(), (self.ShopperPress && self.ShopperPress.LINGER_MS) || 0));
       });
       box.append(where, num, note, save, btn("Cancel", "secondary-btn", () => box.remove()));
+      if (Number(r.helper) > 0) box.prepend(node("div", "muted small", `${units(r.helper)} with the helper - do not count them.`)); // B-2827
       rowEl.append(box);
       num.focus();
     });
