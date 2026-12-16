@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.290";
+const APP_BUILD = "v2.0.291";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -4149,7 +4149,7 @@ function glTile(t) {
     return glTap(n, () => glGo(t.target));
   }
   // B-944 (v2.0.36): the Bank Balances box - its three rows instead of one big number.
-  if (!(Array.isArray(t.rows) && t.value === "")) n.appendChild(invNode("b", "gl-num", t.value));
+  if (!(Array.isArray(t.rows) && t.value === "") && !(t.value == null && document.documentElement.hasAttribute("data-v2"))) n.appendChild(invNode("b", "gl-num", t.value)); // B-2845: V2 only - the "Buying pace" card has no number
   if (Array.isArray(t.rows)) {
     const list = invNode("div", "gl-bank-rows");
     for (const r of t.rows) {
@@ -4197,6 +4197,7 @@ function glRow(r) {
   row.dataset.row = r.id;
   const notif = r.kind === "notif" && r.notifs && r.notifs[0] ? r.notifs[0] : null; // B-1773: one notification = one row
   const top = invNode("div", "gl-row-top");
+  if (document.documentElement.hasAttribute("data-v2") && self.ShopperDashPerf) top.appendChild(self.ShopperDashPerf.icon(self.ShopperGlance.doNextIconOf(r), r.severity)); // B-2845 (V2 Stage 2): the row's icon, tinted by severity
   top.appendChild(invNode("span", "gl-rank", r.rank));
   const main = invNode("div", "gl-main");
   const head = invNode("div", "gl-line");
@@ -4414,7 +4415,8 @@ function renderDashboard(d, p) {
   const dvStep = new Set(allRows.map((r) => r.id));
   const dvOff = (id) => !!dvKeep && dvStep.has(id) && !dvKeep.has(id);
   const rows = dn ? dn.rows.filter((r) => !(dvOff(r.id) || (r.id === "pricing" && Array.isArray(r.parts) && r.parts.length && r.parts.every((x) => dvOff(x.id))))) : [];
-  const key = JSON.stringify([tiles, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, d.spend.bankDaily, (d.spend.underwater || []).map((u) => [u.asin, u.avg30, u.avg90, u.sourceDb, u.sbNow, u.bankEffect, u.margin30, u.margin90]) /* B-2700 */, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
+  const V2 = document.documentElement.hasAttribute("data-v2"); // B-2845 (V2 Stage 2): every change below is gated on it; V2 off = today's Dashboard
+  const key = JSON.stringify([tiles, V2 ? (ex.cash ? [ex.cash.through, (ex.cash.days || []).length] : null) : 0, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, d.spend.bankDaily, (d.spend.underwater || []).map((u) => [u.asin, u.avg30, u.avg90, u.sourceDb, u.sbNow, u.bankEffect, u.margin30, u.margin90]) /* B-2700 */, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
   if (key === lastDashboardKey) return;
   lastDashboardKey = key;
   for (const k of ["dashTiles", "dashDoNext"]) els[k].textContent = "";
@@ -4425,10 +4427,37 @@ function renderDashboard(d, p) {
   if (self.ShopperUpdated) self.ShopperUpdated.set(els.dashAsOf, { at: d.remoteBuiltAt, warn: d.stale ? "refresh on the laptop" : "", detail: dashAsOfText });
   else els.dashAsOf.textContent = dashAsOfText;
 
-  for (const t of tiles) els.dashTiles.appendChild(glTile(t));
+  if (!V2 || !self.ShopperDashPerf) for (const t of tiles) els.dashTiles.appendChild(glTile(t));
+  else {
+    // B-2845: Yesterday / This Month move into the performance block; Sustainable spend splits into a headline tile + the "Buying pace" card; Stock gets its mix bar.
+    for (const t of tiles) {
+      if (t.id === "sbYesterday" || t.id === "sbMonth") continue;
+      if (t.id === "sustain") {
+        els.dashTiles.appendChild(glTile({ id: "sustainHead", label: t.label, value: t.value, sub: t.sub, tone: t.tone, target: t.target }));
+        els.dashTiles.appendChild(glTile({ ...t, label: "Buying pace", value: null, sub: "", split: [...G.buyingPaceRows(ex.sustain || null), ...(t.split || [])] }));
+        continue;
+      }
+      const node = glTile(t);
+      if (t.id === "stock") self.ShopperDashPerf.stockMix(node, G.stockMix({ house: money ? money.house : null, prep: money ? money.prep : null, inTransit: money ? money.inTransit : null, fba: fba.ok && !fba.empty ? G.fbaStockValue(fba.tiles) : null }));
+      els.dashTiles.appendChild(node);
+    }
+    const perfSec = document.getElementById("perfSectionPhone");
+    if (perfSec) {
+      perfSec.hidden = false;
+      const daily = document.getElementById("dashDailyBtn"), headRow = perfSec.querySelector(".dash-perf-head");
+      if (daily && headRow && daily.parentNode !== headRow) { // once: The Daily moves to the performance head (same node, id and handler)
+        const launch = daily.parentNode;
+        headRow.appendChild(daily);
+        daily.className = "link-btn dash-daily-link daily-open-btn";
+        if (launch && launch.classList && launch.classList.contains("daily-launch") && !launch.children.length) launch.hidden = true;
+      }
+      self.ShopperDashPerf.render(document.getElementById("perfCardsPhone"), G.perfCards(ex.cash || null, Date.now()), { goTo: glGo });
+    }
+  }
+  if (V2 && self.ShopperStarlight && self.ShopperStarlight.scan) self.ShopperStarlight.scan(els.dashTiles); // B-2845
   renderBank(d.spend);
 
-  els.dashDoCount.textContent = "(" + rows.length + ")";
+  els.dashDoCount.textContent = V2 ? rows.length + " open" : "(" + rows.length + ")";
   if (!dn) {
     els.dashDoCount.textContent = "";
     els.dashDoNext.appendChild(invNode("div", "muted", "Do next comes from the main computer - it needs Shopper v2.0.133 there."));
@@ -4436,13 +4465,21 @@ function renderDashboard(d, p) {
     const unknown = !d.nextRun || d.nextRun.state === "unknown";
     els.dashDoNext.appendChild(invNode("div", "muted", unknown ? "Nothing flagged - but today's spend figures are not loaded (refresh the Dashboard on the laptop)." : "All caught up. Nothing needs you right now."));
   }
-  for (const r of rows) els.dashDoNext.appendChild(glRow(r));
+  if (!V2) for (const r of rows) els.dashDoNext.appendChild(glRow(r));
+  else for (const run of G.doNextAreaRuns(rows)) { // B-2845: a small label before each run of rows of the same area (order unchanged)
+    const lab = invNode("div", "gl-area s-v2-short-label", run.label);
+    lab.setAttribute("role", "presentation");
+    lab.dataset.area = run.area;
+    els.dashDoNext.appendChild(lab);
+    for (const r of run.rows) els.dashDoNext.appendChild(glRow(r));
+  }
   if (dn && dn.more > 0) els.dashDoNext.appendChild(invNode("div", "muted small", "+" + dn.more + " more on the laptop's Dashboard."));
   // B-1347 (v2.0.82): closed "check by hand" items, with Undo.
   if (self.ShopperNotifActions && self.ShopperNotifActions.buildResolved) {
     const closed = self.ShopperNotifActions.buildResolved(d.resolvedHand, () => { lastDashboardKey = ""; if (lastPayload) renderDashboard(lastPayload.dashboard, lastPayload); });
     if (closed) els.dashDoNext.appendChild(closed);
   }
+  if (V2 && self.ShopperStarlight && self.ShopperStarlight.scan) self.ShopperStarlight.scan(els.dashDoNext); // B-2845: the area labels and the count are re-judged after every redraw
 
   // status: last run (tap = its report) + the nightly buy list
   const last = d.lastRun;

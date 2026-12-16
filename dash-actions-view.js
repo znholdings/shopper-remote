@@ -113,7 +113,9 @@
     if (!host) {
       host = el("div", "dax-host");
       host.id = "dashActionsHost";
-      pane.insertBefore(host, pane.firstChild);
+      // B-2845 (V2 Stage 2): with V2 on the actions host sits after the performance block (before the "Updated" line); V2 off = today's place (first).
+      const asOf = document.documentElement && document.documentElement.hasAttribute("data-v2") ? document.getElementById("dashAsOf") : null;
+      pane.insertBefore(host, asOf && asOf.parentNode === pane ? asOf : pane.firstChild);
     }
     const p = pl() || {};
     const P = pg();
@@ -125,7 +127,7 @@
     host.textContent = "";
     const top = el("div", "l-actions");
     top.appendChild(btnOf("Refresh dashboard", "secondary-btn", (b) => act("dashboardRefresh", {}, { btn: b })));
-    if (checks) top.appendChild(btnOf("RP/SB to check by hand (" + checks + ")", "secondary-btn", goBuy));
+    if (checks) { const chk = btnOf("RP/SB to check by hand (" + checks + ")", "secondary-btn", goBuy); chk.setAttribute("data-v2-figure", ""); top.appendChild(chk); } // B-2845: S6 - a live count in the label (inert with V2 off)
     host.appendChild(top);
     if (offer && offer.sig) {
       const o = el("div", "section dax-offer");

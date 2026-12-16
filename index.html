@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.290">
+<html lang="en" data-build="v2.0.291">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -203,6 +203,7 @@
   <link rel="stylesheet" href="do-next-rows.css" /><!-- B-1500 (v2.0.104) -->
   <link rel="stylesheet" href="inv-packing.css" /><!-- B-1515 (v2.0.107): Packing icon beside the printer on Stock rows -->
   <link rel="stylesheet" href="daily.css" /><!-- B-1257 (v2.0.73): The Daily (Home) + B-1256 short Do next cards -->
+  <link rel="stylesheet" href="dash-v2.css" /><!-- B-2845 (V2 Stage 2): the Dashboard's V2 look; every rule is under :root[data-v2] -->
   <link rel="stylesheet" href="phone-nav.css" /><!-- B-1233 (v2.0.73): the sidebar navigation -->
   <link rel="stylesheet" href="phone-nav-v2.css" /><!-- B-2790: V2 navy menu, Light only - delete this line to switch it off -->
   <link rel="stylesheet" href="phone-pages.css" /><!-- B-1792 (v2.0.135): the new pages -->
@@ -511,11 +512,13 @@
         <div id="dailyPane" class="daily-pane" hidden></div>
         <!-- B-1083 (v2.0.55): Do next first (it started on screen 2 under the tiles). -->
         <div class="section dash-sec dash-do">
-          <h3>Do next <span id="dashDoCount" class="count"></span></h3>
+          <h3>Do next <span id="dashDoCount" class="count s-v2-badge"></span></h3>
           <div id="dashDoNext" class="lines"></div>
           <!-- B-1257: rows hidden by an "Ignore for" in The Daily. -->
           <p id="dashDoHidden" class="muted small dash-do-hidden" hidden></p>
         </div>
+        <!-- B-2845 (V2 Stage 2): hidden unless V2 is on (app.js renderDashboard fills it). -->
+        <section class="section dash-sec dash-perf" id="perfSectionPhone" aria-label="Business performance" hidden><div class="dash-perf-head"><h3>Business performance</h3></div><div id="perfCardsPhone"></div></section>
         <p id="dashAsOf" class="muted"></p>
         <div id="dashTiles" class="gl-tiles"></div>
         <div class="section dash-sec gl-status">
@@ -835,6 +838,7 @@
   <script src="fba-view.js"></script>
   <!-- B-833 (v2.0.18): dash-lib.js is GENERATED from lib/dashboard-todo.js (test/_dash-bundle.mjs). -->
   <script src="dash-lib.js"></script>
+  <script src="dash-perf-view.js"></script><!-- B-2845: Business performance block, Stock mix bar, Do next icons (V2 only; reads ShopperGlance) -->
   <!-- B-1257 (v2.0.73): The Daily on Home (before app.js, which calls it). -->
   <script src="daily-view.js"></script>
   <script src="pricing-fix-view.js"></script><!-- B-1599 (v2.0.116): the phone's Fix this one (before do-next-rows-view / app.js) -->

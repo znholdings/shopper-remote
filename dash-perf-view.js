@@ -1,0 +1,198 @@
+// remote/dash-perf-view.js - B-2845 (V2 Stage 2, Dashboard, phone): the "Business performance" block, the Stock mix bar and the
+// Do next row icons. Classic script (self.ShopperDashPerf); DOM only - every figure comes from self.ShopperGlance.perfCards /
+// stockMix / doNextIconOf (remote/dash-lib.js). Text nodes only, no innerHTML except the fixed icon path markup from the bundle.
+//   render(host, cards, { goTo })  Yesterday card + This Month (tap-to-open row) into host; stockMix(node, mix); icon(name)
+// The This Month open state lives in memory only (phone folds start closed, B-2658): a redraw keeps it, a reload closes it.
+(function () {
+  "use strict";
+  var root = typeof self !== "undefined" ? self : globalThis;
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var mtdOpen = false;
+  var meters = null;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  }
+
+  // Row / tile icon: span.gl-icon > svg (24 box, line + the stepped Starlight variant where the bundle has one; CSS shows one of them).
+  function icon(name, sev) {
+    var G = root.ShopperGlance || {};
+    var paths = G.DO_NEXT_ICON_PATHS || {}, pixel = G.DO_NEXT_ICON_PIXEL || {};
+    var span = el("span", "gl-icon");
+    if (sev) span.setAttribute("data-sev", sev);
+    span.setAttribute("aria-hidden", "true");
+    var svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    function group(cls, markup) {
+      var g = document.createElementNS(SVGNS, "g");
+      g.setAttribute("class", cls);
+      var tmp = document.createElementNS(SVGNS, "svg");
+      tmp.innerHTML = markup; // fixed path markup from lib/do-next-areas.js (no live text)
+      while (tmp.firstChild) g.appendChild(tmp.firstChild);
+      svg.appendChild(g);
+    }
+    if (paths[name]) group("ic-line", paths[name]);
+    if (pixel[name]) group("ic-pixel", pixel[name]);
+    span.appendChild(svg);
+    return span;
+  }
+
+  // The margin meter: ShopperMeter.paint owns the state (data-sign / data-missing / data-over) from the RAW number on every call.
+  function paintMargin(m, card) {
+    var points = card.marginPoints == null ? NaN : Number(card.marginPoints);
+    var wrap = el("div", "s-v2-meter dash-margin-meter");
+    var span = el("span", "", card.marginText);
+    wrap.appendChild(span);
+    if (m && typeof m.paint === "function") {
+      m.paint(wrap, points, 50, card.marginText);
+      if (!Number.isFinite(points)) span.textContent = card.marginText; // "-" as the card says it (paint writes the long dash)
+    }
+    return wrap;
+  }
+
+  function figure(cls, text) {
+    var n = el("span", cls, text);
+    n.setAttribute("data-v2-figure", "");
+    return n;
+  }
+
+  function cardNode(card, m, goTo, opts) {
+    var art = el("article", "dash-perf-card" + (card.mtd ? " dash-perf-mtd" : ""));
+    art.dataset.card = card.id;
+    art.setAttribute("role", "button");
+    art.setAttribute("tabindex", "0");
+    art.setAttribute("aria-label", card.title + " - open Cash Flow");
+    var go = function () { try { goTo(card.target || "cashflow"); } catch (e) { /* no tab */ } };
+    art.addEventListener("click", function (e) { if (!e.defaultPrevented) go(); });
+    art.addEventListener("keydown", function (e) {
+      if (e.target !== art) return;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+    });
+    var hero = el("div", "dash-hero s-v2-hero");
+    hero.setAttribute("data-face", card.mtd ? "mtd" : "profit");
+    var head = el("div", "dash-hero-head");
+    head.appendChild(el("span", "dash-hero-title s-v2-short-label", card.title));
+    head.appendChild(figure("dash-hero-date", card.dateText));
+    hero.appendChild(head);
+    var row = el("div", "dash-hero-row");
+    var num = el("div", "dash-hero-num s-v2-number");
+    num.setAttribute("data-v2-figure", "");
+    if (card.hero) {
+      num.appendChild(el("span", "dash-whole", card.hero.whole));
+      if (card.hero.fraction) num.appendChild(el("span", "dash-frac s-v2-fraction", card.hero.fraction));
+    } else {
+      num.classList.add("dash-unread");
+      num.appendChild(el("span", "dash-whole", "-"));
+    }
+    row.appendChild(num);
+    row.appendChild(el("span", "dash-hero-label", card.heroLabel));
+    hero.appendChild(row);
+    if (card.note) hero.appendChild(el("p", "dash-hero-note", card.note));
+    art.appendChild(hero);
+    var cmp = el("div", "dash-compare"); // D-1 fills this
+    cmp.hidden = true;
+    art.appendChild(cmp);
+    var mrow = el("div", "dash-margin-row");
+    mrow.appendChild(el("span", "dash-margin-label", "Margin"));
+    mrow.appendChild(paintMargin(m, card));
+    art.appendChild(mrow);
+    var rows = el("dl", "dash-rows");
+    for (var i = 0; i < card.rows.length; i++) {
+      var r = card.rows[i];
+      var pair = el("div", "dash-row");
+      pair.dataset.row = r.label;
+      pair.appendChild(el("dt", "", r.label));
+      var dd = el("dd", "");
+      dd.appendChild(figure("dash-row-value", r.value));
+      pair.appendChild(dd);
+      rows.appendChild(pair);
+    }
+    art.appendChild(rows);
+    return art;
+  }
+
+  // R2: six metrics in three pairs (reading order); a pair whose label + value do not fit its half (measured, not guessed) takes the full width.
+  function fitCard(card) {
+    if (!card.parentElement || card.parentElement.clientWidth <= 0) return; // the Dashboard tab is not showing: measured again when it is (ResizeObserver below)
+    var wasHidden = card.hidden;
+    if (wasHidden) card.hidden = false; // measured without painting
+    var rows = Array.prototype.slice.call(card.querySelectorAll(".dash-row"));
+    rows.forEach(function (r) { r.removeAttribute("data-wide"); });
+    for (var p = 0; p < rows.length; p += 2) {
+      var pair = rows.slice(p, p + 2);
+      var bad = pair.some(function (r) { var a = r.querySelector("dt"), b = r.querySelector("dd"); return a.getBoundingClientRect().width + b.getBoundingClientRect().width + 9 > r.getBoundingClientRect().width; });
+      if (bad) pair.forEach(function (r) { r.setAttribute("data-wide", ""); });
+    }
+    if (wasHidden) card.hidden = true;
+  }
+  function fitAll() { var cs = document.querySelectorAll("#perfCardsPhone .dash-perf-card"); for (var i = 0; i < cs.length; i++) fitCard(cs[i]); }
+  var fitQueued = false;
+  function queueFit() { if (fitQueued) return; fitQueued = true; requestAnimationFrame(function () { fitQueued = false; fitAll(); }); }
+  if (typeof window !== "undefined") {
+    window.addEventListener("resize", queueFit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
+    new MutationObserver(queueFit).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+
+  function render(host, cards, opts) {
+    if (!host) return;
+    opts = opts || {};
+    var goTo = opts.goTo || (typeof root.glGo === "function" ? root.glGo : (typeof glGo === "function" ? glGo : function () {})); // eslint-disable-line no-undef
+    if (meters && meters.dispose) { try { meters.dispose(); } catch (e) { /* already closed */ } }
+    meters = root.ShopperMeter && root.ShopperMeter.makeMeters ? root.ShopperMeter.makeMeters() : null;
+    host.textContent = "";
+    if (!host.__fitRO && typeof ResizeObserver === "function") { host.__fitRO = new ResizeObserver(queueFit); host.__fitRO.observe(host); }
+    var list = Array.isArray(cards) ? cards : [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (!c.mtd) { host.appendChild(cardNode(c, meters, goTo)); continue; }
+      var toggle = el("button", "dash-mtd-toggle");
+      toggle.type = "button";
+      toggle.dataset.card = c.id;
+      toggle.setAttribute("aria-expanded", String(mtdOpen));
+      var body = cardNode(c, meters, goTo);
+      body.hidden = !mtdOpen;
+      body.classList.add("dash-mtd-body");
+      toggle.appendChild(el("span", "dash-mtd-title s-v2-short-label", c.title));
+      toggle.appendChild(figure("dash-mtd-value", c.hero ? c.hero.text : "-"));
+      var caret = el("span", "dash-mtd-caret", "▾");
+      caret.setAttribute("aria-hidden", "true");
+      toggle.appendChild(caret);
+      toggle.setAttribute("aria-label", c.title + (c.hero ? " " + c.hero.text : ""));
+      toggle.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        mtdOpen = !mtdOpen;
+        toggle.setAttribute("aria-expanded", String(mtdOpen));
+        body.hidden = !mtdOpen;
+        if (meters && meters.refresh) meters.refresh();
+      });
+      host.appendChild(toggle);
+      host.appendChild(body);
+    }
+    fitAll();
+    if (root.ShopperStarlight && root.ShopperStarlight.scan) root.ShopperStarlight.scan(host);
+  }
+
+  // Stock mix bar after a tile's .gl-split: div.gl-mix[role=img] > i[data-k] (flex-grow = share).
+  function stockMix(node, mix) {
+    if (!node || !Array.isArray(mix) || !mix.length) return null;
+    var bar = el("div", "gl-mix");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", mix.map(function (m) { return m.label + " " + Math.round(m.share * 100) + "%"; }).join(", "));
+    for (var i = 0; i < mix.length; i++) {
+      var seg = document.createElement("i");
+      seg.setAttribute("data-k", mix[i].key);
+      seg.style.flexGrow = String(mix[i].share);
+      bar.appendChild(seg);
+    }
+    node.appendChild(bar);
+    return bar;
+  }
+
+  root.ShopperDashPerf = { render: render, stockMix: stockMix, icon: icon };
+})();

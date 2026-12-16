@@ -1,0 +1,149 @@
+/* remote/dash-v2.css - B-2845 (V2 Stage 2, Dashboard, phone). Every rule starts :root[data-v2], so deleting the one switch line in
+   remote/index.html turns all of it off (#perfSectionPhone stays hidden, nothing else changes). Colours come from --s-v2-* tokens
+   (v2-tokens.css); status tints from the --s-* tokens the theme already defines. Scope: V-1 section 5 / 6, phone rows. */
+
+/* ---- the page: gap between blocks, Do next as a panel ---- */
+:root[data-v2] body #dashboardPane { display: flex; flex-direction: column; gap: 0; }
+:root[data-v2] body #dashboardPane > .section.dash-do,
+:root[data-v2] body #dashboardPane > .section.dash-perf-panel { margin: 0 0 12px; }
+:root[data-v2] body #dashboardPane > .section.dash-do {
+  box-sizing: border-box; padding: 12px 14px 8px; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius);
+  background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow);
+}
+:root[data-v2] body #dashboardPane .dash-do > h3 {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font: 700 20px/26px var(--s-font); color: var(--s-v2-ink);
+}
+:root[data-v2] body #dashboardPane .dash-do > h3 #dashDoCount {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 12px; border-radius: 999px;
+  background: var(--s-v2-action-bg); color: var(--s-v2-action); font: 700 13px/24px var(--s-font); font-variant-numeric: tabular-nums;
+}
+:root[data-v2] body #dashboardPane .dash-do > h3 #dashDoCount:empty { display: none; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-do > h3 #dashDoCount { border-radius: 0; }
+:root[data-v2] body #dashboardPane .dash-do-hidden { margin: 8px 0 0; text-align: right; color: var(--s-v2-action); font-weight: 600; }
+:root[data-v2] body #dashboardPane .dash-do-hidden[hidden] { display: none; }
+
+/* ---- Do next: area label + flat rows with an icon tile ---- */
+:root[data-v2] body #dashboardPane #dashDoNext { gap: 0; }
+:root[data-v2] body #dashboardPane #dashDoNext > .gl-area {
+  display: flex; align-items: center; gap: 10px; margin: 8px 0 0; font: 700 11px/14px var(--s-font); letter-spacing: .06em; text-transform: uppercase; color: var(--s-v2-muted);
+}
+:root[data-v2] body #dashboardPane #dashDoNext > .gl-area:first-child { margin-top: 0; }
+:root[data-v2] body #dashboardPane #dashDoNext > .gl-area::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--s-v2-rule); }
+:root[data-v2] body #dashboardPane #dashDoNext > .gl-row {
+  gap: 6px; padding: 8px 0; border: 0; border-top: 1px solid var(--s-v2-rule); border-radius: 0; background: transparent; box-shadow: none; min-height: 56px;
+}
+:root[data-v2] body #dashboardPane #dashDoNext > .gl-area + .gl-row { border-top: 0; }
+:root[data-v2] body #dashboardPane #dashDoNext > .gl-row .gl-row-top { gap: 8px; align-items: center; }
+:root[data-v2] body #dashboardPane .gl-row .gl-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px;
+  background: var(--s-surface-2, var(--s-v2-track)); color: var(--s-v2-muted);
+}
+:root[data-v2] body #dashboardPane .gl-row .gl-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-v2] body #dashboardPane .gl-row .gl-icon[data-sev="critical"], :root[data-v2] body #dashboardPane .gl-row .gl-icon[data-sev="high"] { background: var(--s-red-bg); color: var(--s-red-ink); }
+:root[data-v2] body #dashboardPane .gl-row .gl-icon[data-sev="medium"] { background: var(--s-v2-action-bg); color: var(--s-v2-action); }
+:root[data-v2] body #dashboardPane .ic-pixel { display: none; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .ic-pixel { display: inline; stroke-linecap: square; stroke-linejoin: miter; shape-rendering: crispEdges; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .ic-line:has(+ .ic-pixel) { display: none; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .gl-row .gl-icon { border-radius: 0; border: 2px solid var(--s-v2-ink); width: 36px; height: 36px; }
+:root[data-v2] body #dashboardPane .gl-row .gl-rank { flex: none; width: auto; height: auto; min-width: 14px; background: transparent; border: 0; border-radius: 0; color: var(--s-v2-muted); font: 600 12px/16px var(--s-font); font-variant-numeric: tabular-nums; }
+:root[data-v2] body #dashboardPane .gl-row .gl-title { font: 600 15px/20px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body #dashboardPane .gl-row .gl-cnt { background: var(--s-v2-action-bg); color: var(--s-v2-action); }
+:root[data-v2] body #dashboardPane .gl-row button.gl-more {
+  min-height: 44px; min-width: 44px; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-panel); color: var(--s-v2-action);
+}
+:root[data-v2] body #dashboardPane .gl-row .gl-chev { color: var(--s-v2-muted); }
+
+/* ---- Business performance ---- */
+:root[data-v2] body #dashboardPane > #perfSectionPhone { margin: 0 0 14px; padding: 0; border: 0; }
+:root[data-v2] body #dashboardPane > #perfSectionPhone[hidden] { display: none; }
+:root[data-v2] body #dashboardPane .dash-perf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 4px; }
+:root[data-v2] body #dashboardPane .dash-perf-head h3 { margin: 0; font: 700 20px/26px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body #dashboardPane .dash-perf-head #dashDailyBtn {
+  flex: none; min-height: 44px; min-width: 44px; padding: 0 4px; border: 0; background: transparent; box-shadow: none; color: var(--s-v2-action); font: 700 15px/20px var(--s-font); text-decoration: none !important; width: auto;
+}
+:root[data-v2] body #dashboardPane .daily-launch[hidden] { display: none; }
+:root[data-v2] body #dashboardPane #perfCardsPhone { display: flex; flex-direction: column; gap: 12px; }
+:root[data-v2] body #dashboardPane .dash-perf-card {
+  box-sizing: border-box; overflow: hidden; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); cursor: pointer;
+}
+:root[data-v2] body #dashboardPane .dash-perf-card[hidden] { display: none; }
+:root[data-v2] body #dashboardPane .dash-hero { box-sizing: border-box; min-height: 0; padding: 14px 18px 12px; border-radius: 0; }
+:root[data-v2] body #dashboardPane .dash-hero-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+:root[data-v2] body #dashboardPane .dash-hero-title { font: 700 18px/24px var(--s-font); }
+:root[data-v2] body #dashboardPane .dash-hero-date { font: 600 14px/20px var(--s-font); text-align: right; }
+:root[data-v2] body #dashboardPane .dash-hero-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin-top: 10px; } /* R4: the label drops BELOW the amount when the row cannot hold both; the amount is never split or shrunk */
+:root[data-v2] body #dashboardPane .dash-hero-num { flex: none; max-width: 100%; white-space: nowrap; overflow-wrap: normal; font: 700 38px/46px var(--s-font); }
+:root[data-v2] body #dashboardPane .dash-hero-num .dash-frac { font-size: .71em; }
+:root[data-v2] body #dashboardPane .dash-hero-num.dash-unread { font-size: 26px; }
+:root[data-v2] body #dashboardPane .dash-hero-label { flex: none; margin-left: auto; font: 600 15px/20px var(--s-font); }
+:root[data-v2] body #dashboardPane .dash-hero-note { margin: 8px 0 0; font: 600 14px/20px var(--s-font); }
+:root[data-v2] body #dashboardPane .dash-compare[hidden] { display: none; }
+:root[data-v2] body #dashboardPane .dash-margin-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; margin: 8px 14px 2px; }
+:root[data-v2] body #dashboardPane .dash-margin-label { font: 600 14px/22px var(--s-font); color: var(--s-v2-muted); }
+:root[data-v2] body #dashboardPane .dash-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin: 2px 10px 10px; padding: 0; }
+:root[data-v2] body #dashboardPane .dash-row[data-wide] { grid-column: 1 / -1; } /* R2: a pair whose label + value do not fit a half (measured in dash-perf-view.js) takes the full width, the other pairs stay paired */
+:root[data-v2] body #dashboardPane .dash-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 32px; margin: 0; }
+:root[data-v2] body #dashboardPane .dash-row dt { flex: none; margin: 0; font: 400 12.5px/18px var(--s-font); color: var(--s-v2-muted); white-space: nowrap; }
+:root[data-v2] body #dashboardPane .dash-row dd { flex: none; margin: 0 0 0 auto; text-align: right; font: 700 14px/18px var(--s-font); font-variant-numeric: tabular-nums; color: var(--s-v2-ink); white-space: nowrap; }
+/* This Month: a 52 px tap-to-open row; the card opens below it (same markup) */
+:root[data-v2] body #dashboardPane .dash-mtd-toggle {
+  box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; width: 100%; min-height: 52px; padding: 0 16px; margin: 0;
+  border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); color: var(--s-v2-ink); text-align: left; cursor: pointer;
+}
+:root[data-v2] body #dashboardPane .dash-mtd-title { font: 700 18px/24px var(--s-font); }
+:root[data-v2] body #dashboardPane .dash-mtd-value { font: 700 20px/26px var(--s-font); font-variant-numeric: tabular-nums; color: var(--s-v2-roi); }
+:root[data-v2] body #dashboardPane .dash-mtd-caret { color: var(--s-v2-action); font-size: 16px; transition: transform .15s; }
+:root[data-v2] body #dashboardPane .dash-mtd-toggle[aria-expanded="true"] .dash-mtd-caret { transform: rotate(180deg); }
+:root[data-v2] body #dashboardPane .dash-mtd-toggle[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+:root[data-v2] body #dashboardPane .dash-mtd-toggle[aria-expanded="true"] + .dash-perf-card { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+:root[data-v2] body #dashboardPane .dash-mtd-toggle[aria-expanded="true"] + .dash-perf-card .dash-hero { border-radius: 0; }
+
+/* ---- tiles: the lower page ---- */
+:root[data-v2] body #dashboardPane #dashTiles { gap: 10px; margin: 14px 0; }
+:root[data-v2] body #dashboardPane #dashTiles > .gl-tile { border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); padding: 12px 14px; }
+:root[data-v2] body #dashboardPane #dashTiles .gl-mix { display: flex; gap: 2px; height: 8px; margin-top: 8px; border-radius: 4px; overflow: hidden; background: var(--s-v2-track); }
+:root[data-v2] body #dashboardPane #dashTiles .gl-mix > i { display: block; flex-basis: 0; min-width: 2px; }
+:root[data-v2] body #dashboardPane #dashTiles .gl-mix > i[data-k="house"] { background: var(--s-v2-margin); }
+:root[data-v2] body #dashboardPane #dashTiles .gl-mix > i[data-k="prep"] { background: var(--s-v2-action); opacity: .7; }
+:root[data-v2] body #dashboardPane #dashTiles .gl-mix > i[data-k="inTransit"] { background: var(--s-v2-roi); }
+:root[data-v2] body #dashboardPane #dashTiles .gl-mix > i[data-k="fba"] { background: var(--s-v2-muted); }
+:root[data-v2][data-theme="retro"] body #dashboardPane #dashTiles .gl-mix { border-radius: 0; }
+:root[data-v2][data-theme="retro"] body #dashboardPane #dashTiles .gl-mix > i[data-k="prep"] { opacity: 1; background: var(--s-v2-ink); }
+
+/* ---- Retro: the stepped frame of the phone's panels (remote/v2-phone.css section 6) also sits on the performance cards and the This Month row; wrappers only ---- */
+:root[data-v2][data-theme="retro"] body :not(#v2-r):is(.dash-perf-card, .dash-mtd-toggle) {
+  border: 2px solid var(--s-v2-ink); border-radius: 0; border-image: var(--s-v2-frame) 8 11 11 8 / 8px 11px 11px 8px / 0 3px 3px 0 stretch !important; box-shadow: none !important; background-clip: padding-box !important;
+}
+
+/* ---- Retro: retro-core's "a heading's descendants take the heading size" rule reaches the performance block; the sizes are restated (!important) ---- */
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-title { font-size: 18px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-date { font-size: 14px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num { font-size: 38px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num.dash-unread { font-size: 26px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-frac { font-size: .71em !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-label { font-size: 15px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-note, :root[data-v2][data-theme="retro"] body #dashboardPane .dash-margin-label, :root[data-v2][data-theme="retro"] body #dashboardPane .dash-row dd { font-size: 14px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-row dt { font-size: 12.5px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-mtd-title { font-size: 18px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-mtd-value { font-size: 20px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-perf-head h3 { font-size: 18px !important; line-height: 26px; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-perf-head #dashDailyBtn { font-size: 15px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane > #perfSectionPhone { border: 0 !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-whole { font-size: 38px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-frac { font-size: 27px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane #dashDoNext > .gl-row { border: 0 !important; border-top: 1px solid var(--s-v2-rule) !important; box-shadow: none !important; background: transparent !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane #dashDoNext > .gl-area + .gl-row { border-top: 0 !important; }
+
+/* ---- Retro: static labels take the pixel face; the Stage 1 helper (ShopperStarlight.scan) sends one that cannot fit, or holds a live figure, to the body face whole ---- */
+:root[data-v2][data-theme="retro"] body #dashboardPane :is(.dash-hero-title, .dash-hero-label, .dash-mtd-title, .dash-perf-head #dashDailyBtn):not(.s-sl-body) { font-family: var(--s-pixel) !important; letter-spacing: .02em; }
+
+/* ---- R2: narrow rows - the Details / chevron group drops BELOW the title when the row is starved (container width, every theme) ---- */
+:root[data-v2] body #dashboardPane #dashDoNext { container: dn / inline-size; }
+@container dn (max-width: 300px) {
+  :root[data-v2] body #dashboardPane #dashDoNext > .gl-row .gl-row-top { flex-wrap: wrap; row-gap: 2px; }
+  :root[data-v2] body #dashboardPane #dashDoNext > .gl-row .gl-row-top > .gl-main { flex: 1 1 calc(100% - 76px); }
+  :root[data-v2] body #dashboardPane #dashDoNext > .gl-row .gl-row-top > .gl-more { margin-left: 64px; }
+  :root[data-v2] body #dashboardPane #dashDoNext > .gl-row .gl-row-top > .gl-chev { margin-left: auto; }
+}
+:root[data-v2][data-theme="retro"] body #dashboardPane #dashDoNext > .gl-row { padding: 8px 0 !important; }
+:root[data-v2] body #dashboardPane #dashDoNext .gl-notif-actions :is(.secondary-btn, .linkish) { min-height: 44px; } /* R2: 44 px tap targets (daily.css has 40 px with V2 off) */
