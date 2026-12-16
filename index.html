@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.287">
+<html lang="en" data-build="v2.0.288">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -678,6 +678,11 @@
           <div id="bkmMonthBar" class="bkm-month-bar"></div><!-- B-2547: remote/books-month-view.js -->
           <div id="bkmTiles" class="gl-tiles bkm-tiles"></div>
           <div id="bkmDone" class="bkm-done" role="status" hidden></div>
+          <section id="bkmReadyCard" class="section bkm-card bkm-ready-card" aria-label="Ready to close" hidden><!-- B-2833: the oldest open month waits for nothing but your press -->
+            <h3 class="section-head" id="bkmReadyText"></h3>
+            <p class="muted small bkm-intro" id="bkmReadyNote">Every account is tied. Shopper will not close it by itself - the audit asks for your OK.</p>
+            <button type="button" class="primary-btn" id="bkmReadyGo"></button>
+          </section>
           <section id="bkmNeedsCard" class="section bkm-card" hidden>
             <h3 class="section-head" data-info="Oldest first. Pick the account a line belongs to, then Book it - the laptop books it exactly as its Books page does. Money out shows negative, money in positive - as on the bank.">Needs you <span class="count" id="bkmNeedsCount"></span></h3><!-- B-2069 (v2.0.158): the intro is behind the ⓘ -->
             <label class="bkm-remember radio-label" data-info="Always book that merchant to that account (a rule - switch it off on the laptop's Rules page)."><input type="checkbox" id="bkmRemember" checked /> <span>Remember each pick</span></label>

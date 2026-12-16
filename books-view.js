@@ -413,6 +413,27 @@
     if (n) li.append(el("div", "bkm-note bkm-note-" + n.phase, n.text));
     return li;
   }
+  // B-2833 (v2.0.288): "<Month> is ready to close" - only when the oldest open month waits for nothing but Zach's press (data.ready, worked out on Main
+  // from what the daily run stored). The button takes him to the "Close a month" card with that month picked; the close itself is that card's own presses.
+  function drawReady() {
+    const card = $("bkmReadyCard");
+    if (!card) return;
+    const r = data && data.ready && /^\d{4}-\d{2}$/.test(String(data.ready.month || "")) ? data.ready : null;
+    const open = r && (data.monthsOpen || []).includes(r.month);
+    card.hidden = !open;
+    if (!open) return;
+    $("bkmReadyText").textContent = String(r.text || "").slice(0, 80);
+    const note = $("bkmReadyNote");
+    if (note && r.note) note.textContent = `Every account is tied. ${String(r.note).slice(0, 200)} Shopper will not close it by itself.`;
+    const go = $("bkmReadyGo");
+    go.textContent = String(r.button || "Close").slice(0, 40);
+    go.dataset.month = r.month;
+  }
+  function readyGo() {
+    const go = $("bkmReadyGo");
+    const A = self.ShopperBooksActions;
+    if (go && go.dataset.month && A && A.focusClose) A.focusClose(go.dataset.month);
+  }
   function drawNeeds() {
     const card = $("bkmNeedsCard");
     const ul = $("bkmNeeds");
@@ -427,6 +448,7 @@
     more.hidden = total <= rows.length;
     more.textContent = total > rows.length ? `Showing the oldest ${rows.length} of ${total}. The rest are on the laptop's Books page.` : "";
     card.hidden = false;
+    drawReady();
     // v2.0.145 (B-1907): the seat's checks - own list, no pick controls.
     const fcl = $("bkmForClaude");
     const fcard = $("bkmForClaudeCard");
@@ -721,6 +743,8 @@
     if (pb) pb.addEventListener("click", () => { pullNow(); });
     const rb = $("bkmReload");
     if (rb) rb.addEventListener("click", () => { reload(); });
+    const gb = $("bkmReadyGo");
+    if (gb) gb.addEventListener("click", readyGo); // B-2833
     const box = $("bkmRemember");
     if (box) {
       box.checked = rememberOn();

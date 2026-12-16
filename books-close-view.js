@@ -97,7 +97,7 @@
     go.addEventListener("click", check);
     row.append(sel, go);
     c.append(row);
-    c.append(el("p", "muted small bkm-intro", "Reads the bank and the Books again. Nothing is saved or closed - closing stays on the laptop's Close tab."));
+    c.append(el("p", "muted small bkm-intro", "Reads the bank and the Books again. Nothing is saved or closed. To close it, use Close a month below."));
     if (S.err) { const e = el("div", "bkm-note bkm-note-failed", S.err); e.setAttribute("role", "status"); c.append(e); }
     const r = S.res;
     if (r && r.month === S.month) {

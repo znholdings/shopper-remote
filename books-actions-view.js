@@ -270,15 +270,26 @@
     const raw = arr(obj(res).findings).length ? arr(obj(res).findings) : arr(obj(res).auditFindings);
     return raw.map((f) => clip(typeof f === "string" ? f : obj(f).text || obj(f).title || obj(f).summary || "", 200)).filter(Boolean).slice(0, 6);
   }
+  // B-2833 (v2.0.288): the "Ready to close" card on Needs you picks the month here (it only moves the card - the close is still its own press).
+  let closePick = "";
+  function focusClose(month) {
+    if (!/^\d{4}-\d{2}$/.test(String(month || ""))) return;
+    closePick = month;
+    if (self.ShopperFold && self.ShopperFold.set) { try { self.ShopperFold.set("books:close", true); } catch (e) { /* the card is drawn; it may stay folded */ } } // the card starts folded on the phone - open it (fold-targets.js key books:close)
+    redrawNow();
+    const c = document.querySelector(".ops-close");
+    if (c && c.scrollIntoView) { try { c.scrollIntoView({ block: "center" }); } catch (e) { /* the card is drawn */ } }
+  }
   function closeCard(books) {
     const open = arr(obj(books).monthsOpen).filter((m) => /^\d{4}-\d{2}$/.test(m));
     if (!open.length) return null;
     const c = card("Close a month", "ops-close");
     const sel = select(open.map((m) => [m, mlabel(m)]), "Month to close"); // B-2540
+    if (closePick && open.includes(closePick)) sel.value = closePick;
     if (closeAnyway && open.includes(closeAnyway.month)) sel.value = closeAnyway.month;
     const b = btn("Close this month", "ops-close-go");
     // B-2180 (v2.0.175): the B-2175 in-page confirm is now the shared inPageConfirm (remote/confirm-inline.js) - one copy of the markup.
-    sel.addEventListener("change", () => { redrawNow(); }); // a month change redraws (the "Close anyway?" box belongs to one month)
+    sel.addEventListener("change", () => { closePick = sel.value; redrawNow(); }); // a month change redraws (the "Close anyway?" box belongs to one month)
     b.addEventListener("click", async () => {
       const month = sel.value;
       if (!(await inPageConfirm(b, "Close " + mlabel(month) + "? The audit and Reconcile run first; a closed month only takes correcting entries.", { yes: "Yes, close it", no: "Not now" }))) return;
@@ -821,7 +832,7 @@
     if (rulesHost) renderRules(rulesHost, payload);
     const host = $("bkmActionsHost");
     if (!host) return;
-    const s = JSON.stringify([self.ShopperBooksMonth && self.ShopperBooksMonth.onlyMonth ? self.ShopperBooksMonth.onlyMonth() : "", books.monthsOpen, books.monthsClosed, pages.booksAsk, pages.booksAudit, books.cogsNoOrder, books.cogsNoOrderTotal, pages.booksAccountMap, pages.booksRebuild, accountsOf(pages), closeAnyway]);
+    const s = JSON.stringify([self.ShopperBooksMonth && self.ShopperBooksMonth.onlyMonth ? self.ShopperBooksMonth.onlyMonth() : "", books.monthsOpen, books.monthsClosed, pages.booksAsk, pages.booksAudit, books.cogsNoOrder, books.cogsNoOrderTotal, pages.booksAccountMap, pages.booksRebuild, accountsOf(pages), closeAnyway, closePick]);
     if (s === sig && host.childNodes.length) return;
     if (editing(host)) return;
     sig = s;
@@ -829,5 +840,5 @@
     for (const c of [askCard(pages.booksAsk), auditCard(books, pages), closeCard(books), cogsCard(books, pages), entryCard(pages), mapCard(pages.booksAccountMap), rebuildCard(pages.booksRebuild), exportCard(books)]) if (c) host.appendChild(c);
   }
 
-  self.ShopperBooksActions = Object.freeze({ render, redraw, renderRules, saveRules, matchWords: MATCH_WORDS, askCard, auditCard, closeCard, cogsCard, entryCard, mapCard, rebuildCard, exportCard });
+  self.ShopperBooksActions = Object.freeze({ render, redraw, focusClose, renderRules, saveRules, matchWords: MATCH_WORDS, askCard, auditCard, closeCard, cogsCard, entryCard, mapCard, rebuildCard, exportCard });
 })();

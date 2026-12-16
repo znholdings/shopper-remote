@@ -530,7 +530,7 @@ function buildDoNext(input = {}) {
     add({
       id: "taxDates",
       severity: soon <= 7 ? "high" : "medium",
-      title: tds.length === 1 ? `Tax date ${tds[0].when || tds[0].date}: ${tds[0].label}` : `${plural(tds.length, "tax date")} in the next 30 days`,
+      title: tds.length === 1 ? `Tax date ${tds[0].when || tds[0].date}` : `${plural(tds.length, "tax date")} in the next 30 days`,
       detail: tds.map(lineText).join(" · ") + ". Federal dates; a weekend date moves to Monday.",
       lines: tds.map((x) => ({ id: String(x.id || ""), date: String(x.date), text: lineText(x) })),
       go: { label: "Books", target: "books" },
