@@ -3160,8 +3160,8 @@ const pct = (n, d) => {
   return r == null ? "-" : `${Math.round(r)}%`;
 };
 
-function heroOf(profit) {
-  const text = money2(profit);
+function heroOf(amount) {
+  const text = money2(amount);
   const sign = text.startsWith("-") ? "-" : "";
   const body = sign ? text.slice(1) : text;
   const dot = body.lastIndexOf(".");
@@ -3178,17 +3178,16 @@ function card(id, title, dateText, mtd, agg, note) {
     dateText,
     mtd,
     state: has ? "read" : "unread",
-    hero: has ? heroOf(agg.netProfit) : null,
-    heroLabel: "Net profit",
+    // B-2860: the two headline numbers of the box - Sales first, then Est. payout (Net profit is the first row under the margin bar)
+    heroes: has ? [{ key: "sales", label: "Sales", ...heroOf(agg.sales) }, { key: "payout", label: "Est. payout", ...heroOf(agg.payout) }] : null,
     note: note || (has ? (missing > 0 ? `${plural(missing, "day")} not read yet` : "") : "not read yet"),
     marginPoints: has ? ratio(agg.netProfit, agg.sales) : null,
     marginText: has ? pct(agg.netProfit, agg.sales) : "-",
     rows: [
-      { label: "Sales", value: v(() => money2(agg.sales)) },
+      { label: "Net profit", value: v(() => money2(agg.netProfit)) },
       { label: "Orders / items", value: v(() => `${agg.orders.toLocaleString("en-US")} / ${agg.units.toLocaleString("en-US")}`) },
       { label: "Returns", value: v(() => agg.refunds.toLocaleString("en-US")) },
       { label: "Ad cost", value: v(() => money2(agg.ads)) },
-      { label: "Est. payout", value: v(() => money2(agg.payout)) },
       { label: "ROI", value: v(() => pct(agg.netProfit, agg.cogs)) },
     ],
     target: "cashflow",

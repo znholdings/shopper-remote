@@ -80,17 +80,33 @@
     head.appendChild(figure("dash-hero-date", card.dateText));
     hero.appendChild(head);
     var row = el("div", "dash-hero-row");
-    var num = el("div", "dash-hero-num s-v2-number");
-    num.setAttribute("data-v2-figure", "");
-    if (card.hero) {
-      num.appendChild(el("span", "dash-whole", card.hero.whole));
-      if (card.hero.fraction) num.appendChild(el("span", "dash-frac s-v2-fraction", card.hero.fraction));
+    if (card.heroes) {
+      // B-2860: Sales and Est. payout, equal size, Sales first: label left / amount right, one line each (the amount drops below its label only when a line cannot hold both)
+      // R2: each figure reserves the width of every amount and label of its box (hidden copy via data-ghost, one line each), so the two figures of a box always take the same form
+      var gNum = [], gLab = [];
+      for (var g = 0; g < card.heroes.length; g++) { if (gNum.indexOf(card.heroes[g].whole) < 0) gNum.push(card.heroes[g].whole); if (gLab.indexOf(card.heroes[g].label) < 0) gLab.push(card.heroes[g].label); }
+      gNum = gNum.join("\n"); gLab = gLab.join("\n");
+      for (var h = 0; h < card.heroes.length; h++) {
+        var hv = card.heroes[h];
+        var fig = el("div", "dash-hero-fig");
+        fig.setAttribute("data-fig", hv.key);
+        var num = el("div", "dash-hero-num s-v2-number");
+        num.setAttribute("data-v2-figure", "");
+        num.setAttribute("data-ghost", gNum);
+        num.appendChild(el("span", "dash-whole", hv.whole));
+        if (hv.fraction) num.appendChild(el("span", "dash-frac s-v2-fraction", hv.fraction));
+        var lab = el("span", "dash-hero-label", hv.label);
+        lab.setAttribute("data-ghost", gLab);
+        fig.appendChild(lab);
+        fig.appendChild(num);
+        row.appendChild(fig);
+      }
     } else {
-      num.classList.add("dash-unread");
-      num.appendChild(el("span", "dash-whole", "-"));
+      var un = el("div", "dash-hero-num s-v2-number dash-unread"); // one dash, not two
+      un.setAttribute("data-v2-figure", "");
+      un.appendChild(el("span", "dash-whole", "-"));
+      row.appendChild(un);
     }
-    row.appendChild(num);
-    row.appendChild(el("span", "dash-hero-label", card.heroLabel));
     hero.appendChild(row);
     if (card.note) hero.appendChild(el("p", "dash-hero-note", card.note));
     art.appendChild(hero);
@@ -116,7 +132,7 @@
     return art;
   }
 
-  // R2: six metrics in three pairs (reading order); a pair whose label + value do not fit its half (measured, not guessed) takes the full width.
+  // R2: metrics in pairs (reading order; B-2860: five - the last stands alone); a pair whose label + value do not fit its half (measured, not guessed) takes the full width.
   function fitCard(card) {
     if (!card.parentElement || card.parentElement.clientWidth <= 0) return; // the Dashboard tab is not showing: measured again when it is (ResizeObserver below)
     var wasHidden = card.hidden;
@@ -128,6 +144,7 @@
       var bad = pair.some(function (r) { var a = r.querySelector("dt"), b = r.querySelector("dd"); return a.getBoundingClientRect().width + b.getBoundingClientRect().width + 9 > r.getBoundingClientRect().width; });
       if (bad) pair.forEach(function (r) { r.setAttribute("data-wide", ""); });
     }
+    if (rows.length % 2 === 1) rows[rows.length - 1].setAttribute("data-wide", ""); // B-2860: five metrics - the last one stands alone on a full-width line
     if (wasHidden) card.hidden = true;
   }
   function fitAll() { var cs = document.querySelectorAll("#perfCardsPhone .dash-perf-card"); for (var i = 0; i < cs.length; i++) fitCard(cs[i]); }
@@ -159,11 +176,22 @@
       body.hidden = !mtdOpen;
       body.classList.add("dash-mtd-body");
       toggle.appendChild(el("span", "dash-mtd-title s-v2-short-label", c.title));
-      toggle.appendChild(figure("dash-mtd-value", c.hero ? c.hero.text : "-"));
+      // B-2860: the folded line shows both headline numbers - two short lines, "Sales $..." and "Est. payout $..."
+      var vals = el("span", "dash-mtd-values");
+      if (c.heroes) {
+        for (var q = 0; q < c.heroes.length; q++) {
+          vals.appendChild(el("span", "dash-mtd-key", c.heroes[q].label));
+          vals.appendChild(figure("dash-mtd-value", c.heroes[q].text));
+        }
+      } else {
+        vals.setAttribute("data-unread", ""); // not read yet: one dash, not two
+        vals.appendChild(figure("dash-mtd-value", "-"));
+      }
+      toggle.appendChild(vals);
       var caret = el("span", "dash-mtd-caret", "▾");
       caret.setAttribute("aria-hidden", "true");
       toggle.appendChild(caret);
-      toggle.setAttribute("aria-label", c.title + (c.hero ? " " + c.hero.text : ""));
+      toggle.setAttribute("aria-label", c.title + (c.heroes ? ", " + c.heroes.map(function (x) { return x.label.toLowerCase() + " " + x.text; }).join(", ") : ""));
       toggle.addEventListener("click", function (ev) {
         ev.stopPropagation();
         mtdOpen = !mtdOpen;

@@ -67,15 +67,20 @@
   box-sizing: border-box; overflow: hidden; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); cursor: pointer;
 }
 :root[data-v2] body #dashboardPane .dash-perf-card[hidden] { display: none; }
-:root[data-v2] body #dashboardPane .dash-hero { box-sizing: border-box; min-height: 0; padding: 14px 18px 12px; border-radius: 0; }
+:root[data-v2] body #dashboardPane .dash-hero { box-sizing: border-box; min-height: 0; padding: 12px 18px 12px; border-radius: 0; }
 :root[data-v2] body #dashboardPane .dash-hero-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 :root[data-v2] body #dashboardPane .dash-hero-title { font: 700 18px/24px var(--s-font); }
 :root[data-v2] body #dashboardPane .dash-hero-date { font: 600 14px/20px var(--s-font); text-align: right; }
-:root[data-v2] body #dashboardPane .dash-hero-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin-top: 10px; } /* R4: the label drops BELOW the amount when the row cannot hold both; the amount is never split or shrunk */
-:root[data-v2] body #dashboardPane .dash-hero-num { flex: none; max-width: 100%; white-space: nowrap; overflow-wrap: normal; font: 700 38px/46px var(--s-font); }
-:root[data-v2] body #dashboardPane .dash-hero-num .dash-frac { font-size: .71em; }
+:root[data-v2] body #dashboardPane .dash-hero-row { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; } /* B-2860: Sales and Est. payout - two lines, equal size */
+:root[data-v2] body #dashboardPane .dash-hero-fig { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; min-width: 0; } /* R4: the amount drops BELOW its label only when the line cannot hold both; it is never split or shrunk */
+:root[data-v2] body #dashboardPane .dash-hero-num { flex: none; max-width: 100%; margin-left: auto; white-space: nowrap; overflow-wrap: normal; font: 700 28px/34px var(--s-font); }
+:root[data-v2] body #dashboardPane .dash-hero-num .dash-frac { font-size: .71em; line-height: 1; } /* B-2860: an absolute 34 px line-height would make the small cents taller than the line */
 :root[data-v2] body #dashboardPane .dash-hero-num.dash-unread { font-size: 26px; }
-:root[data-v2] body #dashboardPane .dash-hero-label { flex: none; margin-left: auto; font: 600 15px/20px var(--s-font); }
+:root[data-v2] body #dashboardPane .dash-hero-label { flex: none; font: 600 15px/20px var(--s-font); }
+/* B-2860 R2: the hidden copy (data-ghost) gives every figure of a group the same label width and amount width, so they wrap together; right-aligned so amounts share one right edge */
+:root[data-v2] body #dashboardPane .dash-hero-num[data-ghost] { text-align: right; }
+:root[data-v2] body #dashboardPane :is(.dash-hero-num, .dash-hero-label)[data-ghost]::after { content: attr(data-ghost); display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; pointer-events: none; }
+:root[data-v2] body #dashboardPane .dash-hero-num[data-ghost]::after { padding-right: calc(1.75ch + 1px); } /* room for the cents (.00 at .71em), in digit widths of the same font */
 :root[data-v2] body #dashboardPane .dash-hero-note { margin: 8px 0 0; font: 600 14px/20px var(--s-font); }
 :root[data-v2] body #dashboardPane .dash-compare[hidden] { display: none; }
 :root[data-v2] body #dashboardPane .dash-margin-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; margin: 8px 14px 2px; }
@@ -85,13 +90,20 @@
 :root[data-v2] body #dashboardPane .dash-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 32px; margin: 0; }
 :root[data-v2] body #dashboardPane .dash-row dt { flex: none; margin: 0; font: 400 12.5px/18px var(--s-font); color: var(--s-v2-muted); white-space: nowrap; }
 :root[data-v2] body #dashboardPane .dash-row dd { flex: none; margin: 0 0 0 auto; text-align: right; font: 700 14px/18px var(--s-font); font-variant-numeric: tabular-nums; color: var(--s-v2-ink); white-space: nowrap; }
-/* This Month: a 52 px tap-to-open row; the card opens below it (same markup) */
+/* This Month: a tap-to-open row (B-2860: title left, two short right-aligned lines "Sales $..." / "Est. payout $...", the caret at the right edge; 64 px at most); the card opens below it (same markup) */
 :root[data-v2] body #dashboardPane .dash-mtd-toggle {
-  box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; width: 100%; min-height: 52px; padding: 0 16px; margin: 0;
+  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; position: relative; width: 100%; min-height: 52px; padding: 6px 16px; margin: 0;
   border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); color: var(--s-v2-ink); text-align: left; cursor: pointer;
 }
 :root[data-v2] body #dashboardPane .dash-mtd-title { font: 700 18px/24px var(--s-font); }
-:root[data-v2] body #dashboardPane .dash-mtd-value { font: 700 20px/26px var(--s-font); font-variant-numeric: tabular-nums; color: var(--s-v2-roi); }
+/* B-2860 R2: title takes what is left; the two figures keep their full width and drop under the title (right aligned) when a seven-figure amount leaves the title under 46 px; the caret is pinned at the right edge (the figures keep 20 px for it) so it never wraps alone */
+:root[data-v2] body #dashboardPane .dash-mtd-title { flex: 1 1 0; min-width: 46px; }
+:root[data-v2] body #dashboardPane .dash-mtd-values { flex: none; margin: 0 20px 0 auto; }
+:root[data-v2] body #dashboardPane .dash-mtd-caret { position: absolute; top: 0; bottom: 0; right: 16px; display: flex; align-items: center; }
+:root[data-v2] body #dashboardPane .dash-mtd-values { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: baseline; justify-content: end; }
+:root[data-v2] body #dashboardPane .dash-mtd-values[data-unread] { grid-template-columns: auto; }
+:root[data-v2] body #dashboardPane .dash-mtd-key { font: 500 15px/20px var(--s-font); color: var(--s-v2-muted); white-space: nowrap; text-align: left; }
+:root[data-v2] body #dashboardPane .dash-mtd-value { font: 700 16px/20px var(--s-font); font-variant-numeric: tabular-nums; color: var(--s-v2-roi); white-space: nowrap; text-align: right; }
 :root[data-v2] body #dashboardPane .dash-mtd-caret { color: var(--s-v2-action); font-size: 16px; transition: transform .15s; }
 :root[data-v2] body #dashboardPane .dash-mtd-toggle[aria-expanded="true"] .dash-mtd-caret { transform: rotate(180deg); }
 :root[data-v2] body #dashboardPane .dash-mtd-toggle[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -118,19 +130,20 @@
 /* ---- Retro: retro-core's "a heading's descendants take the heading size" rule reaches the performance block; the sizes are restated (!important) ---- */
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-title { font-size: 18px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-date { font-size: 14px !important; }
-:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num { font-size: 38px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num { font-size: 28px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num.dash-unread { font-size: 26px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-frac { font-size: .71em !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-label { font-size: 15px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-note, :root[data-v2][data-theme="retro"] body #dashboardPane .dash-margin-label, :root[data-v2][data-theme="retro"] body #dashboardPane .dash-row dd { font-size: 14px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-row dt { font-size: 12.5px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-mtd-title { font-size: 18px !important; }
-:root[data-v2][data-theme="retro"] body #dashboardPane .dash-mtd-value { font-size: 20px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-mtd-value { font-size: 16px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-mtd-key { font-size: 15px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-perf-head h3 { font-size: 18px !important; line-height: 26px; }
 :root[data-v2][data-theme="retro"] body #dashboardPane .dash-perf-head #dashDailyBtn { font-size: 15px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane > #perfSectionPhone { border: 0 !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; }
-:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-whole { font-size: 38px !important; }
-:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-frac { font-size: 27px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-whole { font-size: 28px !important; }
+:root[data-v2][data-theme="retro"] body #dashboardPane .dash-hero-num .dash-frac { font-size: 20px !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane #dashDoNext > .gl-row { border: 0 !important; border-top: 1px solid var(--s-v2-rule) !important; box-shadow: none !important; background: transparent !important; }
 :root[data-v2][data-theme="retro"] body #dashboardPane #dashDoNext > .gl-area + .gl-row { border-top: 0 !important; }
 
