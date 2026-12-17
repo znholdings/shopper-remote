@@ -117,6 +117,10 @@ function pushActionFor(row) {
     return act("signin", "signin:" + (sites.slice().sort().join("+") || m[1]), true, "Sign in", SITE_TARGET[first] || "", { site: first });
   }
 
+  // B-2868 (v2.0.299): "<Main> stopped checking in" / "<Main> is back". No button (there is no page for it). Same key: the back push moves the down card out of "needs you".
+  if (tag === "shopper-main-down") return act("main-watch", "main-watch", true, "", "");
+  if (tag === "shopper-main-back") return act("main-watch", "main-watch", false, "", "");
+
   if (tag === "shopper-wm-hold") return act("wm-hold", "wm-hold", true, "Open Competitor ASINs", "competitors");
 
   if ((m = /^books-close-(\d{4}-\d{2})$/.exec(tag))) {
