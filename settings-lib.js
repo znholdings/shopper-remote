@@ -843,9 +843,9 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   // B-2597 (rest): sibling is ON until switched off (the 12/05 probe passed) - a field Zach never set means the default (lib/lead-intake.js LI_ON_DEFAULT), so each control carries its own `def`
   S({ key: "shopperLeadIntakeOn", group: "sourcing", label: "New-source leads: which sources are on (sibling / brand / history)", kind: "object", phone: [
     { path: "sibling", label: "New-source leads: Sibling of your source (another pack size of an item in your Source Database)", kind: "bool", def: true },
-    { path: "brand", label: "New-source leads: Your brand (other products of brands you already sell)", kind: "bool", def: false },
+    { path: "brand", label: "New-source leads: Your brand (other products of brands you already sell)", kind: "bool", def: true }, // B-2870: on by default
     { path: "history", label: "New-source leads: Your history (past buys whose price or sellers changed)", kind: "bool", def: true },
-  ] }), // { sibling:true, brand:false, history:true } when absent (lib/lead-intake.js liOn)
+  ] }), // { sibling:true, brand:true, history:true } when absent (lib/lead-intake.js liOn; B-2870: brand on)
   S({ key: "shopperLeadIntakeShowPerDay", group: "sourcing", label: "New-source leads shown a day (the rest are held)", kind: "number", min: 0, max: 50, step: 1, def: 10 }),
   S({ key: "shopperLeadIntakeSearchesPerDay", group: "sourcing", label: "Auto-find searches a day for new-source leads (of 150)", kind: "number", min: 0, max: 150, step: 5, def: 40 }),
   S({ key: "shopperUseAmazonEconomics", group: "sourcing", label: "Use Amazon's real FBA fees in margins", kind: "bool", phone: true, note: "Off until you turn it on. Uses the FBA fee Amazon really charged, only while Shopper's check against Amazon's payout passes." }), // B-2612 part 2: no def = OFF

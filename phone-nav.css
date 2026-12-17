@@ -14,6 +14,8 @@ body.pn-float .pn-burger {
   background: var(--s-surface); color: var(--s-text);
   border: 1px solid var(--s-line); border-radius: var(--s-r-sm); box-shadow: var(--s-elev-2);
 }
+/* B-2850: the thin bar's plate (remote/phone-nav.js makes #pnSlim). Off here; remote/v2-phone.css turns it on for the V2 look only. */
+.pn-slim { display: none; }
 
 .pn-scrim {
   position: fixed; inset: 0; z-index: 1040;

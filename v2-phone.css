@@ -436,3 +436,31 @@
    down (data-fit 1 / 2) takes the readable body face, as typed, at 16 / 14 px. fit() measures each step AFTER the attribute is set and this rule applies at once, so the face measured at
    a step is the face shown; the Starlight scan no longer touches this title (lib/starlight-label.js phoneTitle), so nothing can swap it afterwards or depend on timing / the previous tab. */
 :root[data-v2][data-theme="retro"] body #topBar.s-topbar .s-tb-title:is([data-fit="1"], [data-fit="2"]) { font: 700 var(--s-tb-title)/24px var(--s-font) !important; text-transform: none; letter-spacing: 0; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   B-2850: the thin bar. Once the 63 px bar has scrolled away (body.pn-float, remote/phone-nav.js) a 52 px bar stays at the top of every page and holds the menu button, so
+   nothing on a page ever scrolls under the button. The menu button only: the bell and the theme button stay in the full bar. The plate is #pnSlim (made by phone-nav.js;
+   display: none without V2); the button is still #navBtn in the top bar, fixed over the plate at the same x as in the full bar.
+   Pinned rows stack UNDER it through --s-v2-sticky-top (the status-bar inset while the full bar shows; inset + thin bar while the thin bar is up):
+   a pinned row on a phone page needs only  top: var(--s-v2-sticky-top)  and a z-index under 59. Jumps (scrollIntoView) land below it through scroll-padding-top.
+   --------------------------------------------------------------------------------------------------------------- */
+:root[data-v2] { --s-v2-slim-h: 52px; scroll-padding-top: calc(env(safe-area-inset-top, 0px) + var(--s-v2-slim-h)); }
+:root[data-v2] body { --s-v2-sticky-top: env(safe-area-inset-top, 0px); }
+:root[data-v2] body.pn-float:not(:has(#mainView[hidden])) { --s-v2-sticky-top: calc(env(safe-area-inset-top, 0px) + var(--s-v2-slim-h)); }
+/* the plate keeps its box while it is not shown (hidden, taps pass through), so a script can read its height at any time (remote/settings-view.js) */
+:root[data-v2] .pn-slim {
+  display: block; position: fixed; z-index: 59; top: 0; left: 0; right: 0; box-sizing: border-box;
+  height: calc(env(safe-area-inset-top, 0px) + var(--s-v2-slim-h));
+  background: var(--s-surface); border-bottom: 1px solid var(--s-line);
+  visibility: hidden; pointer-events: none;
+}
+:root[data-v2] body.pn-float:not(:has(#mainView[hidden])) .pn-slim { visibility: visible; pointer-events: auto; }
+:root[data-v2] body.pn-float #topBar.s-topbar #navBtn.pn-burger {
+  position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + (var(--s-v2-slim-h) - 44px) / 2); right: auto;
+  /* the full bar's own x: 8 px inside the page column (#app is at most 640 px wide and centred - a phone on its side) */
+  left: calc(env(safe-area-inset-left, 0px) + max(0px, (100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 640px) / 2) + 8px);
+}
+/* Retro: the same ink plate as the full bar (the button is already ivory lines on ink) */
+:root[data-v2][data-theme="retro"] .pn-slim { background: var(--s-console); border-bottom: 0; }
+/* the Pipeline's jump row (remote/ui55-a.css) pins under the thin bar */
+:root[data-v2] body .s55-jump { top: var(--s-v2-sticky-top); }

@@ -36,6 +36,13 @@
   const ANSWER_MS = 3 * 60 * 1000;
   const POLL_EVERY_MS = 1500;
   const MAX_QTY = 999;
+  // B-2874: the warning for a listing ScanPower has archived (it still prints). A copy of lib/label-listing-read.js
+  // ARCHIVED_TEXT / archivedWarning (the phone has no lib/ imports; a test pins the copies together).
+  const ARCHIVED_TEXT = "Archived in ScanPower - this listing may be inactive on Amazon. Check it before you send these in.";
+  const archivedWarning = (why) => {
+    const w = String(why == null ? "" : why).replace(/\s+/g, " ").trim().slice(0, 120).trim().replace(/[.\s]+$/, "");
+    return ARCHIVED_TEXT + (w ? " Amazon's reason: " + w + "." : "");
+  };
   const PRINTER_SVG = '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/>';
 
   // Tests swap the clock and the wait.
@@ -202,6 +209,9 @@
     // B-1093 (v2.0.56): the labels that print count as printed in the open ScanPower batch (the laptop adds them).
     const note = el("div", "mp-note", "Prints this product's FNSKU labels on the laptop's label printer now. Nothing is added to any batch; when the product is in the open ScanPower batch, these labels count as printed there. The count starts at the house shelf; pick Prep or Both shelves to print for those units.");
     const status = el("div", "rc-msg mp-status");
+    // B-2874: the picked listing is one ScanPower has archived (own line: the status line carries the Best-by words). Painted in paintGo.
+    const archivedNote = el("div", "mp-archived mp-archived-form");
+    archivedNote.hidden = true;
     const retry = el("button", "rc-btn mp-retry", "Try again");
     retry.type = "button";
     retry.hidden = true;
@@ -240,10 +250,14 @@
     cancel.type = "button";
     foot.append(go, cancel);
     const result = el("div", "rc-msg mp-result");
+    // B-2874: the same warning again once the labels printed (the laptop's answer says it: res.archivedWarn); cleared when a new print starts.
+    const archivedDone = el("div", "mp-archived mp-archived-result");
+    archivedDone.hidden = true;
+    const setDone = (text) => { archivedDone.textContent = text || ""; archivedDone.hidden = !text; };
     // v2.0.135 (B-1795): the printed ledger for this listing in the open ScanPower batch - Mark printed / Forget (own buttons; Forget asks first).
     const batchBox = el("div", "mp-batch");
     batchBox.hidden = true;
-    card.append(head, note, status, retry, form, shelves, foot, result, batchBox);
+    card.append(head, note, status, archivedNote, retry, form, shelves, foot, result, archivedDone, batchBox);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 
@@ -286,6 +300,10 @@
       paintBatch();
       go.disabled = m.busy || !listing() || !good || (needsDate() && !date.value.trim());
       dateWrap.hidden = !needsDate();
+      const shown = listing(); // B-2874: follows the listing picker
+      const warn = shown && shown.archived === true ? archivedWarning(shown.archivedWhy) : "";
+      archivedNote.textContent = warn;
+      archivedNote.hidden = !warn;
     };
 
     const showFacts = (facts) => {
@@ -429,7 +447,9 @@
         document.body.appendChild(ov);
         return;
       }
-      if (R && typeof R.toast === "function" && shown.text) R.toast(shown.text, shown.tone === "bad");
+      // B-2874: the card is closed, so the archived warning rides the toast
+      const warn = res && typeof res.archivedWarn === "string" ? res.archivedWarn : "";
+      if (R && typeof R.toast === "function" && shown.text) R.toast(shown.text + (warn ? " " + warn : ""), shown.tone === "bad");
     };
     // One print: the laptop's print line takes it; the outcome lands in this card while open, else as a toast.
     const sendPrint = async (payload, own) => {
@@ -439,6 +459,7 @@
       const shown = printOutcome(out);
       say(result, shown.text, shown.tone);
       const res = out && out.result;
+      setDone(res && typeof res.archivedWarn === "string" ? res.archivedWarn : ""); // B-2874
       if (res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length) {
         showAsk(res.askPrompt, (a) => doPrint(a));
       }
@@ -461,6 +482,7 @@
       }
       m.busy = true;
       paintGo();
+      setDone(""); // B-2874: a new print starts - the last print's warning goes
       say(result, "Asking the laptop to print…", "");
       const payload = { asin: row.asin, title: (m.facts && m.facts.title) || row.title || "", msku: l.msku, qty: q, expires: iso };
       if (answers) { payload.approved = answers.approved || []; payload.declined = answers.declined || []; if (answers.rollAnyway && answers.rollAnyway.length) payload.rollAnyway = answers.rollAnyway; }
@@ -507,6 +529,6 @@
 
   root.ShopperManualPrint = Object.freeze({
     button, open, close, setLabels, batchFor, defaultQty, shelfChoices, readDate, runCommand, printOutcome, lookupOutcome,
-    offlineText, PICKUP_MS, ANSWER_MS, _timing: timing, _current: () => cur,
+    offlineText, PICKUP_MS, ANSWER_MS, ARCHIVED_TEXT, archivedWarning, _timing: timing, _current: () => cur,
   });
 })(typeof self !== "undefined" ? self : globalThis);

@@ -125,6 +125,14 @@
   doc.addEventListener("touchcancel", function () { touch = null; }, { passive: true });
 
   // ---- the floating menu button once the top bar has scrolled away --------
+  // B-2850: with the V2 look the button sits in a thin bar instead of floating over the page. #pnSlim is that bar's
+  // plate: remote/v2-phone.css draws it only under :root[data-v2] while body.pn-float; without V2 it is display: none
+  // (remote/phone-nav.css) and the button floats as before. It owns nothing: the button stays #navBtn in the top bar.
+  var slim = doc.createElement("div");
+  slim.id = "pnSlim";
+  slim.className = "pn-slim";
+  slim.setAttribute("aria-hidden", "true");
+  doc.body.appendChild(slim);
   var bar = doc.getElementById("topBar");
   if (bar && typeof IntersectionObserver === "function") {
     new IntersectionObserver(function (entries) {

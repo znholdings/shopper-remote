@@ -484,7 +484,8 @@
     // B-2285 item 1: scroll only when the card is off the visible part of the screen (above the header or below the fold) - and then to just under the header, never to the very top edge
     if (target && target.getBoundingClientRect) {
       const bar = $("topBar");
-      const headerH = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+      const slim = $("pnSlim"); // B-2850: the thin bar (V2 look) takes the top of the screen once the header has scrolled away; 0 high without V2
+      const headerH = Math.max(0, bar ? bar.getBoundingClientRect().bottom : 0, slim ? slim.offsetHeight : 0);
       const t = target.getBoundingClientRect().top;
       if (t < headerH || t > (window.innerHeight || 0) - 120) window.scrollTo(0, Math.max(0, (window.scrollY || 0) + t - headerH - 8));
     }
