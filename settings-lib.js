@@ -747,6 +747,8 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   S({ key: "shopperWalmartRewardHop", group: "buying", label: "Walmart reward hop", kind: "bool" }),
   // B-2497 (v2.0.223): a Walmart line Business cannot fill (out of stock, or short) tries the same item on walmart.com (lib/walmart-com-fallback.js). On until Zach turns it off.
   S({ key: "shopperWalmartComFallback", group: "buying", label: "If Walmart Business is out of stock or short, try walmart.com", kind: "bool", def: true, phone: true, note: "Same item, sold and shipped by Walmart, no delivery-day picking. A prep-center line is set aside with plain words (walmart.com has no prep address Shopper can select with proof) and is never shipped to the house address." }),
+  // B-2838 part 3 (v2.0.296): after a Shopper restart in the middle of a Buy Queue run, carry on by itself (lib/queue-auto-resume.js). ON until Zach turns it off.
+  S({ key: "shopperQueueCarryOn", group: "buying", label: "Carry on after a restart", kind: "bool", def: true, phone: true, note: "If Shopper restarts in the middle of a Buy Queue run, it carries on by itself. Never when an order was being placed, never after Pause, Abort or Finish now, only the same buying day, and at most twice in a run. Anything unclear: it stays stopped and sends you a push saying why - you press Resume. Turn it off and it always waits for you." }),
   S({ key: "shopperWalmartCheaperPack", group: "buying", label: "Walmart cheaper pack", kind: "any" }),
   S({ key: "shopperVerifyHistory", group: "buying", label: "Verify history", kind: "bool", phone: true }),
   S({ key: "shopperVerifyEmail", group: "buying", label: "Verify email", kind: "bool", phone: true }),
@@ -795,6 +797,9 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   // B-2169 (v2.0.172): Books closes a month by itself; the three-model audit runs before every close (Zach 11/17). Both on when absent (def).
   S({ key: "shopperBooksAutoCloseOn", group: "books", label: "Close months by themselves", kind: "bool", def: true, phone: true }),
   S({ key: "shopperBooksAuditBeforeClose", group: "books", label: "Three-model audit before every close", kind: "bool", def: true, phone: true }),
+  // B-2849 B1 (Zach 12/16 "Yes"): a month may close by itself when every audit remark left is one the books or a standing decision already answer (an exact check) or one
+  // Zach rejected. ON when it has no value (def); a remark nobody answers still holds the month. Off = answered remarks are shown as answered but still hold it.
+  S({ key: "shopperBooksAuditAnsweredClose", group: "books", label: "Remarks the books already answer do not hold a month open", kind: "bool", def: true, phone: true, note: "On: Shopper closes a month by itself when every audit remark left is a minor one (rated low by the AIs) that your books or your standing decisions already answer, or one you rejected. Anything the AIs rate medium or high waits for you, and so does a remark nobody answered. A close you press yourself still asks. Off: answered remarks still hold the month - Shopper will not close it by itself." }),
   S({ key: "shopperAmzInvSettings", group: "books", label: "FBA chart settings", kind: "any" }),
   // B-2670: Shopper pulls the Amazon Standard Orders payout itself each night (round 2: Seller Central on the Payout copy). { on, startTime "19:00", changedAt }. Ships OFF
   // (lib/auto-payout.js AUTO_PAYOUT_DEFAULT_ON - the only place the default lives). Synced, but NO generic Settings control: it is switched on

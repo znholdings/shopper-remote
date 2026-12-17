@@ -2,7 +2,7 @@
 //   - "Check again": booksReconcileCheck = the Close page's reconcile with write:false (nothing is saved), answered by the same handler
 //     (SHOPPER_BOOKS_RECONCILE). Shows the readiness / blocker line (books/close.js renderHead's own words, built on Main) and the per-account
 //     reconciliation table (Books, bank at month end, difference, tied / explained / off, note).
-//   - "Closes by itself" and "Audit before every close" switches. The desktop writes two stored settings (books/close-auto.js); the phone
+//   - "Closes by itself", "Audit before every close" and (B-2849 B1) "Remarks the books already answer do not hold a month open" switches. The desktop writes two stored settings (books/close-auto.js); the phone
 //     writes the same two shared settings the Settings tab does (ShopperSettingsView.writeValue - the shared row, both computers take it
 //     within a minute). The words under them are books/close-auto-view.js's statusText / nextDueText, built on Main (books.switches).
 //   - B-2548c: "Coming up" (read-only): the owner-draws line, then tax dates / 1099 (books.comingUp, books.ownerDraw - built on Main from the Books glance).
@@ -13,6 +13,7 @@
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const AUTO_KEY = "shopperBooksAutoCloseOn";
   const AUDIT_KEY = "shopperBooksAuditBeforeClose";
+  const ANSWERED_KEY = "shopperBooksAuditAnsweredClose"; // B-2849 B1: "Remarks the books already answer do not hold a month open" - on when it has no value
   const S = { month: "", busy: false, res: null, err: "", sw: {}, swNote: {}, swBusy: "" };
   let data = null;
   let lastPayload = null;
@@ -112,7 +113,8 @@
   }
 
   // ---- the two switches ----
-  const swValue = (key) => (key in S.sw ? S.sw[key] : key === AUTO_KEY ? !data.switches || data.switches.autoOn !== false : !data.switches || data.switches.auditBefore !== false);
+  const realValue = (key) => (key === AUTO_KEY ? !data.switches || data.switches.autoOn !== false : key === ANSWERED_KEY ? !data.switches || data.switches.answeredClose !== false : !data.switches || data.switches.auditBefore !== false);
+  const swValue = (key) => (key in S.sw ? S.sw[key] : realValue(key));
   async function setSwitch(key, val) {
     const V = self.ShopperSettingsView;
     if (!V || !V.writeValue || S.swBusy) return;
@@ -133,7 +135,7 @@
     const cb = el("input", "stg-switch");
     cb.type = "checkbox";
     cb.setAttribute("role", "switch");
-    cb.id = key === AUTO_KEY ? "bkmAutoOn" : "bkmAuditBefore";
+    cb.id = key === AUTO_KEY ? "bkmAutoOn" : key === ANSWERED_KEY ? "bkmAnsweredClose" : "bkmAuditBefore";
     cb.checked = swValue(key);
     cb.setAttribute("aria-checked", cb.checked ? "true" : "false");
     cb.disabled = !!S.swBusy;
@@ -153,6 +155,10 @@
     if (sw.next) c.append(el("p", "muted small", sw.next));
     c.append(switchRow(AUTO_KEY, "Close months by themselves", "A month closes on its own once every account is tied and the audit is clean."));
     c.append(switchRow(AUDIT_KEY, "Three-model audit before every close", "The audit runs first; a close with findings asks \"Close anyway?\"."));
+    // B-2849 B1: the words follow the switch (Main builds both, books/close-auto-view.js answeredCloseWords); the stored value rules, a tap not yet saved shows its own words
+    const ansOn = swValue(ANSWERED_KEY);
+    const ansWords = ansOn === realValue(ANSWERED_KEY) && sw.answeredNote ? String(sw.answeredNote) : ansOn ? "On: Shopper closes a month by itself when every audit remark left is a minor one (rated low by the AIs) that your books or your standing decisions already answer, or one you rejected. Anything the AIs rate medium or high waits for you, and so does a remark nobody answered. A close you press yourself still lists every remark and asks Close anyway?" : "Off: remarks the books already answer are shown as answered, but they still hold the month - Shopper will not close it by itself; you press Close.";
+    c.append(switchRow(ANSWERED_KEY, "Remarks the books already answer do not hold a month open", ansWords));
     return c;
   }
 
@@ -187,7 +193,7 @@
     if (!data) { host.textContent = ""; sig = ""; return; }
     if (!S.month || !monthsOf(data).includes(S.month)) S.month = defaultMonth(data);
     // the stored switch value caught up with what was tapped: drop the override
-    for (const k of Object.keys(S.sw)) { const real = k === AUTO_KEY ? !data.switches || data.switches.autoOn !== false : !data.switches || data.switches.auditBefore !== false; if (real === S.sw[k] && !S.swBusy) delete S.sw[k]; }
+    for (const k of Object.keys(S.sw)) { const real = realValue(k); if (real === S.sw[k] && !S.swBusy) delete S.sw[k]; }
     const s = JSON.stringify([data.monthsOpen, data.monthsClosed, data.switches, data.month, data.comingUp, data.ownerDraw]);
     if (s === sig && host.childNodes.length) return;
     if (host.contains(document.activeElement) && document.activeElement.tagName === "SELECT" && host.childNodes.length) return;

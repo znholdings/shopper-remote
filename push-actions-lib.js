@@ -61,6 +61,8 @@ function pushActionFor(row) {
 
   // B-2838 (v2.0.288): "Buy Queue stopped" - a restart cut the run. He presses Resume (after checking an order that may have gone through).
   if (/^shopper-queue-cut-/.test(tag)) return act("queue-cut", "queue-cut", true, "Resume", "buyqueue");
+  // B-2838 part 3 (v2.0.296): "Buy Queue carried on" - Shopper restarted in the middle of a run and went on by itself. Nothing to do; the button only opens the Buy Queue.
+  if (/^shopper-queue-carried-/.test(tag)) return act("queue-carried", "queue-carried", false, "Open Buy Queue", "buyqueue");
 
   if (/^shopper-queue-finished-/.test(tag)) {
     const n = /(\d+)\s+need you\b/i.exec(body);

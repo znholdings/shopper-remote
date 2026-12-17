@@ -236,7 +236,7 @@
         line.appendChild(el("div", "", clip(f.kind, 30) + (f.kind && f.severity ? " \u00b7 " : "") + clip(f.severity, 20)));
         line.appendChild(el("div", "", clip(f.text || f.title || f.detail, 400)));
         if (f.proposed) line.appendChild(el("div", "muted small", "Proposed: " + clip(f.proposed, 300)));
-        // B-2849 A6: a remark the books already answer says how (it stays in the list and still holds the month)
+        // B-2849 A6: a remark the books already answer says how (it stays in the list; B1: it holds the month only while the answered-remarks switch is off)
         if (obj(f.answered).words) line.appendChild(el("div", "muted small ops-answered", "Already answered " + (f.answered.by === "you" ? "by you" : f.answered.by === "decision" ? "by a standing decision" : "by the books") + ": " + clip(f.answered.words, 260)));
         const row = el("div", "ops-row");
         for (const d of DECISIONS) {
@@ -299,7 +299,7 @@
       const res = obj(out && out.result);
       if (out && !out.ok && (Array.isArray(res.findings) || Array.isArray(res.auditFindings))) {
         const from = /^\d{4}-\d{2}-\d{2}$/.test(String(res.from || "")) ? String(res.from) : "";
-        closeAnyway = { month, texts: findingTexts(res), count: Number(res.count) || findingTexts(res).length, from, answered: Number(res.answered) > 0 ? Math.round(Number(res.answered)) : 0, unchanged: res.unchanged === true }; // B-2849
+        closeAnyway = { month, texts: findingTexts(res), count: Number(res.count) || findingTexts(res).length, from, answered: Number(res.answered) > 0 ? Math.round(Number(res.answered)) : 0, holding: Number(res.holding) > 0 ? Math.round(Number(res.holding)) : 0, answeredClose: typeof res.answeredClose === "boolean" ? res.answeredClose : null, unchanged: res.unchanged === true }; // B-2849
       }
       redrawNow();
     });
@@ -311,7 +311,7 @@
       box.setAttribute("role", "status");
       // B-2849: an unchanged month says it was not audited again (not "the cap is used up"); answered remarks are counted
       const unchangedWords = closeAnyway.unchanged && closeAnyway.from ? "Nothing in " + mlabel(closeAnyway.month).split(" ")[0] + " changed since the audit of " + Number(closeAnyway.from.slice(5, 7)) + "/" + Number(closeAnyway.from.slice(8, 10)) + " - not audited again." : "";
-      box.appendChild(el("div", "", closeAnyway.from && !closeAnyway.count ? (unchangedWords || "The newest audit of " + mlabel(closeAnyway.month) + " is from " + closeAnyway.from + " - today's audit could not start (the audit cap is used up).") : "The audit found " + closeAnyway.count + " issue" + (closeAnyway.count === 1 ? "" : "s") + " in " + mlabel(closeAnyway.month) + (closeAnyway.answered > 0 ? " - " + closeAnyway.answered + " already answered by the books" : "") + "." + (unchangedWords ? " " + unchangedWords : "")));
+      box.appendChild(el("div", "", closeAnyway.from && !closeAnyway.count ? (unchangedWords || "The newest audit of " + mlabel(closeAnyway.month) + " is from " + closeAnyway.from + " - today's audit could not start (the audit cap is used up).") : "The audit found " + closeAnyway.count + " issue" + (closeAnyway.count === 1 ? "" : "s") + " in " + mlabel(closeAnyway.month) + (closeAnyway.answered > 0 ? " - " + closeAnyway.answered + " already answered by the books" + (closeAnyway.answeredClose === true ? (closeAnyway.holding > 0 ? ", " + closeAnyway.holding + " not answered" : "") : closeAnyway.answeredClose === false ? " (the answered-remarks switch is off, so Shopper will not close it by itself)" : "") : "") + "." + (unchangedWords ? " " + unchangedWords : "")));
       for (const t of closeAnyway.texts) box.appendChild(el("div", "muted small", t));
       const row = el("div", "ops-row");
       const go = btn("Close anyway?", "ops-close-anyway");
