@@ -11,6 +11,7 @@
   const view = { mode: "cash" };
   try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch (e) { /* defaults */ }
   let block = null;
+  let sbStyle = null; // B-2878 part A: the proof table's block (cashFlow.sbStyle - the laptop words it, lib/sb-style-view.js)
   let drawn = "";
   const TONE = { good: "ai-banner-info", bad: "ai-banner-warn", info: "" };
 
@@ -55,7 +56,7 @@
   function draw(force) {
     const host = $("cfmMarginHost");
     if (!host) return;
-    const key = JSON.stringify([block ? block.builtAt : 0, view.mode, visible()]);
+    const key = JSON.stringify([block ? block.builtAt : 0, view.mode, visible(), sbStyle ? sbStyle.builtAt : 0]);
     if (!force && key === drawn) return;
     drawn = key;
     applyMode();
@@ -110,6 +111,23 @@
         if (self.ShopperWhy) self.ShopperWhy.wrap([wrap], { id: "mgm-why-" + c.id });
       }
       host.append(d);
+    }
+    // B-2878 part A: margin from Amazon's numbers, the Sellerboard way, next to Sellerboard's own (top 15). Read only.
+    if (sbStyle) {
+      const sc = chartCard(sbStyle.title || "", sbStyle.header || ""); sc.id = "mgmSbStyle";
+      sc.classList.add("mgm-sbs");
+      if (sbStyle.has && sbStyle.rows && sbStyle.rows.length) {
+        const tw = el("div", "mgm-table-wrap cfm-keep");
+        const t = miniTable(sbStyle.head || [], sbStyle.rows, "mgm-sbs-table");
+        t.id = "mgmSbStyleTable";
+        (sbStyle.states || []).forEach((st, i) => { if (t.tBodies[0].rows[i]) t.tBodies[0].rows[i].dataset.state = st; });
+        tw.append(t);
+        sc.append(tw);
+      }
+      const ul = el("ul", "cfm-note cfm-keep mgm-list");
+      (sbStyle.notes || []).forEach((n) => ul.append(el("li", null, n)));
+      sc.append(ul);
+      host.append(sc);
     }
     if (block.trends && block.trends.length) {
       const tc = chartCard("Trends: last 30 days vs the 30 before");
@@ -234,6 +252,7 @@
 
   function render(cashFlow) {
     block = cashFlow && typeof cashFlow === "object" && cashFlow.margin && typeof cashFlow.margin === "object" ? cashFlow.margin : null;
+    sbStyle = cashFlow && typeof cashFlow === "object" && cashFlow.sbStyle && typeof cashFlow.sbStyle === "object" ? cashFlow.sbStyle : null; // B-2878
     draw(false);
   }
   function shown() { draw(true); }

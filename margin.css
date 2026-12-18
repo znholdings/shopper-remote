@@ -107,3 +107,8 @@
 .gvm-walk { margin-top: 8px; }
 .gvm-walk-table td, .gvm-walk-table th { white-space: nowrap; }
 .gvm-min td { font-weight: 700; }
+
+/* B-2878 part A: the proof table (margin from Amazon's numbers, the Sellerboard way) */
+.mgm-sbs-table td:last-child, .mgm-sbs-table th:last-child { text-align: left; white-space: normal; }
+.mgm-sbs-table tr[data-state="refused"] td, .mgm-sbs-table tr[data-state="days"] td { color: var(--s-text-muted); }
+.mgm-sbs-table tr[data-state="off"] td:nth-child(4) { font-weight: 700; }
