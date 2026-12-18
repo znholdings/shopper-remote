@@ -114,7 +114,7 @@
     top.setAttribute("aria-expanded", openId === r.id ? "true" : "false");
     var l1 = el("span", "rb-l1");
     l1.appendChild(el("span", "rb-kind", r.kindWords));
-    l1.appendChild(el("b", "rb-val", r.value == null ? (r.partValue ? "≥ " + money(r.partValue) : "$ unknown") : money(r.value)));
+    l1.appendChild(el("b", "rb-val", (r.value == null ? (r.partValue ? "≥ " + money(r.partValue) : "$ unknown") : money(r.value)) + (r.short && r.short.units ? " claimed (" + r.short.units + " short)" : ""))); // B-2897
     top.appendChild(l1);
     top.appendChild(el("span", "rb-title", r.title));
     top.appendChild(el("span", "rb-ref", (r.ref || "") + " · " + r.units + " unit" + (r.units === 1 ? "" : "s")));
