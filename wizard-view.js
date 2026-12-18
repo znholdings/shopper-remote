@@ -116,7 +116,7 @@
     if ((screen.rows || []).length) {
       var list = el("div", "wz-rows");
       screen.rows.forEach(function (r) {
-        var row = el("div", "wz-row" + (r.done ? " is-done" : "") + (r.card ? " wz-row-card" : ""));
+        var row = el("div", "wz-row" + (r.done ? " is-done" : "") + (r.card ? " wz-row-card" : "") + (r.bad ? " is-bad" : ""));
         var head = el("div", "wz-row-head");
         head.append(el("div", "wz-row-title", r.title || ""));
         if (r.sub) head.append(el("div", "wz-row-sub", r.sub));

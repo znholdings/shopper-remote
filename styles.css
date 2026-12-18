@@ -820,6 +820,21 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 .bx-mode { margin: 4px 0 8px; padding: 6px 12px; font-size: 14px; }
 .bx-group { font-weight: 700; }
 .bx-group-line { padding-left: 12px; }
+/* B-2882 / B-2884 / B-2885 / B-2886 (box-contents overhaul): the answer on top, the red saved line, "Claude heard:", the "?" chip, units not on the pack list. */
+.bx-tell-top { margin: 6px 0; padding: 8px 10px; border-radius: var(--s-r-sm); background: var(--s-bg); border: 1px solid var(--s-line); color: var(--s-text); font-weight: 600; overflow-wrap: anywhere; }
+.bx-saved-bad { color: var(--s-red-ink); background: var(--s-red-bg); border: 1px solid var(--s-red-soft); border-radius: var(--s-r-sm); padding: 6px 10px; overflow-wrap: anywhere; }
+.bx-heard { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); min-width: 0; }
+.bx-heard-head { font-weight: 700; margin-bottom: 4px; }
+.bx-heard-line { overflow-wrap: anywhere; }
+.bx-heard-ok { margin-top: 6px; padding: 4px 14px; font-size: 14px; }
+.bx-line { overflow-wrap: anywhere; }
+.bx-look { margin: -4px 0 -4px 6px; padding: 0 10px; min-width: 32px; min-height: 32px; font-size: 14px; line-height: 30px; border-radius: 16px; vertical-align: middle; }
+.bx-tail { white-space: nowrap; }
+.bx-notin { margin: 6px 0; min-width: 0; }
+.bx-notin h4 { margin: 4px 0; }
+.bx-notin-line { margin: 2px 0; overflow-wrap: anywhere; }
+.bx-fix-text, .bx-fix-opt { overflow-wrap: anywhere; }
+.bx-fix-opt { max-width: 100%; white-space: normal; text-align: left; }
 
 /* B-683 (v4.93): typed MM/DD/YYYY expiry box. */
 .date-typed { width: 8.5em; font-variant-numeric: tabular-nums; }
@@ -918,6 +933,8 @@ body { background: var(--s-bg); color: var(--s-text); font-family: var(--s-font)
 .wz-rows { display: grid; gap: 8px; }
 .wz-row { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); min-width: 0; }
 .wz-row.is-done { border-color: var(--s-green); background: var(--s-green-bg); }
+.wz-row.is-bad { border-color: var(--s-red-soft); background: var(--s-red-bg); }
+.wz-row.is-bad .wz-row-title { color: var(--s-red-ink); }
 .wz-row-title { font-weight: 700; font-size: 16px; color: var(--s-text); overflow-wrap: anywhere; }
 .wz-row-sub { font-size: 12px; color: var(--s-text-muted); overflow-wrap: anywhere; }
 .wz-row-text { font-size: 17px; color: var(--s-text); overflow-wrap: anywhere; }
@@ -1463,5 +1480,14 @@ html, body { overscroll-behavior: none; }
 .carrier-pill { display: inline-flex; align-items: center; vertical-align: middle; background: white; border-radius: 6px; padding: 2px 6px; line-height: 1; }
 .carrier-pill-badge { padding: 3px 7px; letter-spacing: .2px; }
 .carrier-one { display: inline-flex; align-items: center; gap: 4px; margin: 1px 6px 1px 0; }
+/* B-2879: today's units still arriving, per carrier, in the House / Prep tiles (smaller marks; a logo and its number never split) */
+.inv-today { display: block; font-size: 12px; line-height: 1.35; margin-top: 4px; min-width: 0; color: var(--muted, inherit); }
+.inv-today[hidden] { display: none; }
+.inv-today > span { display: block; }
+.inv-today .inv-today-label, .inv-today .inv-today-empty, .inv-today .inv-today-more { font-size: 11px; opacity: .8; }
+.inv-today .carrier-units { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.inv-today .carrier-one { white-space: nowrap; gap: 4px; margin: 1px 4px 1px 0; }
+.inv-today .carrier-pill { padding: 1px 4px; }
+.inv-today .carrier-n { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 [hidden] { display: none !important; }

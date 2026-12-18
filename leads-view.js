@@ -11,6 +11,16 @@
   var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (plain script, no imports)
   if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { leadsAdd: "Tracked Leads: add", leadsSetCost: "Tracked Leads: cost", leadsSetSalePrice: "Tracked Leads: sale price", leadsUntrack: "Tracked Leads: untrack", leadsSendToBuylist: "Tracked Leads: send to Buylist", leadsUnarchive: "Tracked Leads: unarchive", leadsRefreshNow: "Tracked Leads: refresh now", leadsSetOfferFlags: "Tracked Leads: batteries / dangerous goods", leadsOfferQuestions: "Tracked Leads: ask Amazon about batteries / dangerous goods", newSkuOosRetry: "New SKUs Out of Stock: try again", newSkuOosRemove: "New SKUs Out of Stock: remove" });
 
+  // B-2880: the words of lib/lead-listing-only.js - a pinned copy (the phone cannot import a module); test/v20303-b2880-listing-only.test.mjs keeps the two equal
+  var LO = {
+    ASK: "Just create the listing without buying?", YES: "Yes, create it", NO: "Cancel", BLANK: "Type a quantity.",
+    words: function (r) {
+      var sku = String((r && r.offerSku) || "");
+      var base = r && r.offerMade === true && isFinite(Number(r.offerPrice)) ? "Created the offer " + sku + " at $" + Number(r.offerPrice).toFixed(2) + ". Not on the Buylist." : "Already has SKU " + sku + " - nothing created, not on the Buylist.";
+      var warn = r && r.offerWarn ? String(r.offerWarn).trim() : "";
+      return { text: warn ? warn + " " + base : base, warn: !!warn };
+    }
+  };
   var data = null;
   var oos = null; // B-2499: payload.pages.newSkuOos { listed, retrying, today, stale }
   var sig = "";
@@ -322,19 +332,30 @@
     if (arch()) { var ua = U.btn("Unarchive", "mini-btn", function () { U.send("leadsUnarchive", { asin: r.asin }, ua).then(function (res) { U.say(res, "Unarchived - back on Active"); }); }); acts.appendChild(ua); } else { // B-2411: an archived card offers Unarchive instead of Send
     var sb = U.btn("Send to Buylist", "mini-btn", function () {
       if (sendingNow[r.asin]) return; // B-2327: never two at once - it makes an Amazon offer
-      var q = root.prompt ? root.prompt("How many of " + r.asin + " for the Buylist? (1 to 9999)", String(r.suggest && r.suggest.qty ? r.suggest.qty : 1)) : null;
+      var q = root.prompt ? root.prompt("How many of " + r.asin + " for the Buylist? (0 to 9999, 0 = listing only)", String(r.suggest && r.suggest.qty ? r.suggest.qty : 1)) : null;
       if (q == null) return;
-      var n = Math.round(Number(q));
-      if (!(n >= 1 && n <= 9999)) { U.toast("Type a number from 1 to 9999.", true); return; }
-      if (sendingNow[r.asin]) return;
-      sendingNow[r.asin] = true;
-      U.send("leadsSendToBuylist", { asin: r.asin, qty: n }, sb).then(function (res) {
+      var raw = String(q).trim() === "" ? NaN : Number(q); // B-2880: a blank is never 0
+      var n = raw === 0 ? 0 : Math.round(raw);
+      if (!(raw >= 0 && raw <= 9999) || (raw !== 0 && n < 1)) { U.toast(String(q).trim() === "" ? LO.BLANK : "Type a number from 0 to 9999.", true); return; } // 0.4 is not 0 either
+      sendingNow[r.asin] = true; // B-2880: held from here - through the question too, so a second tap cannot open a second question
+      if (n === 0) { // B-2880: 0 = create the listing only - the phone's in-page confirm (no box = nothing sent)
+        var asked = typeof root.inPageConfirm === "function" ? root.inPageConfirm(sb, LO.ASK, { yes: LO.YES, no: LO.NO }) : Promise.resolve(false);
+        Promise.resolve(asked).then(function (yes) { if (yes) go(0); else delete sendingNow[r.asin]; }, function () { delete sendingNow[r.asin]; });
+        return;
+      }
+      go(n);
+    });
+    function go(n) {
+      var msg = { asin: r.asin, qty: n };
+      if (n === 0) msg.listingOnly = true; // B-2880: the background refuses 0 without it
+      U.send("leadsSendToBuylist", msg, sb).then(function (res) {
         delete sendingNow[r.asin];
         var ans = res && res.result && typeof res.result === "object" ? res.result : null;
-        if (res && res.ok && ans && ans.offerWarn) U.toast(String(ans.offerWarn) + " Sent to the Buylist.", true); // B-2327: the warning leads the text, in the warning style
+        if (res && res.ok && ans && ans.listingOnly === true) { var w = LO.words(ans); U.toast(w.text, w.warn); } // B-2880: never "Sent to the Buylist"
+        else if (res && res.ok && ans && ans.offerWarn) U.toast(String(ans.offerWarn) + " Sent to the Buylist.", true); // B-2327: the warning leads the text, in the warning style
         else U.say(res, ans && ans.offerSku && ans.offerMade ? "Sent to the Buylist - offer " + ans.offerSku + " created" : "Sent to the Buylist");
       });
-    });
+    }
     sb.disabled = !!r.blocked || !!sendingNow[r.asin];
     if (sendingNow[r.asin]) sb.textContent = "Working...";
     acts.appendChild(sb);

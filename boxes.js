@@ -301,15 +301,22 @@
     return !!(statusEl && a && statusEl.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
   }
 
+  // B-2886: the label that tells look-alikes apart (the laptop works it out); the cut title is the fallback, the full title is on tap / hover
   function skuName(b, i) {
     const s = (b.skus || []).find((x) => x.i === i);
-    return s ? s.t : "#" + i;
+    return s ? s.l || s.t : "#" + i;
+  }
+  function skuFull(b, i) {
+    const s = (b.skus || []).find((x) => x.i === i);
+    return s ? s.ft || s.t : "";
   }
 
   // B-711: the saved box list. Remove only while the draft is up for review.
   function renderCards(b, box, withRemove) {
     const d = b.draft;
-    if (b.saved) box.appendChild(node("p", "bx-saved", b.saved.text));
+    // B-2884: placed and expected do not match -> the line is red and says what is wrong (the numbers stay)
+    if (b.saved) box.appendChild(node("p", b.saved.bad ? "bx-saved bx-saved-bad" : "bx-saved", b.saved.bad && b.saved.words ? b.saved.words : b.saved.text));
+    renderNotInBatch(b, box);
     const list = node("div", "lines");
     for (const x of d.boxes) {
       const card = node("div", "line bx-box");
@@ -318,7 +325,19 @@
       const shown = {};
       for (const l of x.lines) {
         if (l.g != null && x.groups && x.groups[l.g] && !shown[l.g]) { shown[l.g] = true; card.appendChild(node("div", "l-meta bx-group", x.groups[l.g])); }
-        card.appendChild(node("div", l.g != null ? "l-meta bx-group-line" : "l-meta", l.q + " × " + skuName(b, l.i) + (l.r ? " (the rest)" : "")));
+        const ln = node("div", l.g != null ? "l-meta bx-group-line bx-line" : "l-meta bx-line", l.q + " × " + skuName(b, l.i) + (l.r ? " (the rest)" : ""));
+        ln.title = skuFull(b, l.i);
+        // the FNSKU tail ("…YXIB") never splits from its dots across two lines
+        const tail = /^(.*?)(…[A-Za-z0-9]{2,8})$/.exec(ln.textContent);
+        if (tail) { ln.textContent = tail[1]; ln.appendChild(node("span", "bx-tail", tail[2])); }
+        // B-2886: "?" = Claude picked this look-alike by the words alone - one tap switches the line to the other one (no card, no block)
+        if (withRemove && l.u && l.a != null && x.key) {
+          const chip = btn("?", "ghost-btn bx-look", () => { chip.disabled = true; sendAnswers(b, { ["swap:" + x.key + ":" + l.k]: String(l.a) }); });
+          chip.setAttribute("aria-label", "Not sure this is the right one - switch this line to " + skuName(b, l.a));
+          chip.title = "Not sure this is the right one - tap to switch to " + skuName(b, l.a);
+          ln.appendChild(chip);
+        }
+        card.appendChild(ln);
       }
       if (withRemove && x.key) {
         const rm = btn("Remove", "danger-btn bx-remove", async () => {
@@ -429,6 +448,35 @@
   // ---- B-2743: fix cards, Accept all, Tell Claude, Details ----------------------------------------------------------------------
   const tellText = {}; // what is typed in a card's Tell Claude box (a redraw keeps it)
   const tellOpen = {};
+  // B-2882: the Tell Claude that was just sent { at: phone clock, id, upd: the laptop's updatedAt then, key, text } - null once its answer is in
+  let tellSent = null;
+  const TELL_START_MS = 3 * 60 * 1000; // the laptop has not started Claude after this long
+  const TELL_LONG_MS = 4 * 60 * 1000; // Claude is reading past this long
+  // The note "Claude is fixing it…" (set on Send) must not outlive the read: it goes when the laptop's state moves on (a newer record that is
+  // not still reading), and a Send the laptop never started says so after 3 minutes.
+  function tellWatch(b) {
+    if (!tellSent) return;
+    const t = tellSent;
+    if (!b) return;
+    const upd = Number(b.updatedAt) || 0;
+    const age = Date.now() - t.at;
+    // Every read the laptop starts is a NEW record (new id, newer updatedAt). The read the tell started = a record in the reading phase that is a
+    // Tell Claude and is newer than what was on screen at Send (or has another id). From then on the working line shows the step, and only a
+    // very long read is said out loud. It ends when the laptop's record leaves the reading phase.
+    if (b.phase === "reading" && b.tell && (upd > t.upd || b.id !== t.id)) t.started = true;
+    if (t.started && b.phase === "reading") {
+      say(age > TELL_LONG_MS ? "Claude is taking long - still working" + (b.step ? " (step: " + b.step + ")" : "") + "." : "");
+      return;
+    }
+    if (upd > t.upd && b.phase !== "reading") { tellSent = null; say(""); return; } // the answer is in
+    if (t.started) return; // started, then the record went away (idle / failed read comes with a newer updatedAt above)
+    if (age > TELL_START_MS && b.id === t.id && upd <= t.upd) {
+      say("The laptop didn't start Claude - tap Send again.");
+      tellText[t.key] = t.text; // his words come back into the box
+      tellOpen[t.key] = true;
+      tellSent = null;
+    }
+  }
   function sendAnswers(b, answers) {
     if (!Object.keys(answers).length) return;
     R().sendCommand("boxesAnswer", { id: b.id, answers });
@@ -449,7 +497,11 @@
       tellText[key] = "";
       tellOpen[key] = false;
       say("Claude is fixing it…");
+      // B-2882: remember what was sent, so the note goes away when the laptop's answer arrives (render -> tellWatch) and a retry gets the words back
+      tellSent = { at: Date.now(), id: b.id, upd: Number(b.updatedAt) || 0, key, text };
       R().sendCommand("boxesTell", { id: b.id, text, source: "phone-stock" });
+      const mine = tellSent;
+      setTimeout(() => { if (tellSent === mine && last) render({ boxes: last }); }, TELL_START_MS + 500);
     });
     wrap.appendChild(ta2);
     wrap.appendChild(go2);
@@ -478,7 +530,7 @@
       qs.appendChild(acc);
     }
     for (const q of cards) {
-      const fix = q.kind === "short" || q.kind === "over" || q.kind === "noqty";
+      const fix = q.kind === "short" || q.kind === "over" || q.kind === "noqty" || q.kind === "variant" || q.kind === "claim" || q.kind === "hold" || q.kind === "tell-ask";
       const card = node("div", "line bx-fix bx-fix-" + q.kind);
       card.appendChild(node("div", "bx-fix-text", q.text));
       if (fix || (q.options && q.pick)) {
@@ -488,7 +540,11 @@
         for (const o of opts) {
           if (boxOpts.indexOf(o) >= 0) continue;
           const isPick = String(o.value) === String(q.pick);
-          row.appendChild(btn((isPick ? "✓ " : "") + o.label, (isPick ? "primary-btn" : "ghost-btn") + " bx-fix-opt" + (isPick ? " bx-pick" : ""), () => sendAnswers(b, { [q.id]: o.value })));
+          row.appendChild(btn((isPick ? "✓ " : "") + o.label, (isPick ? "primary-btn" : "ghost-btn") + " bx-fix-opt" + (isPick ? " bx-pick" : ""), async () => {
+            // B-2885: shipping without units that are in the boxes only releases the block - say so first
+            if (q.kind === "hold" && !(await confirmStill(b, "Ship without these? Take them out of the boxes before you seal them - ScanPower will not know they are there."))) return;
+            sendAnswers(b, { [q.id]: o.value });
+          }));
         }
         if (boxOpts.length) {
           const sel = node("select", "bx-pick bx-fix-box");
@@ -565,6 +621,30 @@
     box.appendChild(det);
   }
 
+  // B-2882 / B-2886: at the TOP of the review - what Claude answered the Tell Claude (its own sentence), then "Claude heard:" (the boxes this read
+  // touched, in the labels that tell look-alikes apart; OK closes it, and so does the next read)
+  let readBackOk = "";
+  function renderTop(b, box) {
+    if (b.tellNote) box.appendChild(node("p", "bx-tell-note bx-tell-top", "Claude: " + b.tellNote));
+    const rb = b.readBack;
+    if (rb && rb.lines && rb.lines.length && readBackOk !== b.id + ":" + rb.at) {
+      const wrap = node("div", "bx-heard");
+      wrap.appendChild(node("div", "bx-heard-head", "Claude heard:"));
+      for (const t of rb.lines) wrap.appendChild(node("div", "l-meta bx-heard-line", t));
+      wrap.appendChild(btn("OK", "ghost-btn bx-heard-ok", () => { readBackOk = b.id + ":" + rb.at; render({ boxes: last }); }));
+      box.appendChild(wrap);
+    }
+  }
+  // B-2885: units that are in the boxes but not on this pack list (above the box list)
+  function renderNotInBatch(b, box) {
+    const list = (b.draft && b.draft.notInBatch) || [];
+    if (!list.length) return;
+    const wrap = node("div", "bx-notin");
+    wrap.appendChild(node("h4", null, "Not on this pack list"));
+    for (const n of list) wrap.appendChild(node("p", n.released ? "muted bx-notin-line" : "warn-text bx-notin-line", (n.released ? "Shipping without: " : "") + (n.qty ? n.qty + " × " : "") + n.what + " - box" + (n.boxes.length === 1 ? " " : "es ") + n.boxes.join(", ")));
+    box.appendChild(wrap);
+  }
+
   function renderDraft(b, box) {
     const d = b.draft;
     box.appendChild(node("div", "bx-head", (b.batch ? b.batch.name : "?") + " · Pack group " + (b.packGroup || "?")));
@@ -583,7 +663,6 @@
 
     // B-2743: every leftover problem is ONE card with Shopper's best guess pre-picked; the raw list sits in a closed Details fold.
     for (const t of d.flags) if (RECHECK.test(t)) box.appendChild(node("p", "warn-text bx-rechecked", "⚠ " + t)); // what Claude changed is never hidden
-    if (b.tellNote) box.appendChild(node("p", "muted bx-tell-note", b.tellNote));
     renderFixCards(b, box);
     const cardRaw = new Set(d.cardBlocking || []);
     for (const t of d.blocking) if (!cardRaw.has(t)) box.appendChild(node("p", "error-text", "⛔ " + t)); // a problem with no card stays on show
@@ -690,6 +769,7 @@
     // B-1089: messages the laptop lists as stored leave the phone's outbox.
     if (OB() && b && Array.isArray(b.stored)) OB().confirm(b.stored);
     fillBatches(b);
+    tellWatch(b); // B-2882: the note set on Send goes when the laptop's answer is in
     renderOutbox();
     renderSaved(b);
     renderMore(b);
@@ -734,7 +814,7 @@
       for (const t of r.problems || []) statusEl.appendChild(node("p", "error-text", "• " + t));
       return;
     }
-    if (phase === "review" && b.draft) renderDraft(b, statusEl);
+    if (phase === "review" && b.draft) { renderTop(b, statusEl); renderDraft(b, statusEl); }
   }
 
   self.ShopperBoxes = Object.freeze({ render });

@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.304";
+const APP_BUILD = "v2.0.305";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -3138,6 +3138,46 @@ function invPaintHelperTile(inv) {
   if (fig) fig.textContent = inv && inv.available ? invUnits(Number(inv.totals && inv.totals.helper) || 0) : "-";
 }
 
+// B-2879: today's units still arriving, per carrier, under the House and Prep figures (and one muted line on In transit when some have no destination).
+// inv.dueToday = arrivalsTodayByDest from the computer (lib/arrivals-today-by-dest.js). Missing (the computer is on an older version) = nothing shown.
+function invPaintDueToday(inv) {
+  const d = inv && inv.available ? inv.dueToday : null;
+  const L = self.ShopperCarrierLogos;
+  const txt = (cls, t, title) => { const s = invNode("span", cls, t); if (title) s.title = title; return s; };
+  const paint = (id, dest) => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.textContent = "";
+    box.title = "";
+    if (!d || typeof d !== "object") return;
+    if (d.known === false) { box.appendChild(txt("inv-today-empty", "Arriving today: not known")); return; }
+    const list = dest && Array.isArray(dest.byCarrier) ? dest.byCarrier : [];
+    if (!list.length) { box.appendChild(txt("inv-today-empty", "None left today", "Nothing more arriving today")); return; }
+    box.title = "Still arriving today";
+    box.appendChild(txt("inv-today-label", "Arriving today", "Still arriving today"));
+    let shown = list, more = null;
+    if (list.length > 4) { // the 3 largest NAMED carriers, then one "+N more" line (N = named carriers left; the unnamed words are summed into the units)
+      const named = list.filter((c) => c.carrier !== "" && c.carrier !== "not shipped yet");
+      shown = named.slice(0, 3);
+      const rest = list.filter((c) => shown.indexOf(c) < 0);
+      const restUnits = invUnits(rest.reduce((s, c) => s + (Number(c.units) || 0), 0));
+      const moreNamed = named.length - shown.length;
+      more = moreNamed > 0 ? "+" + moreNamed + " more carriers, " + restUnits + " units" : "+" + restUnits + " units, carrier not known yet";
+    }
+    if (L && L.unitsRow) box.appendChild(L.unitsRow(shown, { fmt: invUnits, wide: 10, square: 14 }));
+    else box.appendChild(txt("inv-today-words", shown.map((c) => (c.carrier || "carrier not read yet") + " " + invUnits(c.units)).join(" \u00b7 ")));
+    if (more) box.appendChild(txt("inv-today-more", more));
+  };
+  paint("invHouseToday", d && d.house);
+  paint("invPrepToday", d && d.prep);
+  const t = document.getElementById("invTransitToday");
+  if (t) {
+    const u = d && d.known !== false ? Number(d.noDestination) || 0 : 0;
+    t.hidden = !(u > 0.0005);
+    t.textContent = u > 0.0005 ? invUnits(u) + " arriving today, destination unknown" : "";
+  }
+}
+
 function renderInventory(inv) {
   // v4.74: rows now carry inputs (count, expiry, It arrived date) - never
   // rebuild under a finger that is typing (P-36's rule).
@@ -3156,6 +3196,7 @@ function renderInventory(inv) {
       : "Waiting for the laptop to send inventory (needs Shopper v4.49 on the laptop).";
     els.invHouse.textContent = els.invPrep.textContent = els.invTransit.textContent = "-";
     invPaintHelperTile(null); // B-2852
+    invPaintDueToday(null); // B-2879
     els.invArrivalsCount.textContent = els.invProductCount.textContent = "";
     renderInvBucket(null);
     return;
@@ -3168,6 +3209,7 @@ function renderInventory(inv) {
   els.invPrep.textContent = invUnits(inv.totals.prep);
   els.invTransit.textContent = invUnits(inv.totals.inTransit);
   invPaintHelperTile(inv); // B-2827 / B-2852: the Prep Helper tile - third, always shown, one badge per batch out
+  invPaintDueToday(inv); // B-2879
   renderInvBucket(inv);
 
   const a = inv.arrivals;

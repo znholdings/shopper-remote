@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.304">
+<html lang="en" data-build="v2.0.305">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -580,11 +580,11 @@
         <p id="invLiveSync" class="muted small"></p>
         <div class="inv-totals">
           <!-- B-465 (v4.50): each tile opens its products, largest first. -->
-          <div class="inv-total inv-house" data-bucket="house" role="button" tabindex="0" aria-pressed="false"><span class="t-label">House</span><b id="invHouse">-</b></div>
-          <div class="inv-total inv-prep" data-bucket="prep" role="button" tabindex="0" aria-pressed="false"><span class="t-label">Prep</span><b id="invPrep">-</b></div>
+          <div class="inv-total inv-house" data-bucket="house" role="button" tabindex="0" aria-pressed="false"><span class="t-label">House</span><b id="invHouse">-</b><span class="inv-today" id="invHouseToday"></span></div>
+          <div class="inv-total inv-prep" data-bucket="prep" role="button" tabindex="0" aria-pressed="false"><span class="t-label">Prep</span><b id="invPrep">-</b><span class="inv-today" id="invPrepToday"></span></div>
           <!-- B-2852 Part H: the Prep Helper tile is third (after Prep, before In transit) and always shows; one badge per batch out (number, day, units, its colour). -->
           <div class="inv-total inv-helper" id="invHelperTile" data-bucket="helper" role="button" tabindex="0" aria-pressed="false"><span class="t-label">Prep Helper</span><b id="invHelper">-</b><span class="inv-hsub" id="invHelperSub"></span><span class="inv-hbadges" id="invHelperBadges"></span></div>
-          <div class="inv-total inv-transit" data-bucket="transit" role="button" tabindex="0" aria-pressed="false"><span class="t-label">In transit</span><b id="invTransit">-</b></div>
+          <div class="inv-total inv-transit" data-bucket="transit" role="button" tabindex="0" aria-pressed="false"><span class="t-label">In transit</span><b id="invTransit">-</b><span class="inv-today" id="invTransitToday" hidden></span></div>
         </div>
         <!-- B-1309 (v2.0.78): one search for every list on this tab (remote/stock-search.js) - it was the Products filter. -->
         <div class="inv-search" role="search">

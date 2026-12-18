@@ -135,5 +135,42 @@ const PATHS = {
     return box;
   }
 
-  self.ShopperCarrierLogos = { LOGOS, match, node, splitCarriers };
+  // B-2879: a row of "mini logo + units" for [{ carrier, units }] (today's units still arriving, per carrier). Returns a
+  // <span class="carrier-logos carrier-units"> of .carrier-one. Wide marks (viewBox width > 2 x height: FedEx, Walmart, DHL) are drawn
+  // `wide` px high, the others (UPS, Amazon, USPS, text badges) `square` px. A name with no logo ("not shipped yet", "" = carrier not
+  // read yet, anything unknown) is muted words. Every item has a title / aria-label such as "FedEx: 46 units". `fmt` formats the units.
+  function unitsRow(list, opts) {
+    const o = opts || {};
+    const fmt = typeof o.fmt === "function" ? o.fmt : (u) => String(Math.round((Number(u) || 0) * 1000) / 1000);
+    const wide = o.wide || 11, square = o.square || 16;
+    const doc = self.document;
+    const box = doc.createElement("span");
+    box.className = "carrier-logos carrier-units";
+    (Array.isArray(list) ? list : []).forEach((it) => {
+      if (!it) return;
+      const name = String(it.carrier == null ? "" : it.carrier);
+      const text = fmt(it.units);
+      const entry = match(name);
+      const label = entry ? entry.name : name === "" ? "carrier not read yet" : name;
+      const one = doc.createElement("span");
+      one.className = "carrier-one";
+      one.title = label + ": " + text + (text === "1" ? " unit" : " units");
+      one.setAttribute("aria-label", one.title);
+      if (entry) {
+        const vb = entry.viewBox ? entry.viewBox.split(" ").map(Number) : null;
+        one.appendChild(pill(entry, vb && vb[2] > 2 * vb[3] ? wide : square));
+        const n = doc.createElement("span");
+        n.className = "carrier-n";
+        n.textContent = text;
+        one.appendChild(n);
+      } else {
+        one.className += " muted";
+        one.textContent = label + " " + text;
+      }
+      box.appendChild(one);
+    });
+    return box;
+  }
+
+  self.ShopperCarrierLogos = { LOGOS, match, node, splitCarriers, unitsRow };
 })();
