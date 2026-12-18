@@ -60,7 +60,7 @@ const TARGETS = Object.freeze(["buylist", "buyqueue", "pipeline", "arrivals", "b
 // one a notification of type RPSB_HAND_NOTIFICATION_TYPE, right after the
 // notifications row; Mark done / Dismiss on each (laptop and phone).
 // B-1774 / B-1768 (v2.0.133): "owed" and "shipment" are gone - Needed today is on the Spent tile; the RP/SB prompts are inside "waiting on your answer" (needsWaitingTotal).
-const DO_NEXT_ORDER = Object.freeze(["urgent", "rpsbHand", "health", "needsYou", "belowMin", "pricingErrors", "voc", "arrivals", "batchOffer", "runReviews", "fba", "aged", "repricingOff", "stranded", "checks", "cogs", "taxDates", "tax1099", "ownerDraw"]);
+const DO_NEXT_ORDER = Object.freeze(["urgent", "rpsbHand", "health", "needsYou", "belowMin", "pricingErrors", "trouble", "voc", "arrivals", "batchOffer", "runReviews", "fba", "aged", "repricingOff", "stranded", "checks", "cogs", "taxDates", "tax1099", "ownerDraw"]);
 const SHIPMENT_NOTIFICATION_TYPE = "shipment_prompt";
 const RPSB_HAND_NOTIFICATION_TYPE = "rpsb_hand"; // B-1310 (lib/rpsb-hand.js makes them)
 const COGS_NOTIFICATION_TYPE = "cogs_check"; // B-1362 made it a notification; B-1369 (v2.0.82) a row of its own - an old one is kept out of "urgent"
@@ -166,6 +166,7 @@ function topSeverity(list) {
 //   stranded          strandedGlance() (lib/stranded.js) - { known, units, skus, items? }
 //   pricingErrors     pricingGlance() (lib/pricing-errors.js) - { known, count, items } - B-862
 //   repricingOff      repricingOffGlance() (lib/repricing-off-check.js) - { count, unknown, items: [{ asin, title, qty }] } - B-2215 (v2.0.178)
+//   trouble           troubleGlance() (lib/asin-trouble.js) - { known, count, items: [{ asin, title, text }] } - B-2871
 //   voc               vocGlance() (lib/voc-health.js) - { known, bad, atRisk, badCount, atRiskCount, pcxBadCount, changes } - B-941
 //   accountHealth     healthGlance() (lib/account-health.js) - { known, rating, status, total, alerts: [{ text }] } - B-1101
 //   agedInventory     agedGlance() (lib/aged-inventory.js) - { known, paying, soon, items: [{ asin, title, level, units, fee }] } - B-1125
@@ -318,6 +319,24 @@ function buildDoNext(input = {}) {
       lines: roItems.map((it) => ({ asin: String(it.asin || ""), title: String(it.title || ""), text: it.stage || `${plural(num(it.qty) || 0, "unit")} in stock` })), // B-2702: the stage ("inbound 24")
       go: { label: "Pricing", target: "belowmin" },
       count: roCount,
+    });
+  }
+
+  // B-2871: the complaint early warning - listings the buy list shows RED (complaint refunds, one buyer several times, the complaint
+  // count, an Amazon case). ONE row; the lines are the listings with their reason. Opens the buy list.
+  const tg = input.trouble || null;
+  const tItems = tg && tg.known && Array.isArray(tg.items) ? tg.items.filter(Boolean) : [];
+  const tCount = tg && tg.known ? Math.max(Math.floor(num(tg.count) || 0), tItems.length) : 0;
+  if (tCount > 0) {
+    add({
+      id: "trouble",
+      severity: "high",
+      title: `${plural(tCount, "listing")} with a complaint problem`,
+      short: `${plural(tCount, "listing")} with a complaint problem`,
+      detail: linesDetail(tItems.map((x) => `${x.asin} ${x.text || ""}`.trim()), tCount, "the buy list") + ". The buy list shows them red and asks twice before a restock.",
+      lines: tItems.map((x) => ({ asin: String(x.asin || ""), title: String(x.title || ""), text: String(x.text || "") })),
+      go: { label: "Buy list", target: "buylist" },
+      count: tCount,
     });
   }
 
@@ -1053,6 +1072,7 @@ const DAILY_STEP_LABELS = Object.freeze({
   fba: "FBA alerts",
   aged: "Aged inventory",
   repricingOff: "Repricing off", // B-2215 (v2.0.178)
+  trouble: "Complaint problems", // B-2871
   stranded: "Stranded inventory",
   cogs: "COGS check", // B-1369 (v2.0.82)
   checks: "Background checks",
@@ -1572,6 +1592,7 @@ const BY_ID = {
   listingIssues: "Fix listings",
   arrivals: "Open Pipeline", overdueOrder: "Open Pipeline",
   voc: "Open Voice of the Customer",
+  trouble: "Open Buy list", // B-2871
   runReviews: "Open Old run reviews",
   fba: "Open Inventory Analysis", stranded: "Open Inventory Analysis",
   checks: "Open Activity",
@@ -1803,6 +1824,9 @@ function detailRowsFor(row, input = {}) {
       break;
     }
     case "voc": out = vocRows(input); break;
+    case "trouble": // B-2871: the listings the buy list shows red, each with its reason
+      out = ((input.trouble && input.trouble.items) || []).filter(Boolean).map((it) => line({ asin: it.asin, title: it.title, figures: [], reason: it.text || "Complaint problem" }));
+      break;
     case "belowMin":
       out = (Array.isArray(input.belowMinItems) ? input.belowMinItems : []).filter(Boolean).map((it) => {
         const bb = num(it.bb), min = num(it.min);
@@ -1923,6 +1947,7 @@ function detailFooterFor(row, input = {}) {
     case "repricingOff": // B-2732: with auto turn-on, a row carries the reason Shopper left it off; no reason on any row = auto is off (the old words)
       return ((input.repricingOff && input.repricingOff.items) || []).some((it) => it && it.why) ? "Shopper turns repricing back on by itself; these were skipped or refused - turn on in Seller Snap." : "Shopper changed nothing - turn repricing back on in Seller Snap.";
     case "cogs": return "Nothing changes until you say Yes on the Pricing page (COGS check tab).";
+    case "trouble": return "The buy list shows these red and asks twice before a restock."; // B-2871
     case "voc": {
       const pcx = num((input.voc || {}).pcxBadCount);
       return pcx ? `Its PCX grade puts ${pcx} at Poor / Very poor - not alerted on.` : "";
@@ -2505,7 +2530,7 @@ const TYPE_GROUP = Object.freeze({
   needsYou: "inventory", overdueOrder: "inventory", arrivals: "inventory", batchOffer: "inventory", shipment: "inventory",
   belowMin: "money", pricingErrors: "money", repricingOff: "money", cogs: "money", listingIssue: "money", aged: "money",
   // B-2690: "analysis" = the FBA-alert count; shown on the Inventory button (sidenav badge key).
-  fba: "analysis", stranded: "analysis", voc: "analysis", health: "analysis",
+  fba: "analysis", stranded: "analysis", voc: "analysis", health: "analysis", trouble: "analysis", // B-2871: trouble = listings with a complaint problem
   booksNeeds: "money", bankLow: "money", taxDates: "money", tax1099: "money", ownerDraw: "money",
 });
 // Rows whose count is UNITS (the item's own count adds up).
@@ -2783,6 +2808,7 @@ const NOUN = Object.freeze({
   belowMin: ["listing below your Seller Snap min", "listings below your Seller Snap min"],
   pricingErrors: ["listing deactivated for a pricing error", "listings deactivated for a pricing error"],
   voc: ["listing with a Voice of the Customer problem", "listings with a Voice of the Customer problem"],
+  trouble: ["listing with a complaint problem", "listings with a complaint problem"], // B-2871
   aged: ["unit paying (or about to pay) the aged-inventory fee", "units paying (or about to pay) the aged-inventory fee"],
   stranded: ["unit stranded at Amazon", "units stranded at Amazon"],
   repricingOff: ["listing with stock and Seller Snap repricing off", "listings with stock and Seller Snap repricing off"], // B-2702
@@ -3042,7 +3068,7 @@ const DO_NEXT_AREAS = Object.freeze({
 const ID_AREA = Object.freeze({
   rpsbHand: "buying", runReviews: "buying",
   needsYou: "inventory", arrivals: "inventory", overdueOrder: "inventory", batchOffer: "inventory", fba: "inventory", stranded: "inventory",
-  health: "account", voc: "account", pricing: "account", belowMin: "account", pricingErrors: "account", aged: "account", repricingOff: "account", cogs: "account",
+  health: "account", voc: "account", trouble: "account", pricing: "account", belowMin: "account", pricingErrors: "account", aged: "account", repricingOff: "account", cogs: "account",
   taxDates: "books", tax1099: "books", ownerDraw: "books",
   checks: "shopper",
   urgent: "alerts",
@@ -3058,7 +3084,7 @@ const NOTIF_TARGET_AREA = Object.freeze({
 const ID_ICON = Object.freeze({
   health: "alert", needsYou: "help",
   pricing: "tag", belowMin: "tag", pricingErrors: "tag", aged: "tag", repricingOff: "tag", cogs: "tag",
-  voc: "help", arrivals: "truck", overdueOrder: "truck", batchOffer: "box", fba: "box", stranded: "box",
+  voc: "help", trouble: "alert", arrivals: "truck", overdueOrder: "truck", batchOffer: "box", fba: "box", stranded: "box",
   runReviews: "log", rpsbHand: "list", checks: "refresh",
   taxDates: "book", tax1099: "book", ownerDraw: "book",
 });

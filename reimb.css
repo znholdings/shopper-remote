@@ -101,3 +101,13 @@
 .rb-lk-fold-w { margin: 0; overflow-wrap: anywhere; }
 .rb-lk-more > summary { cursor: pointer; font-weight: 600; }
 .rb-lk-more[open] > summary { margin-bottom: 8px; }
+/* B-2836: File by hand - a kind Shopper does not file */
+.rb-hand { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; padding: 8px; border: 1px solid var(--s-line); border-left: 4px solid var(--s-blue); border-radius: var(--s-r, 8px); background: var(--s-surface); min-width: 0; }
+.rb-hand p { margin: 0; overflow-wrap: anywhere; }
+.rb-hand-h { font-weight: 700; }
+.rb-hand-words { font-weight: 600; }
+.rb-hand-link { text-decoration: none; display: inline-flex; align-items: center; }
+.rb-hand-warn { color: var(--s-red-ink); font-weight: 600; }
+.rb-hand-idv { font-family: ui-monospace, Menlo, monospace; letter-spacing: .02em; overflow-wrap: anywhere; }
+.rb-hand-case { width: 9.5em; min-width: 0; font: inherit; font-variant-numeric: tabular-nums; }
+.rb-copy-tmp { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; }

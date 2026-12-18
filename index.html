@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.303">
+<html lang="en" data-build="v2.0.304">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -224,6 +224,7 @@
   <link rel="stylesheet" href="helper.css" /><!-- B-2827: Inventory > Prep helper -->
   <link rel="stylesheet" href="helper-send.css" /><!-- B-2852: the Pipeline's Prep Helper tile, House ticks and the send sheet -->
   <link rel="stylesheet" href="asin-scorecard.css" /><!-- B-2701: Money > ASIN Scorecard -->
+  <link rel="stylesheet" href="asin-trouble.css" /><!-- B-2871: the complaint early warning -->
   <link rel="stylesheet" href="phone-polish.css" /><!-- B-2713/B-2716: the phone's executive polish layer -->
   <link rel="stylesheet" href="chart-polish.css" /><!-- B-2713/B-2714: chart polish (content merged by the lead) -->
   <link rel="stylesheet" href="v2-tokens.css" /><!-- B-2796 (V2 Stage 1) = lib/v2-tokens.css (byte copy); everything V2 is under :root[data-v2] -->
@@ -968,6 +969,7 @@
   <!-- B-2701: asin-scorecard-lib.js is GENERATED from lib/asin-scorecard.js + lib/donut-svg.js (test/_asin-scorecard-bundle.mjs); the Money > ASIN Scorecard pane. -->
   <script src="asin-scorecard-lib.js"></script>
   <script src="asin-scorecard-view.js"></script>
+  <script src="asin-trouble-view.js"></script><!-- B-2871: the complaint early warning on the buy list (red card, second tap) -->
   <script src="helper-lib.js"></script><!-- B-2827: GENERATED from lib/helper-page-model.js + lib/helper-sheet-dom.js (test/_helper-bundle.mjs) -->
   <script src="helper-view.js"></script><!-- B-2827: Inventory > Prep helper -->
   <script src="helper-send-view.js"></script><!-- B-2852: the Pipeline's Send to Prep Helper list (ticked House rows), phone form -->

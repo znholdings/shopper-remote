@@ -102,9 +102,15 @@ function pushActionFor(row) {
     return act("voc", "voc:" + m[1], kind === "new-poor" || kind === "worse" || kind === "ncx-rose" || kind === "hrra-risk", "Open Voice of the Customer", "voc", { asin: m[1] });
   }
 
+  // B-2871: the complaint early warning - a listing turned red / Amazon opened a case / the first fill's summary. All need him; the buy list shows them red.
+  if ((m = /^shopper-trouble-(?:red-([A-Z0-9]{10})|case-(\d+)|first)\b/.exec(tag)) || /^shopper-trouble-/.test(tag)) {
+    const a = (m && m[1]) || (/\b(B0[A-Z0-9]{8})\b/.exec(title) || [])[1] || "";
+    return act("trouble", "trouble:" + ((m && (m[1] || m[2])) || "summary"), true, "Open buy list", "buylist", { asin: a });
+  }
+
   if (tag === "shopper-account-health") return act("health", "health", true, "Open Account Health", "health");
 
-  if (/^reimb-(case|file|cost|sc-payout|recon|look)$/.test(tag)) {
+  if (/^reimb-(case|file|cost|sc-payout|recon|look|defects|defects-open)$/.test(tag)) { // B-2836: + the portal read (a stop) and "Amazon shows units open to claim"
     // two known good-news titles; every other reimbursement push ("Couldn't ...", "... stopped", "Check ...", "needs you", "rejected") needs him
     const fine = /^Reimbursement claim filed$/i.test(title) || /^Amazon's costs updated$/i.test(title);
     const ref = /^reimb-(case|file)$/.test(tag) ? claimRef(body) : "";

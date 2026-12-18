@@ -4,6 +4,7 @@
 // reimbRunNow (no payload) and reimbNotClaim ({ id, reason }). B-2749: + the switch "File claims automatically" (writes the shared Settings row and tells Main:
 // reimbFileToggle { on }), "File now" on a ready claim (asks once more: reimbFileNow { id }) and "Test form" (read-only: reimbFileTest { id }). Main files - after
 // the pre-file gate and the caps; the phone never touches Amazon. The filing line comes on the payload (reimb.file). textContent only.
+// B-2836: a kind Shopper does not file has no File now or form buttons - its open card shows "File by hand" and sends reimbHandFiled { id, caseId } ("Mark filed").
 (function (root) {
   "use strict";
   var P = root.ShopperPhonePages;
@@ -11,7 +12,7 @@
   var pane = doc.getElementById("reimbPane");
   if (!P || !pane) return;
   var U = P.ui;
-  try { if (typeof REMOTE_LABELS !== "undefined") { REMOTE_LABELS.reimbRunNow = "Run the reimbursement finder"; REMOTE_LABELS.reimbNotClaim = "Mark a reimbursement Not a claim"; REMOTE_LABELS.reimbArrived = "All of an order arrived"; REMOTE_LABELS.reimbCasesCheck = "Check the reimbursement cases"; REMOTE_LABELS.reimbFileNow = "File a reimbursement claim"; REMOTE_LABELS.reimbFileTest = "Test the reimbursement claim form"; REMOTE_LABELS.reimbFileToggle = "File reimbursement claims automatically on / off"; REMOTE_LABELS.reimbGetReceipts = "Get the reimbursement receipts"; } } catch (e) { /* labels are cosmetic */ }
+  try { if (typeof REMOTE_LABELS !== "undefined") { REMOTE_LABELS.reimbRunNow = "Run the reimbursement finder"; REMOTE_LABELS.reimbNotClaim = "Mark a reimbursement Not a claim"; REMOTE_LABELS.reimbArrived = "All of an order arrived"; REMOTE_LABELS.reimbCasesCheck = "Check the reimbursement cases"; REMOTE_LABELS.reimbFileNow = "File a reimbursement claim"; REMOTE_LABELS.reimbFileTest = "Test the reimbursement claim form"; REMOTE_LABELS.reimbFileToggle = "File reimbursement claims automatically on / off"; REMOTE_LABELS.reimbGetReceipts = "Get the reimbursement receipts"; REMOTE_LABELS.reimbHandFiled = "Mark a reimbursement claim filed by hand"; } } catch (e) { /* labels are cosmetic */ }
 
   var SECTIONS = [["ready", "Ready to file"], ["needs_evidence", "Needs evidence"], ["paperwork_needed", "Paperwork to collect"], ["waiting", "Waiting for the window"], ["filed", "Filed"], ["paid", "Paid"], ["denied", "Denied / missed the deadline"], ["skipped_no_paperwork", "Skipped - no paperwork (under $50)"], ["skipped_small", "Too small to file (under $5)"], ["dismissed", "Not a claim"]];
   var FOLD_KEY = { ready: "ready", needs_evidence: "needs", paperwork_needed: "paperwork", skipped_no_paperwork: "skipped", skipped_small: "small", waiting: "waiting", filed: "filed", paid: "paid", denied: "denied", dismissed: "dismissed" };
@@ -129,7 +130,7 @@
       });
     }
     top.appendChild(chips);
-    if (r.status === "ready" && r.fileable === false) top.appendChild(el("span", "rb-nofile muted small", "Shopper doesn't file this kind yet - Test form or file by hand")); // B-2769
+    if ((r.status === "ready" || r.status === "needs_evidence") && r.fileable === false && !r.lapsed) top.appendChild(el("span", "rb-nofile muted small", handWords())); // B-2769; B-2836: Zach files it by hand (the open card shows how)
     if (r.note && (r.status === "ready" || r.status === "needs_evidence" || r.status === "skipped_small")) top.appendChild(el("span", "rb-kindnote muted small", r.note)); // B-2769
     var cs = r.case; // B-2750: Amazon's last reply + what Shopper did, one line each, under the title
     if (cs) {
@@ -156,6 +157,7 @@
       paperworkLines(d, r); // B-2758
       proofLines(d, r);
       arriveRow(d, r); // B-2854
+      handBlock(d, r); // B-2836
       fileRow(d, r); // B-2749
       if (r.status === "ready" || r.status === "needs_evidence" || r.status === "waiting" || r.status === "paperwork_needed" || r.status === "skipped_no_paperwork" || r.status === "skipped_small") {
         var sel = el("select", "rb-reason-pick");
@@ -215,20 +217,18 @@
   function fileOn() { var f = data && data.file; if (want != null && Date.now() - wantAt < 120000) return want; return !!(f && f.on === true); } // B-2854 review: not known = off
   function fileRow(d, r) {
     if (r.status !== "ready" && r.status !== "needs_evidence") return;
+    if (r.fileable === false) return; // B-2836: a kind Shopper does not file - no File now or form buttons (handBlock shows how to file it by hand)
     var row = el("div", "rb-actions rb-file-row");
     if (r.status === "ready") {
-      var nofile = r.fileable === false; // B-2769: no measured filing path - the button is the Test form path
-      var fb = el("button", "primary-btn mini-btn rb-file-now", nofile ? "Open form" : "File now");
+      var fb = el("button", "primary-btn mini-btn rb-file-now", "File now");
       fb.type = "button";
-      fb.disabled = !nofile && !fileOn();
-      if (!nofile && !fileOn()) fb.title = "Turn on File claims automatically first";
+      fb.disabled = !fileOn();
+      if (!fileOn()) fb.title = "Turn on File claims automatically first";
       fb.addEventListener("click", function () {
-        if (nofile) { U.send("reimbFileTest", { id: r.id }, fb).then(function (res) { U.say(res, "Sent - Main opens the form, reads it and files nothing."); }); return; }
         U.confirmSend("File this claim with Amazon now? Main checks everything again first.", "reimbFileNow", { id: r.id }, fb, "Sent - Main files it after every check. You get a push if it stops.");
       });
       row.appendChild(fb);
     }
-    if (r.status === "ready" && r.fileable === false) { d.appendChild(row); return; }
     var tb = el("button", "mini-btn rb-file-test", "Test form");
     tb.type = "button";
     tb.addEventListener("click", function () {
@@ -236,6 +236,72 @@
     });
     row.appendChild(tb);
     d.appendChild(row);
+  }
+  // ---- B-2836: File by hand - a kind Shopper does not file. The measured tool, the ID it asks for, the proof packet (downloaded on the main computer) and "Mark filed"
+  // (reimbHandFiled { id, caseId } - the case ID now or later). Main notes it and follows the case; Shopper never writes on that case. Nothing here goes to Amazon.
+  var HAND_WORDS = "Shopper does not file this kind. You file it; Shopper follows the case.";
+  function handWords() { return (data && data.hand && data.hand.words) || HAND_WORDS; }
+  function copyId(text, btn) {
+    function said(ok) { btn.textContent = ok ? "Copied" : "Select it and copy"; setTimeout(function () { btn.textContent = "Copy"; }, 1600); }
+    function fallback() {
+      var ok = false;
+      try { var ta = el("textarea", "rb-copy-tmp"); ta.value = text; ta.setAttribute("readonly", ""); doc.body.appendChild(ta); ta.select(); ok = doc.execCommand("copy"); ta.remove(); } catch (e) { ok = false; }
+      said(ok);
+    }
+    try { if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) { root.navigator.clipboard.writeText(text).then(function () { said(true); }, fallback); return; } } catch (e) { /* the fallback below */ }
+    fallback();
+  }
+  function handBlock(d, r) {
+    if (r.fileable !== false) return;
+    var open = (r.status === "ready" || r.status === "needs_evidence") && !r.lapsed;
+    var later = r.status === "filed" && r.handFiled === true && !r.caseId; // filed by hand, the case ID comes now
+    if (!open && !later) return;
+    var H = (data && data.hand) || {};
+    var path = (H.paths || {})[r.kind] || null;
+    var box = el("div", "rb-hand");
+    box.setAttribute("data-hand", r.kind);
+    box.appendChild(el("p", "rb-hand-h", "File by hand"));
+    if (open) {
+      box.appendChild(el("p", "small rb-hand-words", handWords()));
+      if (r.condUnknown) box.appendChild(el("p", "small rb-missing rb-hand-cond", H.cond || "First check Item condition on the portal row - no dispute for an unsellable unit"));
+      if (r.portal) box.appendChild(el("p", "muted small rb-hand-portal", "Amazon's portal shows " + r.portal.eligible + " unit" + (r.portal.eligible === 1 ? "" : "s") + " open to claim for this product" + (r.portal.at ? " (read " + when(r.portal.at) + ")" : "") + "."));
+      if (path) {
+        var lp = el("div", "rb-actions rb-hand-tool");
+        var a = el("a", "mini-btn rb-hand-link", path.link);
+        a.href = path.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+        lp.appendChild(a);
+        if (path.warn) lp.appendChild(el("span", "small rb-hand-warn", path.warn));
+        box.appendChild(lp);
+      }
+      if (r.handId) {
+        var ip = el("div", "rb-actions rb-hand-id");
+        ip.appendChild(el("span", "small", ((path && path.idLabel) || "ID") + ":"));
+        ip.appendChild(el("b", "rb-hand-idv", r.handId));
+        var cb = el("button", "mini-btn rb-hand-copy", "Copy");
+        cb.type = "button";
+        cb.addEventListener("click", function () { copyId(r.handId, cb); });
+        ip.appendChild(cb);
+        box.appendChild(ip);
+      }
+      box.appendChild(el("p", "small rb-hand-packet", (H.packet || "Attach the proof packet") + (r.packet && r.packet.pages ? " (" + r.packet.pages + " page" + (r.packet.pages === 1 ? "" : "s") + ")" : "") + " - " + (r.packet ? "download it on the main computer (Money > Reimbursements > Open pack > Download packet)." : "none built yet (it is built once the receipts are saved).")));
+    } else box.appendChild(el("p", "small rb-hand-words", "Filed by hand - add the case ID when Amazon gives one. Shopper follows the case and never writes on it."));
+    var mp = el("div", "rb-actions rb-hand-mark");
+    var inp = el("input", "rb-hand-case");
+    inp.type = "text"; inp.inputMode = "numeric"; inp.autocomplete = "off"; inp.maxLength = 12; inp.placeholder = "Case ID";
+    inp.setAttribute("aria-label", "Amazon's case ID (9 to 12 digits)");
+    var mb = el("button", "primary-btn mini-btn rb-hand-filed", open ? "Mark filed" : "Save case ID");
+    mb.type = "button";
+    var msg = el("p", "muted small rb-hand-msg", open ? "No case ID yet? Leave it empty and add it later." : "");
+    mb.addEventListener("click", function () {
+      var v = String(inp.value || "").trim();
+      if (v && !/^\d{9,12}$/.test(v)) { msg.className = "small rb-missing rb-hand-msg"; msg.textContent = "A case ID is 9 to 12 digits - nothing saved."; return; }
+      if (!open && !v) { msg.className = "small rb-missing rb-hand-msg"; msg.textContent = "Type the case ID - nothing saved."; return; }
+      U.send("reimbHandFiled", { id: r.id, caseId: v }, mb).then(function (res) { U.say(res, "Sent - Main marks it filed by hand. Shopper follows the case and never writes on it."); });
+    });
+    mp.appendChild(inp); mp.appendChild(mb);
+    box.appendChild(mp);
+    box.appendChild(msg);
+    d.appendChild(box);
   }
   async function setFile(on, box) {
     want = on; wantAt = Date.now();
@@ -345,8 +411,9 @@
     }
     Object.keys(data.sources || {}).forEach(function (k) {
       var s = data.sources[k];
-      if (s && s.error && s.stale && s.stale.at) pane.appendChild(el("p", "rb-source-err small", k + ": Amazon could not build the report - using the copy from " + new Date(s.stale.at).toLocaleDateString() + "; Run now tries again")); // B-2770
-      else if (s && s.error) pane.appendChild(el("p", "rb-source-err small", "Could not read " + k + ": " + s.error + (s.fix ? " Fix: " + s.fix : "")));
+      var label = k === "defects" ? "Amazon's reimbursement page" : k; // B-2836 review: plain words for the portal read
+      if (s && s.error && s.stale && s.stale.at) pane.appendChild(el("p", "rb-source-err small", label + ": Amazon could not build the report - using the copy from " + new Date(s.stale.at).toLocaleDateString() + "; Run now tries again")); // B-2770
+      else if (s && s.error) pane.appendChild(el("p", "rb-source-err small", "Could not read " + label + ": " + s.error + (s.fix ? " Fix: " + s.fix : "")));
     });
     pane.appendChild(band(data.band));
     pane.appendChild(chart(data.chart || []));

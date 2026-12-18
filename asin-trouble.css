@@ -1,0 +1,10 @@
+/* remote/asin-trouble.css - B-2871: the complaint early warning on the phone's buy list. Tokens only. */
+.atr-chip { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid transparent; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; margin-left: 6px; }
+.atr-chip.atr-red { background: var(--s-red); color: var(--s-n0); border-color: var(--s-red); }
+.atr-chip.atr-amber { background: var(--s-yellow-soft); color: var(--s-yellow-ink); border-color: var(--s-yellow); }
+/* red = the whole card tinted (it wins over the approved green and the amber concern tint) */
+#buylistItems .line.atr-card-red, :root[data-theme="retro"] #buylistItems .line.atr-card-red { background: var(--s-red-soft) !important; border-color: var(--s-red); box-shadow: inset 5px 0 0 0 var(--s-red); }
+.atr-line { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--s-red-ink); overflow-wrap: anywhere; }
+.atr-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--hairline); background: var(--s-n1); font-size: 13px; color: var(--text-muted); }
+.atr-bar.atr-bar-red { background: var(--s-red-soft); border-color: var(--s-red); color: var(--s-red-ink); font-weight: 700; }
+.atr-bar-btn { margin-left: auto; }

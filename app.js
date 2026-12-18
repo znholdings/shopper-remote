@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.303";
+const APP_BUILD = "v2.0.304";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -988,6 +988,7 @@ let blSheetAsin = null;
 let lastRenderedLinesFp;
 let lastRenderedBuylistFp;
 let lastScorecardAt = 0; // B-2701
+let lastTroubleAt = 0; // B-2871
 
 // P-61 (v2.98): the line cards printed the raw status enum -
 // "confirmed_bought", "needs_cap_approval", "skipped_manual_retailer".
@@ -1624,6 +1625,7 @@ function sweepPendingLines() {
 }
 
 async function buylistAction(asin, action, extra = {}) {
+  if ((action === "approve" || action === "conditional") && self.ShopperAsinTroubleView && !(await self.ShopperAsinTroubleView.confirm(asin, lastPayload))) return; // B-2871: a red line asks twice ("Restock anyway")
   const PL = globalThis.ShopperPendingLines;
   let entry = null;
   let title = "";
@@ -1931,6 +1933,7 @@ function renderBuylist(bl) {
     lastRenderedBuylistFp = undefined;
     return;
   }
+  { const tv = self.ShopperAsinTroubleView; const at = tv ? tv.atOf(lastPayload) : 0; if (at !== lastTroubleAt) { lastTroubleAt = at; lastRenderedBuylistFp = undefined; } if (tv) tv.bar(els.buylistItems, lastPayload, (n) => sendCommand(n), (t) => toast(t)); } // B-2871: a new complaint verdict forces one redraw; the bar above the cards
   { const sc = scorecardOf(); const at = sc ? sc.at : 0; if (at !== lastScorecardAt) { lastScorecardAt = at; lastRenderedBuylistFp = undefined; } } // B-2701: the card's Top / Bottom pill follows the scorecard's own time (a new scorecard forces one redraw)
   const fp = JSON.stringify(bl);
   if (fp === lastRenderedBuylistFp) return;
@@ -2132,6 +2135,7 @@ function buylistCard(i) {
     const top = headText.querySelector(".l-top");
     if (sb && top) top.insertBefore(sb, top.querySelector(".l-status, .bl-ok-badge"));
   }
+  if (self.ShopperAsinTroubleView) self.ShopperAsinTroubleView.decorate(row, headText, i.asin, lastPayload); // B-2871: red card + reason line, amber chip
   head.appendChild(headText);
   row.appendChild(head);
 
@@ -2575,8 +2579,10 @@ els.abortBtn.addEventListener("click", async () => {
 els.approveAllBtn.textContent = "Approve Adjusted";
 els.approveAllBtn.addEventListener("click", async () => {
   const items = (lastPayload && lastPayload.buylist && lastPayload.buylist.items) || [];
-  const inList = items.filter((i) => i.section !== "offbeat" && !i.decision && !i.pastGoal && Number(i.adjustedQty) > 0);
-  if (!inList.length) { toast("Nothing in this list has an adjusted quantity - generate a new list first."); return; }
+  const redOut = self.ShopperAsinTroubleView ? self.ShopperAsinTroubleView.keep(items.filter((i) => i.section !== "offbeat" && !i.decision && !i.pastGoal && Number(i.adjustedQty) > 0), lastPayload) : null; // B-2871: red lines stay out
+  const inList = redOut ? redOut.keep : items.filter((i) => i.section !== "offbeat" && !i.decision && !i.pastGoal && Number(i.adjustedQty) > 0);
+  const redWords = redOut && redOut.words ? ` ${redOut.words}.` : "";
+  if (!inList.length) { toast(redWords ? `Nothing approved:${redWords}` : "Nothing in this list has an adjusted quantity - generate a new list first."); return; }
   const n = inList.length;
   const costed = inList.every((i) => i.unitCost != null);
   const dollars = inList.reduce((sum, i) => sum + (Number(i.adjustedQty) > 0 && i.unitCost != null ? i.adjustedQty * i.unitCost : 0), 0);
@@ -2584,9 +2590,9 @@ els.approveAllBtn.addEventListener("click", async () => {
   const goal = Number(bl.listGoal) || Number(lastPayload && lastPayload.day && lastPayload.day.neededToday) || 0;
   const mult = Number(bl.adjustedMultiple) || 3;
   const goalText = goal > 0 ? ` ${money(goal)}` : "";
-  const msg = costed ? `Approve ${n} line${n === 1 ? "" : "s"}, ${money(dollars)} total (${mult}\u00d7 today's goal${goalText})?` : `Approve ${n} line${n === 1 ? "" : "s"} in the adjusted list?`;
+  const msg = (costed ? `Approve ${n} line${n === 1 ? "" : "s"}, ${money(dollars)} total (${mult}\u00d7 today's goal${goalText})?` : `Approve ${n} line${n === 1 ? "" : "s"} in the adjusted list?`) + redWords;
   // B-2203: the count and dollars in the question are re-read after Yes - a list that changed while it was open is not approved on the old numbers.
-  const approveSig = () => { const its = ((lastPayload && lastPayload.buylist && lastPayload.buylist.items) || []).filter((i) => i.section !== "offbeat" && !i.decision && !i.pastGoal && Number(i.adjustedQty) > 0); return [its.length, its.reduce((t, i) => t + Number(i.adjustedQty) * (i.unitCost != null ? Number(i.unitCost) : 0), 0)]; };
+  const approveSig = () => { const its = ((lastPayload && lastPayload.buylist && lastPayload.buylist.items) || []).filter((i) => i.section !== "offbeat" && !i.decision && !i.pastGoal && Number(i.adjustedQty) > 0 && !(self.ShopperAsinTroubleView && self.ShopperAsinTroubleView.isRed(i.asin, lastPayload))); return [its.length, its.reduce((t, i) => t + Number(i.adjustedQty) * (i.unitCost != null ? Number(i.unitCost) : 0), 0)]; };
   if (!(await inPageConfirmStill(els.approveAllBtn, msg, approveSig, null, movedToast))) return;
   sendCommand("buylistApproveAll");
 });
@@ -4387,6 +4393,7 @@ function renderDashboard(d, p) {
     agedInventory: ex.agedInventory || null,
     // B-1257 (v2.0.73): the Min tab's listings - The Daily's "new since your last review".
     belowMinItems: p && p.belowMin && Array.isArray(p.belowMin.rows) ? p.belowMin.rows : null,
+    trouble: ex.trouble || null, // B-2871: listings with a complaint problem (red on the buy list)
     // B-1319 (v2.0.78): house arrivals for the open ScanPower batch (the laptop adds them).
     batchOffer: ex.batchOffer || null,
     // B-1369 (v2.0.82): the COGS check's own row.

@@ -49,6 +49,8 @@
     const n = parseInt(qty, 10);
     if (!Number.isFinite(n) || n < 1) { say("Enter a quantity of 1 or more.", true); return; }
     const body = { key: line.key, asin: line.asin, fromDay: line.day, choice, qty: n };
+    const TV = self.ShopperAsinTroubleView; // B-2871: a red line carried from a past night keeps its red - it asks twice here too (the laptop's carry-over does)
+    if (TV && !(await TV.confirm(line.asin, pl(), btn))) return;
     let r = await act("carryOverApply", body, { btn });
     if (r && !r.ok && r.result && r.result.needsOverride && await inPageConfirm(btn, "That is above the normal guard rail. Add " + n + " anyway?")) r = await act("carryOverApply", { ...body, override: true }, { btn });
     if (r && r.ok) say("Sent " + n + " of " + line.asin + " to today's list.");
@@ -124,14 +126,21 @@
     if (!pv.lines || !pv.lines.length) { say("Nothing left to finish.", true); return; }
     // B-2193 (v2.0.175): Finish REPLACES the buylist with yesterday's leftovers; today's list is set aside (Bring back puts it back).
     const money = pv.spend > 0 ? pv.spend : pv.cost;
-    finishAsk = { text: "Replace the buylist with " + pv.lines.length + " line(s) / " + pv.units + " unit(s)" + (money > 0 ? " (~$" + Math.round(money) + (Number(pv.costUnknown) > 0 ? " + " + Math.floor(Number(pv.costUnknown)) + " line" + (Math.floor(Number(pv.costUnknown)) === 1 ? "" : "s") + " with no price" : "") + ")" : "") + " left from " + pv.label + "?" + (pv.willSetAside ? " Today's list is set aside (Bring back today's list puts it back)." : ""), notes: [] };
+    // B-2871: red lines (complaint problem) are left out by the computer, never approved - the count leaves them out and says so (the laptop's words)
+    const TV = self.ShopperAsinTroubleView;
+    const red = TV ? pv.lines.filter((l) => TV.isRed(l.asin, pl())) : [];
+    const keep = pv.lines.filter((l) => red.indexOf(l) < 0);
+    const units = red.length ? keep.reduce((t, l) => t + (Number(l.qty) || 0), 0) : pv.units;
+    const rn = red.length;
+    const redWords = rn ? " " + rn + " red line" + (rn === 1 ? "" : "s") + " (complaint problem) stay" + (rn === 1 ? "s" : "") + " out - add " + (rn === 1 ? "it" : "each") + " from the carry-over list; it asks twice." : "";
+    finishAsk = { text: "Replace the buylist with " + keep.length + " line(s) / " + units + " unit(s)" + (money > 0 && !rn ? " (~$" + Math.round(money) + (Number(pv.costUnknown) > 0 ? " + " + Math.floor(Number(pv.costUnknown)) + " line" + (Math.floor(Number(pv.costUnknown)) === 1 ? "" : "s") + " with no price" : "") + ")" : "") + " left from " + pv.label + "?" + (pv.willSetAside ? " Today's list is set aside (Bring back today's list puts it back)." : "") + redWords, notes: [] };
     drawn = ""; draw();
   }
   async function finishGo(b) {
     finishAsk = null;
     const r = await act("carryOverFinish", {}, { btn: b });
     drawn = ""; draw();
-    if (r && r.ok && r.result) say("Buylist is now " + r.result.added + " \u00b7 " + r.result.units + " unit(s)" + (r.result.skipped && r.result.skipped.length ? " \u00b7 skipped " + r.result.skipped.length : "") + ".");
+    if (r && r.ok && r.result) say("Buylist is now " + r.result.added + " \u00b7 " + r.result.units + " unit(s)" + (r.result.skipped && r.result.skipped.length ? " \u00b7 skipped " + r.result.skipped.length : "") + (r.result.redWords ? " \u00b7 " + r.result.redWords : "") + "."); // B-2871: the red lines left for you
   }
   let drawn = "";
   function draw() {
