@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.312";
+const APP_BUILD = "v2.0.313";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -1698,6 +1698,12 @@ function buylistSetHazmat(asin, on) {
 // pre-selects a destructive default, and never times anything out - the
 // filler prompt's own 5-minute clock lives in the laptop's buy loop.
 function renderPrompt(prompt) {
+  // B-2892: the question kept over a restart closes at the end of its buying day (the same rule as the laptop's card, remote/run-lib.js)
+  if (prompt && prompt.kind === "cutQuestion" && prompt.cutQuestion) {
+    const RL = self.ShopperRunLib || null;
+    const live = RL && RL.cutQuestionLive ? RL.cutQuestionLive({ kind: "cutQuestion", at: prompt.cutQuestion.at, until: prompt.cutQuestion.until }, Date.now()) : !(Number(prompt.cutQuestion.until) > 0) || Date.now() < Number(prompt.cutQuestion.until);
+    if (!live) prompt = null;
+  }
   if (!prompt) { els.promptCard.hidden = true; return; }
   // B-1137 (v2.0.60): the pack-rank editor stays as Zach left it while the same question is open.
   if (prompt.packRank && window.ShopperPackRankPhone && window.ShopperPackRankPhone.isOpen(els.promptFields, prompt.packRank)) return;
@@ -1752,6 +1758,8 @@ function renderPrompt(prompt) {
 
   // B-2653: an order-approval answer names the question it was drawn for (its askedAt) - the laptop refuses it for the line's next question.
   let getPayload = () => ({ asin: prompt.asin, lineId: prompt.lineId, ...(prompt.kind === "orderApproval" && Number(prompt.askedAt) > 0 ? { qAskedAt: prompt.askedAt } : {}) });
+  // B-2892: an answer names the stopped run and the question it answers - nothing else (the laptop refuses any other question's answer)
+  if (prompt.kind === "cutQuestion" && prompt.cutQuestion) getPayload = () => ({ queueId: prompt.cutQuestion.queueId, at: prompt.cutQuestion.at });
   let azaIn = null; // B-2395: the Amazon order-number box (set below when this is an Amazon question)
   let azaTotalIn = null; // B-2395: the optional "Total paid" box
   let azaErr = null; // B-2395: the box's error line
@@ -1846,7 +1854,7 @@ function renderPrompt(prompt) {
 
   for (const name of prompt.answers || []) {
     const b = document.createElement("button");
-    const destructive = name === "abort" || name === "skipSourceUrl" || name === "fillerSkip" || name === "multipackCancel" || name === "declineOrder" || name === "skipLine";
+    const destructive = name === "abort" || name === "skipSourceUrl" || name === "fillerSkip" || name === "multipackCancel" || name === "declineOrder" || name === "skipLine" || name === "cutSkip" || name === "cutAbort";
     b.className = destructive ? "secondary-btn" : "primary-btn";
     // B-774 (v2.0.9): a prompt may name its own answers ("Resume anyway",
     // "Skip failed buy") - the same words the laptop's buttons use.
@@ -1908,6 +1916,10 @@ const ANSWER_LABELS = {
   multipackCancel: "No, skip this buy",
   resume: "Resume (skip it)",
   abort: "Abort run",
+  // B-2892: the question kept over a restart (the card's own labels win)
+  cutApprove: "Approve and carry on",
+  cutSkip: "Skip the line",
+  cutAbort: "Abort",
 };
 
 // B-2107 (v2.0.162): the nightly buylist match line (same words as buylist-match.js matchLine; the phone has no import).
@@ -2736,7 +2748,7 @@ function reportParts(report) {
     const c = v[key];
     if (!c) continue;
     checks.push(
-      `${escapeHtml(c.label)}: ${c.checked} checked, ${c.matched} matched, ${c.fixed} fixed, ${c.stillWrong} still wrong`
+      `${escapeHtml(c.label)}: ${c.checked} checked, ${c.matched} matched${Number(c.shipped) > 0 ? ` (${Number(c.shipped)} lowered by shipments)` : ""}, ${c.fixed} fixed, ${c.stillWrong} still wrong` // B-2894
     );
   }
   if (pcv) {

@@ -54,9 +54,9 @@
       request: String(a.request || "").slice(0, 200),
       error: a.ok === false ? String(a.error || a.reason || "Ask Shopper failed.").slice(0, 300) : "",
       reply: String(typeof inner.reply === "string" ? inner.reply : typeof a.reply === "string" ? a.reply : "").slice(0, 1500),
-      plans: (Array.isArray(inner.plans) ? inner.plans : []).slice(0, 6).filter((p) => p && p.token).map((p) => ({ token: String(p.token), summary: String(p.summary || "A plan").slice(0, 300) })),
+      plans: (Array.isArray(inner.plans) ? inner.plans : []).slice(0, 6).filter((p) => p && p.token).map((p) => ({ token: String(p.token), summary: String(p.summary || "A plan").slice(0, 400) })), // B-2835: 400 as stored (a set part's card ends with its follow-up)
       choices: inner.choices && Array.isArray(inner.choices.options) ? inner.choices.options.slice(0, 8).map((o) => String((o && (o.title || o.asin)) || "").slice(0, 100)).filter(Boolean) : [],
-      last: a.last && typeof a.last === "object" ? { status: String(a.last.status || ""), message: String(a.last.message || "").slice(0, 300), question: a.last.question && typeof a.last.question === "object" ? { title: String(a.last.question.title || "").slice(0, 120), note: String(a.last.question.note || "").slice(0, 400), checkoutTotal: String(a.last.question.checkoutTotal || "").slice(0, 20), capText: String(a.last.question.capText || "").slice(0, 20), asin: String(a.last.question.asin || "").slice(0, 12), askedAt: Number(a.last.question.askedAt) || 0 } : null } : null,
+      last: a.last && typeof a.last === "object" ? { status: String(a.last.status || ""), message: String(a.last.message || "").slice(0, 400), question: a.last.question && typeof a.last.question === "object" ? { title: String(a.last.question.title || "").slice(0, 120), note: String(a.last.question.note || "").slice(0, 400), checkoutTotal: String(a.last.question.checkoutTotal || "").slice(0, 20), capText: String(a.last.question.capText || "").slice(0, 20), asin: String(a.last.question.asin || "").slice(0, 12), askedAt: Number(a.last.question.askedAt) || 0 } : null } : null,
     };
   }
   function askCard(P) {

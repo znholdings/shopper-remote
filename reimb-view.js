@@ -20,6 +20,9 @@
   var data = null;
   var drawnKey = "";
   var openId = "";
+  var SORT = root.ShopperReimbSort; // B-2903: the Ready to file sort (remote/reimb-sort.js = lib/reimb-sort.js)
+  var readySort = SORT ? SORT.clean(null) : { by: "priority", dir: 1 }; // kept per phone in localStorage (Zach 12/20 Q11)
+  try { if (SORT) readySort = SORT.clean(JSON.parse(root.localStorage.getItem(SORT.KEY))); } catch (e) { /* Priority */ }
   var want = null, wantAt = 0; // B-2749: a switch tap just made wins over an older payload for 2 minutes
   var FILE_KEY = "shopperReimbFileAuto";
   var CASE_STATE = { filed: "Waiting for Amazon", amazon_replied: "Amazon replied", answered: "Answered - waiting for Amazon", paid: "Paid", denied_final: "Denied - needs a new argument", needs_argument: "Denied - needs a new argument", credited: "Units credited to us" }; // B-2750; B-2826 // B-2750
@@ -123,7 +126,8 @@
     var due = dueChip(r);
     if (r.urgent && due) chips.appendChild(el("span", "rb-chip rb-chip-red rb-urgent", "Urgent")); // B-2781
     if (due) chips.appendChild(due);
-    if (r.checklist) {
+    if (r.proof === "amazon") chips.appendChild(el("span", "rb-chip rb-ck-ok rb-ck-amazon", "Amazon's records")); // B-2910 Part 0: the proof is Amazon's own reports - nothing to tick
+    else if (r.checklist) {
       ["Ownership", "Delivery", "Name bridge"].forEach(function (n, i) {
         var v = r.checklist[i];
         chips.appendChild(el("span", "rb-chip rb-ck-" + (v === 1 ? "ok" : v === 0 ? "no" : "na"), tick(v) + " " + n));
@@ -241,8 +245,8 @@
   // (reimbHandFiled { id, caseId } - the case ID now or later). Main notes it and follows the case; Shopper never writes on that case. Nothing here goes to Amazon.
   var HAND_WORDS = "Shopper does not file this kind. You file it; Shopper follows the case.";
   function handWords() { return (data && data.hand && data.hand.words) || HAND_WORDS; }
-  function copyId(text, btn) {
-    function said(ok) { btn.textContent = ok ? "Copied" : "Select it and copy"; setTimeout(function () { btn.textContent = "Copy"; }, 1600); }
+  function copyId(text, btn, label) {
+    function said(ok) { btn.textContent = ok ? "Copied" : "Select it and copy"; setTimeout(function () { btn.textContent = label || "Copy"; }, 1600); }
     function fallback() {
       var ok = false;
       try { var ta = el("textarea", "rb-copy-tmp"); ta.value = text; ta.setAttribute("readonly", ""); doc.body.appendChild(ta); ta.select(); ok = doc.execCommand("copy"); ta.remove(); } catch (e) { ok = false; }
@@ -283,7 +287,16 @@
         ip.appendChild(cb);
         box.appendChild(ip);
       }
-      box.appendChild(el("p", "small rb-hand-packet", (H.packet || "Attach the proof packet") + (r.packet && r.packet.pages ? " (" + r.packet.pages + " page" + (r.packet.pages === 1 ? "" : "s") + ")" : "") + " - " + (r.packet ? "download it on the main computer (Money > Reimbursements > Open pack > Download packet)." : "none built yet (it is built once the receipts are saved).")));
+      if (r.handText) { // B-2910 Part 0: no packet - the case text, pasted in Seller Central (Get help > Contact us)
+        var tp = el("div", "rb-actions rb-hand-case-text");
+        tp.appendChild(el("span", "small", "Case text - Get help > Contact us, then paste it."));
+        var tb = el("button", "mini-btn rb-hand-copy-text", "Copy case text");
+        tb.type = "button";
+        tb.addEventListener("click", function () { copyId(r.handText, tb, "Copy case text"); });
+        tp.appendChild(tb);
+        box.appendChild(tp);
+      } else if (r.proof === "amazon") box.appendChild(el("p", "small rb-hand-case-text", "Case text on the laptop page (Money > Reimbursements) - Get help > Contact us, then paste it."));
+      else box.appendChild(el("p", "small rb-hand-packet", (H.packet || "Attach the proof packet") + (r.packet && r.packet.pages ? " (" + r.packet.pages + " page" + (r.packet.pages === 1 ? "" : "s") + ")" : "") + " - " + (r.packet ? "download it on the main computer (Money > Reimbursements > Open pack > Download packet)." : "none built yet (it is built once the receipts are saved).")));
     } else box.appendChild(el("p", "small rb-hand-words", "Filed by hand - add the case ID when Amazon gives one. Shopper follows the case and never writes on it."));
     var mp = el("div", "rb-actions rb-hand-mark");
     var inp = el("input", "rb-hand-case");
@@ -312,6 +325,7 @@
     else U.toast(on ? "Filing on - the computers take it within a minute." : "Filing off - nothing is filed.", false);
     drawnKey = ""; draw();
   }
+  var swapsNow = []; // B-2912: the repeat-swap pairs of the last drawn data
   function fileLine(f) {
     var wrap = el("div", "rb-file");
     var lab = el("label", "rb-file-switch");
@@ -331,6 +345,8 @@
     if (f && f.running) bits.push(f.running.test ? "Testing a form now." : "Filing now.");
     if (f && f.last) bits.push("Last: " + (f.last.outcome === "filed" ? "Filed - case " + f.last.caseId : (OUTCOME[f.last.outcome] || f.last.outcome) + " - " + f.last.why) + (f.last.test ? " (Test form)" : "") + ", " + when(f.last.at) + ".");
     wrap.appendChild(el("p", "muted small rb-file-line", bits.join(" ")));
+    var sw = swapsNow && swapsNow.length ? swapsNow : []; // B-2912: the repeat-swap card, next to the "filed today" line
+    for (var i = 0; i < sw.length; i++) wrap.appendChild(el("p", "small rb-swap-card", sw[i].words));
     return wrap;
   }
   // B-2750: when the cases were last read, how, whether the Support API role is on
@@ -345,10 +361,30 @@
     if (c.error && !c.running) bits.push("Problem: " + c.error);
     return el("p", "muted small rb-cases-line", "Cases: " + bits.filter(Boolean).join(" "));
   }
+  function sortChips(shown, more) { // B-2903: Priority / Value / Units / Deadline above the Ready cards (screen only)
+    var bar = el("div", "rb-sort");
+    bar.setAttribute("data-rb-sort", "ready");
+    SORT.CHOICES.forEach(function (c) {
+      var on = readySort.by === c.by;
+      var b = el("button", "mini-btn rb-sort-b" + (on ? " rb-sort-on" : ""), c.label + (on && (c.by !== "priority" || readySort.dir === -1) ? (readySort.dir === -1 ? " ↑" : " ↓") : ""));
+      b.type = "button";
+      b.setAttribute("data-sort", c.by);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.addEventListener("click", function () {
+        readySort = SORT.press(readySort, c.by);
+        try { root.localStorage.setItem(SORT.KEY, JSON.stringify(readySort)); } catch (e) { /* the choice just is not kept */ }
+        draw(); // the draw memo (drawnKey) holds the sort choice, so this redraws
+      });
+      bar.appendChild(b);
+    });
+    if (more > 0) bar.appendChild(el("p", "muted small rb-sort-note", "sorted within these " + shown + " - the rest on the laptop page"));
+    return bar;
+  }
   function fold(key, title, rows, more) {
     var s = el("div", "section dash-sec rb-sec");
     s.setAttribute("data-rb", FOLD_KEY[key]);
     s.appendChild(el("h3", "", title));
+    if (key === "ready" && SORT && rows.length) { s.appendChild(sortChips(rows.length, more)); rows = SORT.sortRows(rows, readySort.by, readySort.dir); }
     var lines = el("div", "lines rb-lines");
     if (!rows.length) lines.appendChild(el("p", "muted small", "Nothing here."));
     rows.forEach(function (r) { lines.appendChild(card(r)); });
@@ -365,7 +401,7 @@
     return d.builtAt ? "As of " + when(d.builtAt) : "Not run yet";
   }
   function draw() {
-    var key = JSON.stringify([data, openId, want]);
+    var key = JSON.stringify([data, openId, want, readySort]); // B-2903: the sort choice is part of what is drawn
     if (key === drawnKey) return;
     drawnKey = key;
     pane.textContent = "";
@@ -393,6 +429,7 @@
     var st = el("p", "muted small rb-status" + (data && data.run && data.run.state === "error" ? " rb-error" : ""), !data ? "Not read yet - press Run now (Main reads Amazon; the first time takes several minutes)." : !data.has ? "Not run yet - Main fills this in on its own after the update, or press Run now." : statusLine(data));
     head.appendChild(st);
     pane.appendChild(head);
+    swapsNow = data && data.cases && Array.isArray(data.cases.swaps) ? data.cases.swaps : []; // B-2912
     if (data) pane.appendChild(fileLine(data.file || null)); // B-2749
     if (data && data.has && data.cases) pane.appendChild(casesLine(data.cases)); // B-2750
     if (data && data.has && data.receipts) pane.appendChild(receiptsLine(data)); // B-2758
@@ -411,7 +448,7 @@
     }
     Object.keys(data.sources || {}).forEach(function (k) {
       var s = data.sources[k];
-      var label = k === "defects" ? "Amazon's reimbursement page" : k; // B-2836 review: plain words for the portal read
+      var label = k === "defects" ? "Amazon's reimbursement page" : k === "fees" ? "Amazon's fee preview (sizes and fees)" : k; // B-2836 review: plain words for the portal read
       if (s && s.error && s.stale && s.stale.at) pane.appendChild(el("p", "rb-source-err small", label + ": Amazon could not build the report - using the copy from " + new Date(s.stale.at).toLocaleDateString() + "; Run now tries again")); // B-2770
       else if (s && s.error) pane.appendChild(el("p", "rb-source-err small", "Could not read " + label + ": " + s.error + (s.fix ? " Fix: " + s.fix : "")));
     });
