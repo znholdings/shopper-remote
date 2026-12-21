@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.315";
+const APP_BUILD = "v2.0.316";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2981,6 +2981,7 @@ function switchTab(which) {
   els.settingsPane.hidden = which !== "settings";
   els.tabSettings.classList.toggle("active", which === "settings");
   if (which === "settings" && self.ShopperSettingsView) self.ShopperSettingsView.shown();
+  if (which === "settings" && self.ShopperPushSubsView) { try { self.ShopperPushSubsView.shown(); } catch (e) { /* B-2924: one card must not break Settings */ } }
   // B-662 (v4.85): the Bank view is part of the Dashboard (no tab button of its own).
   els.bankPane.hidden = which !== "bank";
   if (which === "bank" && self.ShopperBankChart) { try { self.ShopperBankChart.shown(); } catch (e) { /* B-2717 */ } }
@@ -3979,11 +3980,16 @@ async function setupPush(report) {
         applicationServerKey: urlBase64ToUint8Array(CFG.vapidPublicKey),
       }));
 
-    const res = await sb("push_subs?on_conflict=endpoint", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=minimal",
-      body: [{ endpoint: sub.endpoint, subscription: sub.toJSON(), updated_at: new Date().toISOString() }],
-    });
+    // B-2924: the subscription is saved tagged with THIS phone's own id + browser text, and this phone's older rows are deleted (newest wins) - one push per
+    // phone (remote/push-subs-lib.js). Works before the database has the tag columns: the plain row is saved then.
+    const PS = self.ShopperPushSubsLib;
+    const res = PS
+      ? await PS.saveSub({ rest: sb, endpoint: sub.endpoint, subscription: sub.toJSON(), phoneId: PS.ensurePhoneId(store), ua: (navigator && navigator.userAgent) || "" })
+      : await sb("push_subs?on_conflict=endpoint", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=minimal",
+        body: [{ endpoint: sub.endpoint, subscription: sub.toJSON(), updated_at: new Date().toISOString() }],
+      });
     if (!res.ok) {
       say("Could not save the subscription: " + res.reason, true);
       return;

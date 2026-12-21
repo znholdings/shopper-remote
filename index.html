@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.315">
+<html lang="en" data-build="v2.0.316">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -717,6 +717,7 @@
       <div id="settingsPane" hidden>
         <div id="stgBody"></div>
         <div id="stgBoxNamesHost"></div><!-- B-2744: remote/box-names-view.js (Boxes: names Shopper learned) -->
+        <div id="stgPushSubsHost"></div><!-- B-2924: remote/push-subs-view.js (Notifications: the phones that get pushes) -->
         <div id="stgActionsHost"></div><!-- B-1798: remote/settings-actions-view.js (Actions card) -->
       </div>
 
@@ -911,6 +912,7 @@
   <script src="offline-words.js"></script><!-- B-2718 -->
   <script src="start-picker.js"></script><!-- B-1535 -->
   <script src="start-watch.js"></script><!-- B-1955 (v2.0.149) -->
+  <script src="push-subs-lib.js"></script><!-- B-2924: GENERATED from lib/push-subs.js (test/_push-subs-bundle.mjs); before app.js, which saves the phone's subscription tagged -->
   <script src="menu-kinds.js"></script><!-- B-2280b: group a sheet's moves by kind (before app.js) -->
   <script src="app.js"></script>
   <!-- B-1233 (v2.0.73): the sidebar navigation (after app.js, which wires each tab button). -->
@@ -958,6 +960,7 @@
   <script src="settings-lib.js"></script>
   <script src="settings-view.js"></script>
   <script src="box-names-view.js"></script><!-- B-2744 -->
+  <script src="push-subs-view.js"></script><!-- B-2924: Settings -> Notifications: the phones that get pushes -->
   <!-- B-1792 (v2.0.135): the new pages, then the action views that need ShopperRemote / ShopperManualPrint / ShopperPhonePages / REMOTE_LABELS. -->
   <script src="manual-buy-view.js"></script>
   <script src="blacklist-view.js"></script>

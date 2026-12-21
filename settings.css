@@ -46,4 +46,8 @@
 #settingsPane .stg-cushion-start { margin: 4px 0 6px; overflow-wrap: anywhere; } /* B-2772: the Daily cushion card's "Day starts at" line */
 /* B-2179 (v2.0.175): the Walmart vacation chip words on a phone row */
 .vac-chip { font-size: 12px; opacity: 0.85; }
+/* B-2924 (v2.0.315): Notifications - the phones that get pushes */
+#settingsPane .push-subs-count { font-weight: 600; margin: 4px 0 6px; }
+#settingsPane .push-sub-text { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+#settingsPane .push-sub-remove { min-height: 44px; }
 [hidden] { display: none !important; }
