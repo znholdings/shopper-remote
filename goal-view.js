@@ -106,6 +106,28 @@
     return c;
   }
 
+  // B-2921 B: "The N-day formula" - the laptop's fold (lib/sustain-goal-view.js sustainFormulaLines, published as block.formula), closed until opened, remembered like the cash walk.
+  const sCents = (c) => (c == null || !Number.isFinite(Number(c)) ? "-" : (Number(c) < 0 ? "-$" : "$") + Math.round(Math.abs(Number(c)) / 100).toLocaleString("en-US"));
+  function formulaCard(b) {
+    const F = b.formula;
+    if (!F || !F.lines || !F.lines.length) return null;
+    const inner = el("div", "gvm-fl-lines");
+    for (const l of F.lines) {
+      const row = el("div", "gvm-fl" + (l.cls === "sus-sub" ? " gvm-fl-sub" : l.cls === "sus-total" ? " gvm-fl-total" : ""));
+      row.append(el("span", "gvm-fl-label", String(l.label).trim()), el("span", "gvm-fl-val", l.cents != null ? sCents(l.cents) : l.text || ""));
+      inner.append(row);
+    }
+    const c = el("section", "cfm-card gvm-card gvm-formula");
+    c.dataset.formula = "1";
+    if (self.ShopperFold && self.ShopperFold.details) c.append(self.ShopperFold.details(F.title, "cash:formula", inner));
+    else {
+      const d = el("details", "mgm-fold gvm-fl-fold");
+      d.append(el("summary", "cfm-h", F.title), inner);
+      c.append(d);
+    }
+    return c;
+  }
+
   function questionCard(q) {
     const c = el("section", "cfm-card gvm-card gvm-q " + (Q_TONE[q.tone] || ""));
     c.dataset.q = q.id;
@@ -170,6 +192,7 @@
     const draws = [];
     const lead = leadCard(block); if (lead) host.append(lead);
     const goals = goalsCard(block); if (goals) host.append(goals);
+    const formula = formulaCard(block); if (formula) host.append(formula); // B-2921 B
     for (const q of block.questions || []) host.append(questionCard(q));
     const strip = stripCard(block);
     if (strip) { host.append(strip.c); draws.push(strip.draw); }

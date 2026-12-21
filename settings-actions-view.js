@@ -93,6 +93,7 @@
     nightlyRunNow: "Build tonight's list now", retailerTestStart: "Test a retailer", retailerTestCancel: "Cancel retailer test",
     amazonAssistTestStart: "Test Amazon buy mode", amazonAssistTestCancel: "Cancel Amazon test",
     spapiPull: "Pull Amazon data", plaidRefresh: "Refresh bank feed", gustoPullNow: "Pull Gusto", leadTimeRefresh: "Refresh lead time",
+    apiDoorTest: "Test Seller Snap and Sellerboard now",
   });
 
   const $ = (id) => document.getElementById(id);
@@ -206,6 +207,17 @@
     if (sp.lastPullAt) lines.push("Amazon: last pull " + when(sp.lastPullAt) + (sp.lastOk === false ? " (failed)" : ""));
     if (gu.lastPullAt || gu.lastAt) lines.push("Gusto: " + when(gu.lastPullAt || gu.lastAt));
     if (lines.length) c.appendChild(el("p", "muted small", lines.join(" · ")));
+
+    // B-2915 (v2.0.314): how Shopper reads Seller Snap and Sellerboard's daily numbers - two plain lines + one Test now (the computer runs it).
+    // The Sellerboard report link is never on the phone: it is pasted on a computer.
+    const door = obj(pages.apiDoor);
+    c.appendChild(sub("Seller Snap and Sellerboard reads"));
+    c.appendChild(el("p", "muted small ops-door-ss", door.ss || "Not checked yet."));
+    c.appendChild(el("p", "muted small ops-door-sb", door.sb || "Not checked yet."));
+    c.appendChild(el("p", "muted small", "Paste the Sellerboard report link on a computer."));
+    const bd = btn("Test now", "ops-door");
+    bd.addEventListener("click", () => run({ name: "apiDoorTest", payload: {}, btn: bd, ok: "Testing on the computer - the lines update when it answers", fail: "The test did not finish" }));
+    c.appendChild(bd);
     return c;
   }
 
@@ -213,7 +225,7 @@
     const host = $("stgActionsHost");
     if (!host) return;
     const pages = obj(obj(p).pages);
-    const s = JSON.stringify([pages.tests || null, pages.spapi || null, pages.gusto || null]);
+    const s = JSON.stringify([pages.tests || null, pages.spapi || null, pages.gusto || null, pages.apiDoor || null]);
     if (s === sig && host.childNodes.length) return;
     if (editing(host)) return;
     sig = s;

@@ -522,7 +522,7 @@ function extraAlerts(points, alerts, opts = null) {
     if (st.summary) out.push({ kind: "receivingStuck", text: st.summary.text, rows: st.summary.rows });
   } else if (rs.enabled) {
     // B-1408 fallback: the total is unchanged (so not coming down either) for 5+ days - never "above 100".
-    const need = Math.max(5, rs.days);
+    const need = Math.max(1, rs.days); // B-2921 C: the days box rules (was max(5, days): a box of 1-4 days was never obeyed)
     const tail = days.slice(-need);
     const v = tail.length ? tail[0].units.inboundReceiving : 0;
     if (tail.length >= need && v > 0 && tail.every((d) => d.units.inboundReceiving === v)) {

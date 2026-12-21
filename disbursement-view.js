@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const PART_LABEL = { released: "Held by Amazon (maturity date, timed by Shopper's release rule)", placeholder: "Held by Amazon (not delivered yet, timed by Shopper's release rule)", split: "Shopper's estimate", charges: "fees (typical per night, measured)", refunds: "refunds", saleDayEst: "Shopper's estimate (sales not on Amazon's list yet)" };
+  const PART_LABEL = { released: "Held by Amazon (maturity date, timed by Shopper's release rule)", placeholder: "Held by Amazon (not delivered yet, timed by Shopper's release rule)", split: "Shopper's estimate", charges: "fees (typical per night, measured)", refunds: "refunds", saleDayEst: "Shopper's estimate (sales not on Amazon's list yet)", inbound: "inbound shipping / placement fees (from your shipments)" };
   const money = (c) => (c < 0 ? "-$" : "$") + Math.round(Math.abs(c) / 100).toLocaleString("en-US");
   const short = (c) => (Math.abs(c) >= 100000 ? (c < 0 ? "-$" : "$") + (Math.abs(c) / 100000).toFixed(1).replace(/\.0$/, "") + "k" : money(c));
   const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;

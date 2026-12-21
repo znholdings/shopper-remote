@@ -848,7 +848,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   ] }), // { sibling:true, brand:true, history:true } when absent (lib/lead-intake.js liOn; B-2870: brand on)
   S({ key: "shopperLeadIntakeShowPerDay", group: "sourcing", label: "New-source leads shown a day (the rest are held)", kind: "number", min: 0, max: 50, step: 1, def: 10 }),
   S({ key: "shopperLeadIntakeSearchesPerDay", group: "sourcing", label: "Auto-find searches a day for new-source leads (of 150)", kind: "number", min: 0, max: 150, step: 5, def: 40 }),
-  S({ key: "shopperUseAmazonEconomics", group: "sourcing", label: "Use Amazon's real FBA fees in margins", kind: "bool", phone: true, note: "Off until you turn it on. Uses the FBA fee Amazon really charged, only while Shopper's check against Amazon's payout passes." }), // B-2612 part 2: no def = OFF
+  S({ key: "shopperUseAmazonEconomics", group: "sourcing", label: "Use Amazon's real fees in margins (the Sellerboard way)", kind: "bool", phone: true, note: "Off until you turn it on. Uses the FBA fee Amazon really charged, only while Shopper's check against Amazon's payout passes. Counts inbound, storage and removal per unit." }), // B-2612 part 2: no def = OFF
   S({ key: "shopperLeadTestDays", group: "sourcing", label: "First buy: days of sales for a new lead", kind: "number", min: 7, max: 30, step: 1 }), // B-2289
   S({ key: "shopperLeadCatDaysOn", group: "sourcing", label: "First buy: use the learned days per category", kind: "bool", def: false, phone: true, note: "Off: every lead uses the days above. On: a category with 6+ first buys on file uses its own learned days." }), // B-2613 (ships off)
   // B-2413 (v2.0.214): the suggested Desired Sale Price (lib/sale-price-suggest.js) - three shared values, shown on the phone too
@@ -882,6 +882,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   // ---- Secrets (own row; the phone never reads it) -----------------------
   X({ key: "shopperSecondaryGmail", group: "secrets", label: "Second Gmail", kind: "any" }),
   X({ key: "shopperSellerSnapCreds", group: "secrets", label: "Seller Snap sign-in", kind: "any" }),
+  X({ key: "shopperSbAutomationLink", group: "secrets", label: "Sellerboard report link (Dashboard by day)", kind: "any" }), // B-2915
   X({ key: "shopperSpApiClientId", group: "secrets", label: "SP-API client id", kind: "any" }),
   X({ key: "shopperSpApiClientSecret", group: "secrets", label: "SP-API client secret", kind: "any" }),
   X({ key: "shopperSpApiRefreshToken", group: "secrets", label: "SP-API refresh token", kind: "any" }),
