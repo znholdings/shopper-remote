@@ -134,7 +134,7 @@
       });
     }
     top.appendChild(chips);
-    if ((r.status === "ready" || r.status === "needs_evidence") && r.fileable === false && !r.lapsed) top.appendChild(el("span", "rb-nofile muted small", handWords())); // B-2769; B-2836: Zach files it by hand (the open card shows how)
+    if ((r.status === "ready" || r.status === "needs_evidence") && r.fileable === false && !r.lapsed) top.appendChild(el("span", "rb-nofile muted small", handWords(r))); // B-2769; B-2836: Zach files it by hand (the open card shows how)
     if (r.note && (r.status === "ready" || r.status === "needs_evidence" || r.status === "skipped_small")) top.appendChild(el("span", "rb-kindnote muted small", r.note)); // B-2769
     var cs = r.case; // B-2750: Amazon's last reply + what Shopper did, one line each, under the title
     if (cs) {
@@ -244,7 +244,15 @@
   // ---- B-2836: File by hand - a kind Shopper does not file. The measured tool, the ID it asks for, the proof packet (downloaded on the main computer) and "Mark filed"
   // (reimbHandFiled { id, caseId } - the case ID now or later). Main notes it and follows the case; Shopper never writes on that case. Nothing here goes to Amazon.
   var HAND_WORDS = "Shopper does not file this kind. You file it; Shopper follows the case.";
-  function handWords() { return (data && data.hand && data.hand.words) || HAND_WORDS; }
+  // B-2933: a "paid too little" claim is filed by Shopper itself (switch on) - never "does not file this kind" for it (Zach would file it too); a claim the form can't take says why
+  var DISPUTE_ON = "Shopper files this itself on Amazon's re-evaluation form. While it waits, File by hand + Mark filed stops Shopper filing it.";
+  var DISPUTE_OFF = "Shopper files this kind itself on Amazon's re-evaluation form, but File claims automatically is off. File it by hand and press Mark filed, or turn the switch on.";
+  function handWords(r) {
+    var H = (data && data.hand) || {};
+    if (r && r.autoFile) return fileOn() ? (H.disputeOn || DISPUTE_ON) : (H.disputeOff || DISPUTE_OFF);
+    if (r && r.cantWhy) return "Shopper can't file this one on Amazon's form (" + String(r.cantWhy).replace(/[.\s]+$/, "") + "). You file it; Shopper follows the case.";
+    return H.words || HAND_WORDS;
+  }
   function copyId(text, btn, label) {
     function said(ok) { btn.textContent = ok ? "Copied" : "Select it and copy"; setTimeout(function () { btn.textContent = label || "Copy"; }, 1600); }
     function fallback() {
@@ -266,7 +274,7 @@
     box.setAttribute("data-hand", r.kind);
     box.appendChild(el("p", "rb-hand-h", "File by hand"));
     if (open) {
-      box.appendChild(el("p", "small rb-hand-words", handWords()));
+      box.appendChild(el("p", "small rb-hand-words", handWords(r)));
       if (r.condUnknown) box.appendChild(el("p", "small rb-missing rb-hand-cond", H.cond || "First check Item condition on the portal row - no dispute for an unsellable unit"));
       if (r.portal) box.appendChild(el("p", "muted small rb-hand-portal", "Amazon's portal shows " + r.portal.eligible + " unit" + (r.portal.eligible === 1 ? "" : "s") + " open to claim for this product" + (r.portal.at ? " (read " + when(r.portal.at) + ")" : "") + "."));
       if (path) {
