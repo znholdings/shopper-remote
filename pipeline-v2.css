@@ -23,6 +23,8 @@
 :root[data-v2] body #inventoryPane .pv2-controls > #invLiveSync { grid-column: 1 / -1; order: 2; margin-top: 3px; }
 /* a stale-figures warning or the opened details need the whole width */
 :root[data-v2] body #inventoryPane .pv2-controls > #invAsOf:has(.upd-warn), :root[data-v2] body #inventoryPane.upd-open .pv2-controls > #invAsOf { grid-column: 1 / -1; order: 1; flex-wrap: wrap; justify-content: flex-start; }
+/* Retro's pixel-font buttons leave no room beside them on a phone: "Updated" + its details button take their own row */
+@media (max-width: 480px) { :root[data-v2][data-theme="retro"] body #inventoryPane .pv2-controls > #invAsOf { grid-column: 1 / -1; order: 1; flex-wrap: wrap; justify-content: flex-start; column-gap: 8px; margin-top: 4px; } }
 
 /* ---- the five tiles, two across; the last one fills its row ---- */
 :root[data-v2] body #inventoryPane .inv-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 10px; }
