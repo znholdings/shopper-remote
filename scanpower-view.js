@@ -44,19 +44,30 @@
   // what Zach changed on screen, kept across redraws (by ASIN)
   const edit = { include: {}, qty: {}, expires: {}, msku: {}, exclude: {}, batchName: "", targetBatch: "" };
 
+  // B-2942: the counts are the phone's own Receive tallies (they sync both ways). Counted = ticked, at the count.
+  const countFor = (asin) => { const R = self.ShopperReceive; const c = R && R.countedTotalFor ? R.countedTotalFor(asin) : null; return c == null || !Number.isFinite(Number(c)) || Number(c) < 0 ? null : Number(c); };
+  const included = (l) => (edit.include[l.asin] != null ? edit.include[l.asin] : countFor(l.asin) != null);
+  const qtyFor = (l) => { if (edit.qty[l.asin] != null) return edit.qty[l.asin]; const c = countFor(l.asin); return c != null ? Math.floor(c + 0.01) : l.quantity || 0; };
+  // the counted ASINs, newest count first, at most the 60 a phone plan holds (none = the computer sends the full plan)
+  const countedAsins = () => {
+    const R = self.ShopperReceive;
+    const t = (R && R.exportSync ? R.exportSync().tallies : null) || {};
+    return Object.keys(t).filter((a) => /^[A-Z0-9]{10}$/.test(a) && countFor(a) != null).sort((a, b) => (t[b].updatedAt || 0) - (t[a].updatedAt || 0)).slice(0, 60);
+  };
+
   function planSection(plan, open) {
     const sec = el("div", "sp-part");
     sec.appendChild(el("div", "small", "Build plan " + ago(plan.at) + (plan.more ? " (first 60 shown)" : "")));
     if (!plan.ok) { sec.appendChild(el("p", "muted small", plan.error || "No plan.")); return sec; }
     if (!plan.lines || !plan.lines.length) { sec.appendChild(el("p", "muted small", "Nothing at the house to send.")); return sec; }
-    for (const l of plan.lines) {
+    for (const l of [...plan.lines].sort((a, b) => (countFor(b.asin) != null) - (countFor(a.asin) != null))) {
       const row = el("div", "line sp-line");
-      const inc = el("input"); inc.type = "checkbox"; inc.checked = edit.include[l.asin] !== false; inc.addEventListener("change", () => { edit.include[l.asin] = inc.checked; });
+      const inc = el("input"); inc.type = "checkbox"; inc.checked = included(l); inc.addEventListener("change", () => { edit.include[l.asin] = inc.checked; });
       row.appendChild(inc);
       const main = el("div", "sp-main");
       main.appendChild(el("b", "", l.title || l.asin));
-      main.appendChild(el("div", "muted small", l.asin + " · at the house " + (l.onHand == null ? "?" : l.onHand) + (l.resolved ? "" : " · NOT a ScanPower listing")));
-      const q = el("input", "sp-qty"); q.type = "number"; q.min = "0"; q.inputMode = "numeric"; q.value = String(edit.qty[l.asin] != null ? edit.qty[l.asin] : l.quantity || 0);
+      main.appendChild(el("div", "muted small", l.asin + " · at the house " + (l.onHand == null ? "?" : l.onHand) + (countFor(l.asin) == null ? " · not counted" : "") + (l.resolved ? "" : " · NOT a ScanPower listing")));
+      const q = el("input", "sp-qty"); q.type = "number"; q.min = "0"; q.inputMode = "numeric"; q.value = String(qtyFor(l));
       q.addEventListener("input", () => { edit.qty[l.asin] = q.value; });
       main.appendChild(q);
       if (l.expirationRequired) {
@@ -75,7 +86,7 @@
       row.appendChild(main);
       sec.appendChild(row);
     }
-    const linesNow = () => plan.lines.filter((l) => edit.include[l.asin] !== false).map((l) => ({ asin: l.asin, quantity: Math.max(0, Math.floor(Number(edit.qty[l.asin] != null ? edit.qty[l.asin] : l.quantity) || 0)), cost: l.cost, source: l.source, expires: edit.expires[l.asin] || l.expires || "" })).filter((l) => l.quantity > 0);
+    const linesNow = () => plan.lines.filter(included).map((l) => ({ asin: l.asin, quantity: Math.max(0, Math.floor(Number(qtyFor(l)) || 0)), cost: l.cost, source: l.source, expires: edit.expires[l.asin] || l.expires || "" })).filter((l) => l.quantity > 0);
     const mskus = () => { const o = {}; for (const l of plan.lines) if (edit.msku[l.asin]) o[l.asin] = edit.msku[l.asin]; else if (l.mskuOptions && l.mskuOptions.length > 1) o[l.asin] = l.mskuOptions[0].msku; return o; };
     const units = (ls) => ls.reduce((t, l) => t + l.quantity, 0);
     const name = el("input", "sp-name"); name.placeholder = "Batch name (optional)"; name.value = edit.batchName; name.addEventListener("input", () => { edit.batchName = name.value; });
@@ -141,20 +152,22 @@
     const a = document.activeElement;
     if (a && host.contains(a) && (a.tagName === "INPUT" || a.tagName === "SELECT")) return;
     const d = pg().scanpowerPhone || {};
-    const key = JSON.stringify(d);
+    const key = JSON.stringify([d, ((d.plan && d.plan.lines) || []).map((l) => countFor(l.asin))]); // B-2942: a new count redraws
     if (key === drawn && host.firstChild) return;
     drawn = key;
     host.textContent = "";
     const sec = el("section", "section sp-card");
     sec.appendChild(el("h3", "", "ScanPower batch"));
     const bar = el("div", "co-actions");
-    bar.appendChild(btnOf("Build plan", "mini-btn", (b) => act("scanpowerPhoneRead", { what: "plan" }, { btn: b }).then(() => act("scanpowerPhoneRead", { what: "open" }))));
+    const readPlan = (b, asins) => act("scanpowerPhoneRead", asins && asins.length ? { what: "plan", asins } : { what: "plan" }, { btn: b }).then(() => act("scanpowerPhoneRead", { what: "open" }));
+    bar.appendChild(btnOf("Build plan", "mini-btn", (b) => readPlan(b, countedAsins()))); // B-2942: the counted products only
+    bar.appendChild(btnOf("Show not counted too", "mini-btn", (b) => readPlan(b, null)));
     bar.appendChild(btnOf("Update preview", "mini-btn", (b) => act("scanpowerPhoneRead", { what: "preview" }, { btn: b })));
     sec.appendChild(bar);
     if (d.plan) sec.appendChild(planSection(d.plan, d.open));
     if (d.preview) sec.appendChild(previewSection(d.preview));
     // B-2069 (v2.0.158): the two-line explainer sits behind an ⓘ by the heading, always.
-    if (self.ShopperInfoTip) self.ShopperInfoTip.add(sec.querySelector("h3"), "Build plan: what is at the house, ready for a new or open batch. Update preview: the deliveries since the open batch was last updated.", { id: "sp-batch" });
+    if (self.ShopperInfoTip) self.ShopperInfoTip.add(sec.querySelector("h3"), "Build plan: the counted products at the house (all of them if nothing is counted), ready for a new or open batch. Show not counted too: everything at the house. Update preview: the deliveries since the open batch was last updated.", { id: "sp-batch" });
     host.appendChild(sec);
   }
   function start() { draw(); setInterval(draw, 2000); }
