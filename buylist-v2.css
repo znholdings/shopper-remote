@@ -1,0 +1,318 @@
+/* remote/buylist-v2.css - B-2859 (V2 Stage 2, Buylist, phone). Every rule starts :root[data-v2], so deleting the one switch line in remote/index.html turns
+   all of it off (#blGoalHost stays hidden and empty, the old Approved line and bar show, the card is today's card). Colours come from the --s-v2-* tokens
+   (v2-tokens.css) and the status tokens the theme already defines; the two extra tokens below are this page's own (--bl-*). Scope: V-2 section 5 (Phone),
+   addendum A2 / A3 / A5. Phone rules: 12 px gutters, controls >= 44 px, no sideways scroll, nothing under the floating menu button at rest. */
+
+:root[data-v2] {
+  --bl-warn-on: #1f1a00;            /* text on the warning fill (a margin under 12 %): high contrast on --s-bl-warn-bar in all three themes */
+  --bl-hero-pill: rgb(0 0 0 / .28);
+  --bl-ring-track: rgb(255 255 255 / .22);
+  --bl-goal-art: url("v2-light-goal.svg");
+}
+:root[data-v2][data-theme="dark"] { --bl-goal-art: url("v2-dark-goal.svg"); }
+:root[data-v2][data-theme="retro"] { --bl-goal-art: url("v2-retro-goal.svg"); }
+@media (prefers-color-scheme: dark) { :root[data-v2]:not([data-theme]) { --bl-goal-art: url("v2-dark-goal.svg"); } }
+
+/* ---- the old Approved line's bar is replaced by the ring; the line itself becomes the hero's pill ---- */
+:root[data-v2] body #buylistApprovedBar { display: none !important; }
+:root[data-v2] body #blGoalHost:not(#bl-x) { display: contents; }
+:root[data-v2] body #blGoalHost:not(#bl-x)[hidden] { display: none; }
+
+/* ---- hero: 128 px, pinned under the top edge ---- */
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-hero {
+  --s-v2-ring-value: #7affdc;
+  position: sticky; top: var(--s-v2-sticky-top, env(safe-area-inset-top, 0px)); z-index: 40;
+  box-sizing: border-box; min-height: 128px; margin: 0 0 8px; padding: 10px 16px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  border-radius: var(--s-v2-radius); color: var(--s-v2-hero-ink, #fff);
+  background: var(--bl-goal-art) center / cover no-repeat, var(--s-v2-profit);
+  box-shadow: 0 0 0 8px var(--s-v2-paper); /* the page colour around it: a card sliding under the pinned hero never shows at its edges */
+}
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-hero { --s-v2-ring-value: #ffdd76; border-radius: 0; border: 2px solid var(--s-v2-ink); padding: 0 12px 0 0; }
+:root[data-v2][data-theme="retro"] body.pn-float #blGoalHost:not(#bl-x) .bl-goal-hero { padding-inline-end: 56px; }
+:root[data-v2] body.pn-float #blGoalHost:not(#bl-x) .bl-goal-hero { padding-inline-end: 56px; } /* the floating menu button (right 10, 44 wide) never covers the ring */
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; container-type: inline-size; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-hero-copy { align-self: stretch; justify-content: center; padding: 4px 8px 4px 12px; background: var(--s-v2-ink); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-hero-label { font: 700 13px/16px var(--s-font); letter-spacing: .03em; color: inherit; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-hero-num { flex: none; max-width: 100%; white-space: nowrap; overflow-wrap: normal; font: 700 36px/1.11 var(--s-font); font-size: clamp(20px, calc(100cqw / (var(--bl-len, 9) * .52)), 36px); color: inherit; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-hero-num .s-v2-fraction { font-size: .71em; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-hero-pill {
+  display: block; box-sizing: border-box; max-width: 100%; margin: 4px 0 0; padding: 3px 8px; border-radius: 8px; background: var(--bl-hero-pill);
+  color: inherit; font: 600 12px/15px var(--s-font); overflow-wrap: anywhere; text-align: left;
+}
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-hero-pill { border-radius: 0; background: transparent; padding: 0; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-ring-wrap { position: relative; width: 90px; height: 90px; flex: none; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-ring-wrap .s-v2-ring { width: 90px; height: 90px; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-ring-wrap .s-v2-ring .track { stroke: var(--bl-ring-track); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-ring-pct { position: absolute; inset: 0; display: grid; place-items: center; font: 700 20px/1 var(--s-font); color: inherit; font-variant-numeric: tabular-nums; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-ring-wrap .s-v2-ring .steps { stroke: var(--s-v2-ink); stroke-dasharray: .6 1.9; shape-rendering: crispEdges; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-hero[data-state="none"] .bl-ring-wrap .s-v2-ring .value { display: none; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-hero-hide { display: none; grid-column: 1 / -1; justify-self: end; min-height: 44px; min-width: 44px; padding: 0 12px; background: var(--bl-hero-pill); color: inherit; border: 0; border-radius: var(--s-v2-ctl-radius); font: 700 14px/20px var(--s-font); }
+
+/* ---- compact: the hero scrolls away, a 56 px one-line summary is pinned (tap = the hero, pinned, until Hide / Esc) ---- */
+:root[data-v2] body #blGoalHost:not(#bl-x)[data-pin="compact"] .bl-goal-hero { position: static; box-shadow: none; }
+:root[data-v2] body #blGoalHost:not(#bl-x)[data-pin="compact"] .bl-goal-hero[data-open="1"] {
+  position: sticky; max-height: calc(100dvh - var(--s-v2-sticky-top, env(safe-area-inset-top, 0px)) - 120px); overflow: auto; box-shadow: 0 0 0 8px var(--s-v2-paper);
+}
+:root[data-v2] body #blGoalHost:not(#bl-x)[data-pin="compact"] .bl-goal-hero[data-open="1"] .bl-hero-hide { display: inline-flex; align-items: center; justify-content: center; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-pin-line {
+  position: sticky; top: var(--s-v2-sticky-top, env(safe-area-inset-top, 0px)); z-index: 40; box-sizing: border-box; width: 100%; min-height: 56px !important; margin: 0 0 8px; padding: 6px 14px !important;
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
+  border: 0 !important; border-radius: var(--s-v2-radius); color: var(--s-v2-hero-ink, #fff) !important; background: var(--bl-goal-art) center / cover no-repeat, var(--s-v2-profit) !important; /* a ghost-btn is transparent by the button levels: the line must be solid */
+  box-shadow: 0 0 0 8px var(--s-v2-paper) !important; text-decoration: none !important;
+}
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-pin-line[hidden] { display: none; }
+:root[data-v2] body.pn-float #blGoalHost:not(#bl-x) .bl-pin-line { padding-inline-end: 56px !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-pin-line { border-radius: 0; border: 2px solid var(--s-v2-ink) !important; background: var(--s-v2-ink) !important; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-ring { width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(#7affdc var(--p, 0%), var(--bl-ring-track) 0); -webkit-mask: radial-gradient(circle, transparent 9px, #000 10px); mask: radial-gradient(circle, transparent 9px, #000 10px); }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-line-ring { border-radius: 0; background: conic-gradient(#ffdd76 var(--p, 0%), var(--bl-ring-track) 0); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-text { display: flex; flex-direction: column; min-width: 0; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-left { display: flex; gap: 4px; min-width: 0; font: 700 15px/18px var(--s-font); white-space: nowrap; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-amt { flex: none; white-space: nowrap; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-word { min-width: 0; overflow: hidden; text-overflow: clip; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-word[hidden] { display: none; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-pill-amt, :root[data-v2] body #blGoalHost:not(#bl-x) .bl-pill-goal { white-space: nowrap; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-pill-left { white-space: nowrap; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-pill-left[hidden] { display: none; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-sub { display: flex; gap: 4px; min-width: 0; font: 600 12px/15px var(--s-font); white-space: nowrap; overflow: hidden; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-more { font: 700 13px/16px var(--s-font) !important; white-space: nowrap; }
+
+/* ---- the panel under the hero: Daily goal / Month to date / Cushion, then Breakdown ---- */
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-panel {
+  box-sizing: border-box; margin: 0 0 12px; padding: 12px 14px 4px; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius);
+  background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); color: var(--s-v2-ink);
+}
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-panel { border-radius: 0; border: 2px solid var(--s-v2-ink); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; align-items: flex-start; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-label { font: 700 11px/14px var(--s-font); letter-spacing: .04em; text-transform: uppercase; color: var(--s-v2-muted); white-space: nowrap; display: block; max-width: 100%; min-width: 0; overflow: hidden; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-value { font: 700 17px/22px var(--s-font); font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; color: var(--s-v2-ink); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-value.spend-chip-cushion-negative { color: var(--s-v2-negative); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-sub { font: 500 12px/16px var(--s-font); color: var(--s-v2-muted); white-space: nowrap; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats .bl-goal-bar { width: 100%; height: 6px; margin-top: 2px; border-radius: 3px; background: var(--s-v2-track); overflow: hidden; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats .bl-goal-fill { height: 100%; border-radius: inherit; background: var(--s-v2-roi); }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-stats .bl-goal-bar { border-radius: 0; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats[data-stack="1"] { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats[data-stack="1"] .s-stat { flex-flow: row wrap; justify-content: space-between; align-items: baseline; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-goal-stats[data-stack="1"] .bl-goal-bar { flex-basis: 100%; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-breakdown-btn {
+  display: flex; align-items: center; justify-content: flex-start; gap: 6px; box-sizing: border-box; width: auto; min-height: 44px; min-width: 44px; margin: 2px 0 0 -4px; padding: 0 4px;
+  border: 0; background: transparent; box-shadow: none; color: var(--s-v2-action); font: 700 14px/20px var(--s-font); text-decoration: none !important;
+}
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-breakdown-btn::after { content: "\25be"; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-breakdown-btn[aria-expanded="true"]::after { content: "\25b4"; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-breakdown[hidden] { display: none; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-breakdown { display: grid; gap: 10px; padding: 2px 0 12px; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-bd-group .spend-group-title { margin: 0 0 4px; font: 700 11px/14px var(--s-font); letter-spacing: .04em; text-transform: uppercase; color: var(--s-v2-muted); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-bd-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-bd-chip { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--s-v2-rule); }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-bd-label { font: 500 13px/18px var(--s-font); color: var(--s-v2-muted); white-space: nowrap; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-bd-value { justify-self: end; font: 700 14px/18px var(--s-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root[data-v2] body #blGoalHost:not(#bl-x) .bl-bd-chip.spend-chip-cushion-negative .bl-bd-value { color: var(--s-v2-negative); }
+
+/* ---- B-2859 R2: the pane's blank space. The four action buttons (+ Add ASIN, Approve Adjusted, Save list, Restore saved list) and the "N lines - generated ..." note sit in a few rows instead of
+   one block each: row A = Approve Adjusted + + Add ASIN (the Add ASIN host is moved by buylist-goal-view.js into the Approve row's own wrapper, so the face helper judges the two as one row and the
+   steps strip no longer decides their face), row B = Save list + Restore saved list, then the note. Every button stays (>= 44 px), nothing is removed or renamed. The steps, the goal card (128),
+   the stats and Breakdown are unchanged. The wrapper of the Save row (the old yellow-less box) is transparent to layout (display: contents). ---- */
+:root[data-v2] #buylistPane:not(#bl-x) { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 8px; row-gap: 0; }
+:root[data-v2] #buylistPane:not(#bl-x) > *, :root[data-v2] body #buylistPane:not(#bl-x) > #blGoalHost > * { flex: 0 0 100%; min-width: 0; box-sizing: border-box; }
+:root[data-v2] #buylistPane:not(#bl-x) > #blGoalHost, :root[data-v2] #buylistPane:not(#bl-x) #blActionsHost > .bax-box { display: contents; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #buyTabsHostBuylist { order: 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) .buy-tabbar { margin: 0 0 8px; }
+:root[data-v2] body #buylistPane:not(#bl-x) .bl-stages { margin: 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #blGoalHost > .bl-goal-hero, :root[data-v2] body #buylistPane:not(#bl-x) > #blGoalHost > .bl-pin-line { order: 1; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #blGoalHost > .bl-goal-panel { order: 2; margin-bottom: 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) > .controls { order: 3; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 8px; margin: 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) > .controls .buy-add-host { display: contents; }
+:root[data-v2] body #buylistPane:not(#bl-x) #approveAllBtn { flex: 1 1 0; min-width: 0; margin: 8px 0 0 !important; min-height: 44px; height: auto; }
+:root[data-v2] body #buylistPane:not(#bl-x) .buy-add-btn { flex: 0 0 auto; align-self: stretch; margin: 8px 0 0 !important; min-height: 44px; height: auto; }
+:root[data-v2] body #buylistPane:not(#bl-x) .buy-add-panel { order: 1; flex: 0 0 100%; margin: 8px 0 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) .buy-add-panel[hidden] { display: none; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #blActionsHost { order: 4; display: flex; flex-wrap: wrap; column-gap: 8px; }
+:root[data-v2] body #buylistPane:not(#bl-x) #blActionsHost .l-actions { flex: 0 0 100%; display: flex; flex-wrap: nowrap; gap: 0 8px; margin: 0; padding: 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) #blActionsHost .l-actions > button { flex: 1 1 0; min-width: 0; align-self: stretch !important; margin: 8px 0 0 !important; min-height: 44px; height: auto; }
+:root[data-v2] body #buylistPane:not(#bl-x) #blActionsHost .bax-alert { flex: 0 0 100%; margin: 8px 0 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #blMatchLine { order: 5; margin: 6px 0 0; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #buylistMeta { order: 5; margin: 8px 0 0; font-size: 12px; line-height: 16px; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #tpPlanHost, :root[data-v2] body #buylistPane:not(#bl-x) > #carryOverHost, :root[data-v2] body #buylistPane:not(#bl-x) > #claudeLearnHost { order: 6; }
+:root[data-v2] body #buylistPane:not(#bl-x) > #buylistItems { order: 7; }
+/* main's complaint-check bar (#atrBar, B-2871 v2.0.303, remote/asin-trouble-view.js) is put right above the cards (insertBefore the list): it keeps that place here - without an
+   order it took 0 and the reordered pane drew it at the very top, between the step tabs and the goal card. Same order as the list, DOM order puts it just above it. */
+:root[data-v2] body #buylistPane:not(#bl-x) > #atrBar { order: 7; }
+
+/* keyboard / focus: a focused field is never left under the pinned goal card.
+   B-2850 (main v2.0.302, the shell's thin bar): pinned rows stack under the 52 px thin bar through --s-v2-sticky-top (set on body) - the hero, the compact line and the opened hero
+   above use it; this root rule cannot read body's value, so it adds the thin bar's height (--s-v2-slim-h, 0 where the shell has no thin bar). */
+:root[data-v2]:has(#buylistPane:not([hidden])) { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + var(--s-v2-slim-h, 0px) + var(--bl-pin-h, 128px) + 8px); }
+
+/* ---- the section wrapper keeps Zach's yellow box (P-48), only tighter so a card keeps the width the controls need ---- */
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-section { padding: 8px 4px 2px; border-radius: var(--s-v2-radius); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-section-head { font-size: 16px; line-height: 22px; padding: 0 6px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-section-head { flex-wrap: wrap; column-gap: 10px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-section-head .count { white-space: nowrap; flex: none; } /* R3: "N lines - $11,175.00" moves as one unit (the title wraps, the count never splits or overlaps) */
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-section .list-divider { margin: 6px 6px 10px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-section .old-meat-box { margin: 6px 6px 10px; }
+
+/* ---- the card ---- */
+:root[data-v2] body #buylistItems:not(#bl-x) .line {
+  position: relative; box-sizing: border-box; min-height: 214px; margin: 0 0 13px; padding: 12px; border-style: solid; border-color: var(--s-v2-rule); border-width: var(--s-v2-edge) var(--s-v2-edge) var(--s-v2-edge) 0; /* the left edge: the approved / concern bar, or the plain edge - set just below */
+  border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow);
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .line:not(.bl-approved):not(.bl-warn) { border-left: var(--s-v2-edge) solid var(--s-v2-rule); }
+:root[data-v2] body #buylistItems:not(#bl-x) .line.bl-approved { border-left: 4px solid var(--s-bl-ok-bar, var(--s-green)); }
+:root[data-v2] body #buylistItems:not(#bl-x) .line.bl-warn:not(.bl-approved) { border-left: 3px solid var(--s-bl-warn-bar, var(--s-yellow)); }
+:root[data-v2] body #buylistItems:not(#bl-x) .line.bl-approved { background: var(--s-bl-ok-bg, var(--s-green-bg)); }
+:root[data-v2] body #buylistItems:not(#bl-x) .line.bl-warn:not(.bl-approved) { background: var(--s-bl-warn-bg, var(--s-yellow-bg)); }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .line { border-radius: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .line > .bl-head { align-items: flex-start; gap: 10px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .line .bl-headtext { flex: 1 1 auto; min-width: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .line .l-top { flex-wrap: wrap; row-gap: 4px; min-width: 0; } /* the ASIN, the badges and the Approved badge wrap instead of running under the three dots */
+:root[data-v2] body #buylistItems:not(#bl-x) .line .l-top .bl-ok-badge { max-width: 100%; box-sizing: border-box; }
+:root[data-v2] body #buylistItems:not(#bl-x) .line .l-title { font: 600 15px/20px var(--s-font); margin: 2px 0 4px; color: var(--s-v2-ink); overflow-wrap: anywhere; }
+/* More = the three dots, top right (its text stays "More" for the accessible name) */
+:root[data-v2] body #buylistItems:not(#bl-x) .line .bl-head > .bl-more-btn {
+  flex: none; position: relative; width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: -6px -6px 0 0; padding: 0; border: 0; background: transparent; box-shadow: none;
+  font-size: 0 !important; line-height: 0 !important; color: var(--s-v2-muted) !important; border: 0 !important; background: transparent !important; box-shadow: none !important; text-decoration: none !important;
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .line .bl-head > .bl-more-btn::before { content: "\22ef"; font: 700 24px/44px var(--s-font); display: block; text-align: center; }
+
+/* chips (A2): display only, wrap to two lines, "+N" opens Why */
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 4px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-chip {
+  display: inline-block; box-sizing: border-box; max-width: 100%; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--s-v2-rule); background: var(--s-v2-paper);
+  color: var(--s-v2-ink-2); font: 700 11px/16px var(--s-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-chip[hidden] { display: none; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-chip { border-radius: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-chip-concern, :root[data-v2] body #buylistItems:not(#bl-x) .bl-chip-stuck, :root[data-v2] body #buylistItems:not(#bl-x) .bl-chip-flag { background: var(--s-yellow-bg); border-color: var(--s-yellow); color: var(--s-yellow-ink); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-voc-excellent, :root[data-v2] body #buylistItems:not(#bl-x) .bl-voc-good { background: var(--s-green-bg); border-color: var(--s-green); color: var(--s-green-ink); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-voc-fair { background: var(--s-yellow-bg); border-color: var(--s-yellow); color: var(--s-yellow-ink); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-voc-poor, :root[data-v2] body #buylistItems:not(#bl-x) .bl-voc-very-poor { background: var(--s-red-bg); border-color: var(--s-red); color: var(--s-red-ink); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-voc-none { color: var(--s-v2-muted); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-chip-adjusted { background: var(--s-v2-action-bg); border-color: transparent; color: var(--s-v2-action); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-more-chip { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12px 0; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-more-chip .bl-chip { background: var(--s-v2-action-bg); border-color: transparent; color: var(--s-v2-action); }
+
+/* the three margin bars: ONE button, >= 44 px; its dollars open under it */
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-stats.bl-meters { display: block; margin: 6px 0 4px; padding: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-btn {
+  display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 8px; box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 2px 0 4px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; color: inherit; text-align: left; cursor: pointer; text-decoration: none !important;
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-btn * { text-decoration: none !important; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-cell { display: grid; gap: 3px; min-width: 0; align-content: start; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-label { font: 700 11px/14px var(--s-font); letter-spacing: .04em; text-transform: uppercase; color: var(--s-v2-muted); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-cell .s-v2-meter { width: 100%; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-cell { position: relative; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-low-mark { display: inline-block; flex: none; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--s-bl-warn-bar, var(--s-yellow)); filter: drop-shadow(0 0 0 var(--s-v2-ink)); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-cell > .bl-low-mark { position: absolute; top: 2px; right: 2px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-line > .bl-low-mark { margin-right: 6px; vertical-align: 1px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-stat-meter .bl-pct-cell > .bl-low-mark { top: 50%; right: 4px; margin-top: -5px; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-low-mark { border: 0; width: 8px; height: 8px; background: var(--s-bl-warn-bar, var(--s-yellow)); outline: 2px solid var(--s-v2-ink); outline-offset: -2px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-missing { display: block; height: 22px; font: 700 13px/22px var(--s-font); color: var(--s-v2-muted); }
+/* A5: a margin under the existing 12 % rule = the warning fill with high-contrast text; a loss / zero / missing never takes it */
+/* B-2859 R2: ONE placement for every bar (card, %-button cells, More sheet): the number goes INSIDE the fill, else OUTSIDE beside it, else ABOVE a thin full-width track - all in the 22 px box.
+   data-place and --bl-tl (the number's left edge, px) come from ShopperGlance.placeMeter (the laptop table's own function). A track always exists: a loss, a zero and a short fill keep it too. */
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter { background: var(--s-v2-track); min-width: var(--label-size, 0px); } /* a figure wider than its column keeps its own column (never cut, never past the edge) */
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter > span { top: 0; left: var(--bl-tl, 6px); right: auto; }
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter[data-place="inside"] > span { color: var(--s-v2-on-action); }
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter[data-sign="neg"] > span { color: var(--s-v2-negative); }
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter[data-sign="zero"] > span { color: var(--s-v2-muted); }
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter[data-place="above"] { background: linear-gradient(var(--s-v2-track), var(--s-v2-track)) left bottom / 100% 6px no-repeat; }
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter[data-place="above"]::before { inset: auto auto 0 0; height: 6px; width: var(--extent, 0%); border-radius: 3px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter[data-place="above"]::after { inset: auto 0 0 auto; height: 6px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .s-v2-meter[data-place="above"] > span { top: 0; left: 0; line-height: 14px; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .s-v2-meter[data-place="above"]::before { border-radius: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-cell[data-v2-state="warning"] .s-v2-meter { --fill: var(--s-bl-warn-bar, var(--s-yellow)); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-cell[data-v2-state="warning"] .s-v2-meter[data-place="inside"] > span { color: var(--bl-warn-on); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-detail { margin: 2px 0 4px; padding: 8px 10px; border-radius: 8px; background: var(--s-v2-paper); font: 400 13px/18px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-detail[hidden] { display: none; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-line { margin: 0 0 4px; overflow-wrap: anywhere; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-line:last-child { margin-bottom: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-line b { color: var(--s-v2-ink); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-sheet { margin: 10px 0 0; }
+
+/* controls: Rec. | Buy qty | Set | Why | Approve - each control >= 44 px; one layout rule per width range (2 rows below 360, or when a label would clip) */
+:root[data-v2] body #buylistItems:not(#bl-x) .buy-controls {
+  display: grid; grid-template-columns: minmax(36px, 1fr) 58px 46px 56px minmax(84px, 1.5fr); gap: 5px; align-items: end; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--s-v2-rule);
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .buy-controls.bl-controls-2row { grid-template-columns: minmax(36px, 1fr) 58px 46px 56px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .buy-controls.bl-controls-2row .bl-approve-btn { grid-column: 1 / -1; }
+@media (max-width: 359px) {
+  :root[data-v2] body #buylistItems:not(#bl-x) .buy-controls { grid-template-columns: minmax(36px, 1fr) 58px 46px 56px; }
+  :root[data-v2] body #buylistItems:not(#bl-x) .buy-controls .bl-approve-btn { grid-column: 1 / -1; }
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-rec { display: grid; justify-items: start; align-content: end; gap: 1px; min-width: 0; padding-bottom: 2px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-rec .bs-label { font: 700 11px/14px var(--s-font); letter-spacing: .02em; text-transform: none; color: var(--s-v2-muted); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-rec .bs-value { font: 700 16px/20px var(--s-font); font-variant-numeric: tabular-nums; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-rec-cover { font: 500 11px/14px var(--s-font); color: var(--s-v2-muted); white-space: nowrap; }
+:root[data-v2] body #buylistItems:not(#bl-x) .buy-controls .qty-input {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 44px; margin: 0; padding: 0 4px; text-align: center; font: 700 16px/20px var(--s-font); font-variant-numeric: tabular-nums;
+  border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-panel); color: var(--s-v2-ink); -moz-appearance: textfield; appearance: textfield;
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .buy-controls .qty-input::-webkit-outer-spin-button, :root[data-v2] body #buylistItems:not(#bl-x) .buy-controls .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .buy-controls button { box-sizing: border-box; min-width: 0; min-height: 44px; height: 44px; margin: 0; padding: 0 6px; border-radius: var(--s-v2-ctl-radius); font: 700 14px/20px var(--s-font); white-space: nowrap; overflow: visible; }
+
+/* the card's Why band: concern, stuck, adjusted, flags, VoC, then the reason and the Buy Score words */
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-why { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--s-v2-paper); border-left: 3px solid var(--s-v2-rule); font: 400 13px/18px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-why[hidden] { display: none; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-why-part { margin: 0 0 6px; white-space: pre-line; overflow-wrap: anywhere; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-why-part:last-child { margin-bottom: 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-why-concern { padding: 6px 8px; border-radius: 6px; background: var(--s-bl-warn-bg, var(--s-yellow-bg)); color: var(--s-v2-ink); border-left: 3px solid var(--s-bl-warn-bar, var(--s-yellow)); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-why-head { color: var(--s-v2-ink); }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-why { border-radius: 0; }
+
+/* the More sheet: the ROI bars take the full width of their cell */
+/* B-2859 R2: the More sheet's figure grid. A real 20 px gutter between columns; a column is as wide as the widest label (--bl-more-col), so two columns appear only where both fit and
+   one column otherwise; a label never wraps and never touches its neighbour; the values of a row sit on one common line (bottom-aligned) even if a label did wrap. */
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-sheet .bl-more { --bl-more-col: 84px; grid-template-columns: repeat(auto-fit, minmax(var(--bl-more-col), 1fr)); column-gap: 20px; row-gap: 10px; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-sheet .bl-more { --bl-more-col: 112px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-sheet .bl-more > .bl-stat { min-width: 0; align-items: flex-start !important; justify-content: space-between; text-align: left; padding: 6px 0; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-sheet .bl-more > .bl-stat > .bs-label { white-space: nowrap; text-align: left; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-sheet .bl-more > .bl-stat > .bs-value { text-align: left; max-width: 100%; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-stat-meter .bs-value { display: block; width: 100%; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-stat-meter .bl-pct-cell { display: block; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-stat-meter .bl-pct-label { display: none; }
+
+/* ---- Retro: retro-core.css restates sizes and faces with !important; the page's own sizes are restated the same way ---- */
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-hero-label:not(.s-sl-body), :root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-label:not(.s-sl-body) { font-family: var(--s-pixel) !important; text-transform: uppercase; letter-spacing: .02em; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-hero-label { font-size: 16px !important; line-height: 20px !important; color: inherit !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-label { font-size: 14px !important; line-height: 18px !important; color: var(--s-v2-muted) !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-hero-num { font-size: clamp(20px, calc(100cqw / (var(--bl-len, 9) * .52)), 34px) !important; line-height: 1.12 !important; color: inherit !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-hero-num .s-v2-fraction { font-size: .71em !important; line-height: 1 !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-hero-pill { font-size: 14px !important; line-height: 17px !important; color: inherit !important; margin-top: 2px !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-ring-pct { font-size: 20px !important; color: inherit !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat { border: 0 !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; min-height: 0 !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-value { font-size: 17px !important; line-height: 22px !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-sub { font-size: 14px !important; line-height: 18px !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-goal-stats .s-stat-value.spend-chip-cushion-negative { color: var(--s-v2-negative) !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-line-left { font-size: 15px !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-line-sub { font-size: 14px !important; }
+:root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-bd-label, :root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-bd-value { font-size: 14px !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-rec .bs-label { color: var(--s-v2-muted) !important; font-family: var(--s-font) !important; text-transform: none; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-pct-label { font-size: 14px !important; line-height: 16px !important; font-family: var(--s-pixel) !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-pct-label.s-sl-body { font-family: var(--s-font) !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-chip { font-size: 14px !important; line-height: 18px !important; font-family: var(--s-font) !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-pct-detail, :root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-why { font-size: 14px !important; line-height: 19px !important; font-family: var(--s-font) !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-rec .bs-value { font-size: 16px !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-rec-cover { font-size: 14px !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-more-chip { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-more-chip::before, :root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-more-chip::after { content: none !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-pct-btn::before, :root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-pct-btn::after { content: none !important; }
+
+/* ---- narrower than 340 px (a very small phone): a smaller ring and a smaller amount in the goal card, set here in plain CSS, so the amount never runs into the ring ---- */
+@media (max-width: 339px) {
+  :root[data-v2] body #blGoalHost:not(#bl-x) .bl-ring-wrap, :root[data-v2] body #blGoalHost:not(#bl-x) .bl-ring-wrap .s-v2-ring { width: 72px; height: 72px; }
+  :root[data-v2] body #blGoalHost:not(#bl-x) .bl-ring-pct { font-size: 16px; }
+  :root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-ring-pct { font-size: 16px !important; }
+}
+
+/* ---- 400 px and narrower (every common phone up to 393): the compact line keeps just the chevron (the words stay for a screen reader), so the label "Left to approve" and both amounts fit whole ---- */
+@media (max-width: 400px) {
+  :root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-more { font-size: 0 !important; }
+  :root[data-v2] body #blGoalHost:not(#bl-x) .bl-line-more::after { content: "\25be"; font: 700 18px/18px var(--s-font); }
+}
+@media (max-width: 440px) {
+  :root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-line-more { font-size: 0 !important; }
+  :root[data-v2][data-theme="retro"] body #blGoalHost:not(#bl-x) .bl-line-more::after { content: "\25be"; font: 700 18px/18px var(--s-font); }
+}

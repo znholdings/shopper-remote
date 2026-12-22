@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.317">
+<html lang="en" data-build="v2.0.318">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -204,6 +204,7 @@
   <link rel="stylesheet" href="inv-packing.css" /><!-- B-1515 (v2.0.107): Packing icon beside the printer on Stock rows -->
   <link rel="stylesheet" href="daily.css" /><!-- B-1257 (v2.0.73): The Daily (Home) + B-1256 short Do next cards -->
   <link rel="stylesheet" href="dash-v2.css" /><!-- B-2845 (V2 Stage 2): the Dashboard's V2 look; every rule is under :root[data-v2] -->
+  <link rel="stylesheet" href="buylist-v2.css" /><!-- B-2859 (V2 Stage 2): the Buylist's V2 look (goal card, margin bars, chips, Why); every rule is under :root[data-v2] -->
   <link rel="stylesheet" href="phone-nav.css" /><!-- B-1233 (v2.0.73): the sidebar navigation -->
   <link rel="stylesheet" href="phone-nav-v2.css" /><!-- B-2790: V2 navy menu, Light only - delete this line to switch it off -->
   <link rel="stylesheet" href="phone-pages.css" /><!-- B-1792 (v2.0.135): the new pages -->
@@ -470,6 +471,7 @@
 
       <div id="buylistPane" hidden>
         <div id="buyTabsHostBuylist"></div><!-- B-2359 (v2.0.205): remote/buy-tabs-view.js -->
+        <div id="blGoalHost" hidden></div><!-- B-2859 (V2 Stage 2): the goal card, drawn by remote/buylist-goal-view.js (V2 only; empty and hidden otherwise) -->
         <div class="controls">
           <!-- B-2359 (v2.0.205): Generate is the tab bar's "1" (remote/buy-tabs-view.js) - the one place. -->
           <button id="approveAllBtn" class="secondary-btn">Approve Adjusted</button>
@@ -903,6 +905,8 @@
   <script src="info-tip.js"></script><!-- B-2069 (v2.0.158) -->
   <script src="why-fold.js"></script><!-- B-2085 (v2.0.161): ShopperWhy.wrap, the phone twin of lib/info-tip.js wrapWhy -->
   <script src="plain-text.js"></script><!-- B-2073 (v2.0.158) -->
+  <script src="buylist-card-view.js"></script><!-- B-2859 (V2 Stage 2): the V2 Buy list card parts (margin bars, chips, Why) - before app.js -->
+  <script src="buylist-goal-view.js"></script><!-- B-2859 (V2 Stage 2): the goal card (hero, ring, stats, Breakdown, pin) - before app.js -->
   <script src="store-badge.js"></script><!-- B-2322 (v2.0.203): ShopperStoreBadge, the Supplier stat's store badge (before app.js) -->
   <!-- B-1137 (v2.0.60): the Walmart pack-rank editor (app.js renderPrompt draws it). -->
   <script src="keep-place.js"></script><!-- B-2407: = lib/keep-place.js (byte copy) -->

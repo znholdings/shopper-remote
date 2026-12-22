@@ -112,6 +112,7 @@
       var dot = el("span", "bl-stage-dot", s.action ? (s.done ? "↻" : "▶") : s.state === "done" ? "✓" : s.n); dot.setAttribute("aria-hidden", "true");
       var text = el("span", "bl-stage-text");
       text.append(el("span", "bl-stage-label", s.n + " · " + s.label), el("span", "bl-stage-sub", s.sub));
+      b.setAttribute("data-v2-figure", ""); // B-2859 A4: a stage button with a live count in its words takes the body face whole (inert with V2 off)
       b.append(dot, text);
       b.addEventListener("click", function () { press(s.key, page, b); });
       li.append(b); ol.append(li);

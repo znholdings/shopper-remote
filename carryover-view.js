@@ -95,7 +95,9 @@
       acts.appendChild(btnOf("Undo ignore", "mini-btn", (b) => act("carryOverDecide", { key: line.key, asin: line.asin, fromDay: day.day, choice: "undo" }, { btn: b })));
     } else {
       acts.appendChild(btnOf("Ignore", "mini-btn", (b) => act("carryOverDecide", { key: line.key, asin: line.asin, fromDay: day.day, choice: "ignore" }, { btn: b })));
-      acts.appendChild(btnOf(line.stockCap && line.remainingPick < line.remaining ? "Add remaining " + line.remainingPick + " (stock cap)" : "Add remaining " + line.remainingPick, "mini-btn primary-btn", (b) => apply(line, "remaining", line.remainingPick, b)));
+      const addRem = btnOf(line.stockCap && line.remainingPick < line.remaining ? "Add remaining " + line.remainingPick + " (stock cap)" : "Add remaining " + line.remainingPick, "mini-btn primary-btn", (b) => apply(line, "remaining", line.remainingPick, b));
+      addRem.setAttribute("data-v2-figure", ""); // B-2859 A4: a live number in the label (inert with V2 off)
+      acts.appendChild(addRem);
       // B-2072 (v2.0.158): Today's / Qty / Custom sit behind a ⋯ (payloads unchanged).
       const more = btnOf("⋯", "mini-btn co-more", () => {
         const on = extra.hidden; extra.hidden = !on;
@@ -161,7 +163,9 @@
     if (host.hidden) return;
     const sec = el("section", "card co-card");
     const head = el("h3", "", "Not fully bought - last 3 days");
-    head.appendChild(el("span", "count", " " + count));
+    const cnt = el("span", "count", " " + count);
+    cnt.setAttribute("data-v2-figure", ""); // B-2859 A4
+    head.appendChild(cnt);
     sec.appendChild(head);
     if (finishList) sec.appendChild(el("div", "co-banner", "Finishing " + dayWords(finishList.day) + "'s orders - Generate makes today's list")); // B-2193
     if (setAside && (finishList || !data.hasList)) sec.appendChild(btnOf("Bring back today's list (" + setAside.lines + " lines)", "mini-btn", async (b) => { const r = await act("buylistBringBack", {}, { btn: b }); if (r && r.ok) say("Today's list is back."); }));

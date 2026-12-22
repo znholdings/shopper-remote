@@ -237,6 +237,7 @@
       row.setAttribute("data-t", text);
       const chip = el("button", "cl-chip s-plain-btn" + (p.action === "approve" ? "" : " cl-skip"), text);
       chip.type = "button";
+      chip.setAttribute("data-v2-figure", ""); // B-2859 A4: "Claude: approve 12" carries a live number (inert with V2 off)
       chip.addEventListener("click", function (e) {
         e.preventDefault();
         e.stopPropagation();

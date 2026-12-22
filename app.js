@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.317";
+const APP_BUILD = "v2.0.318";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -111,6 +111,7 @@ function toast(text, isError) {
 }
 
 const money = (n) => `$${(Number(n) || 0).toFixed(2)}`;
+const blMoney = (n) => "$" + (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // B-2859 R3: the V2 Buylist look draws its amounts with thousands commas (V2 off keeps money())
 
 // ---------------------------------------------------------------- auth
 function readTokensFromHash() {
@@ -1941,6 +1942,7 @@ function renderBuylist(bl) {
   if (!bl) {
     els.buylistMeta.textContent = "No buylist generated yet.";
     els.buylistApproved.textContent = "";
+    if (blV2() && self.ShopperBuylistGoal) self.ShopperBuylistGoal.paint(null); // B-2859: no list, no goal card
     els.buylistItems.innerHTML = "";
     lastRenderedBuylistFp = undefined;
     return;
@@ -1984,6 +1986,7 @@ function renderBuylist(bl) {
     els.buylistApproved.textContent = `Approved ${money(approvedTotal)} of ${money(neededToday)} goal \u00b7 ${tail}${tpNote}`;
   }
   els.buylistApprovedBar.hidden = !hasTarget;
+  if (blV2() && self.ShopperBuylistGoal) self.ShopperBuylistGoal.paint(blGoalArgs(bl, approvedTotal, neededToday, hasTarget, tpToday)); // B-2859: the goal card (V2 only; the old line + bar are hidden by buylist-v2.css)
   if (hasTarget) {
     const fillPct = Math.max(0, Math.min(100, (approvedTotal / neededToday) * 100));
     els.buylistApprovedFill.style.width = `${fillPct}%`;
@@ -1992,6 +1995,8 @@ function renderBuylist(bl) {
     els.buylistApprovedFill.classList.toggle("pc-over", overCents < 0);
   }
 
+  const blCard = blV2() ? self.ShopperBlCard : null; // B-2859 (V2 Stage 2): the V2 card parts; null = today's card
+  if (blCard) { blCard.setContext({ sbPeriods: bl.sbPeriods }); blCard.snapshot(els.buylistItems); } // the bars keep their placement across this redraw
   els.buylistItems.innerHTML = "";
 
   // P-41: "I want confirmed, contingency, and old meat divided up into
@@ -2010,7 +2015,8 @@ function renderBuylist(bl) {
     const head = document.createElement("h2");
     head.className = "section-head bl-section-head";
     head.innerHTML =
-      `${escapeHtml(sec.title)} <span class="count">${counted.length} line${counted.length === 1 ? "" : "s"} · ${money(total)}</span>`;
+      `${escapeHtml(sec.title)} <span class="count">${counted.length} line${counted.length === 1 ? "" : "s"} · ${blCard ? blMoney(total) : money(total)}</span>`;
+    if (blCard) head.setAttribute("data-v2-figure", ""); // B-2859 A4: a heading with a live count and money takes the body face whole
     sectionWrap.appendChild(head);
 
     // P-45: Claude's plain-English read on the Old Meat pool - shown on
@@ -2063,12 +2069,36 @@ function renderBuylist(bl) {
     const head = document.createElement("h2");
     head.className = "section-head bl-section-head";
     head.textContent = `Other (${ungrouped.length})`;
+    if (blCard) head.setAttribute("data-v2-figure", ""); // B-2859 A4
     sectionWrap.appendChild(head);
     for (const i of ungrouped) sectionWrap.appendChild(buylistCard(i));
     els.buylistItems.appendChild(sectionWrap);
   }
+  if (blCard) { blCard.endSnapshot(); blCard.fit(els.buylistItems); blCard.watch(els.buylistItems); } // B-2859: chips to two lines, Approve never clipped
+  if (self.ShopperStarlight && blV2()) self.ShopperStarlight.scan(els.buylistItems); // B-2859 A4: the tagged labels take the body face
   if (keepPlace) window.ShopperKeepPlace.restore(keepPlace, { focus: false }); // B-2407
 }
+// B-2859: what the goal card draws, from the latest payload. approved = the approved lines + today's Target plans (the Approved line's own number).
+function blGoalArgs(bl, approvedTotal, neededToday, hasTarget, tpToday) {
+  const items = (bl && bl.items) || [];
+  const sum = (f) => items.filter((i) => i.decision === "approved" && f(i)).reduce((t, i) => t + lineCostPhone(i), 0); // the laptop's computeApprovedTotals(), per section
+  return {
+    approved: approvedTotal, goal: neededToday, hasTarget: hasTarget, tpToday: tpToday,
+    sections: { list: sum((i) => i.section !== "offbeat" && !i.pastGoal), past: sum((i) => i.section !== "offbeat" && !!i.pastGoal), oldMeat: sum((i) => i.section === "offbeat") },
+    day: (lastPayload && lastPayload.day) || null, monthlyGoal: bl && bl.monthlyGoal != null ? bl.monthlyGoal : null, cushionLabel: (bl && bl.cushionLabel) || "",
+  };
+}
+function blGoalNow() { // the 2-second tick (buylist-goal-view.js): the same args from the payload as it is now
+  const bl = lastPayload && lastPayload.buylist;
+  if (!bl) return null;
+  const tpAdjust = bl.targetPlans && Number.isFinite(Number(bl.targetPlans.adjust)) ? Number(bl.targetPlans.adjust) : 0;
+  const approved = (bl.items || []).filter((i) => i.decision === "approved").reduce((s, i) => s + lineCostPhone(i), 0) + tpAdjust;
+  const needed = Number(lastPayload.day && lastPayload.day.neededToday) || 0;
+  return blGoalArgs(bl, approved, needed, (bl.items || []).length > 0 && needed > 0, !!(bl.targetPlans && Number(bl.targetPlans.todayDollars) > 0));
+}
+if (self.ShopperBuylistGoal) self.ShopperBuylistGoal.bind(blGoalNow); // the day numbers move without the list changing
+// B-2859 (V2 Stage 2): the V2 switch, read from the page (the one inline line in index.html), and the V2 card parts loaded.
+function blV2() { return document.documentElement.hasAttribute("data-v2") && !!self.ShopperBlCard; }
 
 // B-2436: "Kept from Thu 11/26 - stays until bought" (same words as lib/buylist-keep.js keptChipText; the phone has no imports)
 function keptChipWords(keptFrom, keptReason, keptTry) {
@@ -2102,6 +2132,7 @@ function scorecardOf() {
   return sp && sp.asinScorecard && Array.isArray(sp.asinScorecard.best) ? sp.asinScorecard : null;
 }
 function buylistCard(i) {
+  const V2 = blV2(); // B-2859 (V2 Stage 2): every change below is gated on it; V2 off = today's card
   const row = document.createElement("div");
   row.className = `line bl-${i.decision || "undecided"}`;
   if (i.hasConcern) row.classList.add("bl-warn"); // B-2132 (v2.0.167)
@@ -2142,6 +2173,11 @@ function buylistCard(i) {
     `${leadChipWords(i.leadEstimate) ? `<div class="bl-lead-chip">${escapeHtml(leadChipWords(i.leadEstimate))}</div>` : ""}` + // B-2328: a line sent from Tracked Leads
     `${keptChipWords(i.keptFrom, i.keptReason, i.keptTry) ? `<div class="bl-lead-chip bl-kept-chip">${escapeHtml(keptChipWords(i.keptFrom, i.keptReason, i.keptTry))}</div>` : ""}` + // B-2436: kept until bought
     `${i.hazmat ? `<div><span class="bl-hazmat-chip">\u26a0 HAZMAT</span></div>` : ""}`; // B-2435
+  if (V2) { // B-2859 A2: VoC / flag strip / stuck / adjusted / concern chips under the title (display only; their details open in Why)
+    const chips = self.ShopperBlCard.chipsRow(i);
+    const t = headText.querySelector(".l-title");
+    if (chips && t) t.after(chips);
+  }
   { // B-2701: the small Top / Bottom #n pill sits INLINE in the top line, before the status / Approved badge (display only - no buy list logic reads it)
     const sb = self.ShopperAsinScorecardView ? self.ShopperAsinScorecardView.badge(i.asin, scorecardOf()) : null;
     const top = headText.querySelector(".l-top");
@@ -2151,11 +2187,11 @@ function buylistCard(i) {
   head.appendChild(headText);
   row.appendChild(head);
 
-  const stats = document.createElement("div");
-  stats.className = "bl-stats";
+  const stats = V2 ? self.ShopperBlCard.pctBlock(i) : document.createElement("div"); // B-2859 A3: V2 = the three margin bars as one button (the dollars open under it)
+  if (!V2) stats.className = "bl-stats";
   // B-1741 (v2.0.127): the adjusted quantity first (0 on a line past 3x goal).
   if (i.pastGoal) row.classList.add("bl-past-goal");
-  stats.innerHTML =
+  if (!V2) stats.innerHTML =
     statCell("Buy qty", fmtQty(i.qty)) +
     (i.v3Cover != null ? statCell("Cover", fmtQty(i.v3Cover) + "d") : "") + // B-1717 (v2.0.126): Quantity v3 days of cover
     statCell("30d mgn", fmtPct(i.sb30MarginPct)) + // B-2106 (v2.0.164): Sellerboard's last 30 days (net profit / sales)
@@ -2181,7 +2217,7 @@ function buylistCard(i) {
     statCell("SB rec", fmtQty(i.sbQty)) + statCell("RP rec", fmtQty(i.rpQtyRaw)) +
     (i.v3Ordered != null ? statCell("Ordered", fmtQty(i.v3Ordered)) : "") + // B-1806 (v2.0.137): Shopper's own ordered-not-delivered
     statCell("Rank", Number.isFinite(i.rank) ? String(Math.round(i.rank)) : "-") + // B-1740 (v2.0.127)
-    statCell("Unit cost", i.unitCost != null ? money(i.unitCost) : "-") +
+    statCell("Unit cost", i.unitCost != null ? (V2 ? blMoney(i.unitCost) : money(i.unitCost)) : "-") +
     statCell("30d ROI", fmtPct(i.sb30RoiPct)) + // B-2741: moved here from the card
     statCell("60d ROI", fmtPct(i.sb60RoiPct)) +
     statCell("RP ROI", fmtPct(i.rpRoiPct)) +
@@ -2190,6 +2226,18 @@ function buylistCard(i) {
     statCell("RP inbound", fmtQty(i.rpInboundQty)) +
     statCell("RP total", fmtQty(i.rpTotalQuantity)) +
     statCell("Supplier", i.supplierNames ? (typeof ShopperStoreBadge !== "undefined" ? ShopperStoreBadge.badgeHtml(i.supplierNames) : escapeHtml(i.supplierNames)) : "-"); // B-2322: a store badge, the name stays in its tip
+  if (V2) { // B-2859: the ROI cells get their bars; Source / SB Ordered / RP Ordered / Spend join the sheet (the four the card never had)
+    for (const [label, key] of [["30d ROI", "r30"], ["60d ROI", "r60"], ["RP ROI", "rrp"]]) {
+      const old = [...more.querySelectorAll(".bl-stat")].find((c) => c.firstChild && c.firstChild.textContent === label);
+      if (old) old.replaceWith(self.ShopperBlCard.roiCell(i, key));
+    }
+    const qs = Array.isArray(i.qtySources) ? i.qtySources : [];
+    const hasSb = qs.includes("sellerboard"), hasRp = qs.includes("replen_pulse");
+    more.insertAdjacentHTML("beforeend",
+      statCell("Source", hasSb && hasRp ? "Both" : hasSb ? "SB" : hasRp ? "RP" : "?") + // the desktop's own words (buylist.js row-badge)
+      statCell("SB Ordered", fmtQty(i.sbAlreadyOrderedQty)) + statCell("RP Ordered", fmtQty(i.rpAlreadyOrderedQty)) +
+      statCell("Spend", i.qty != null && i.unitCost != null ? blMoney(lineCostPhone(i)) : "-"));
+  }
 
   // B-1080 (v2.0.55): the card keeps its number row, Approve and Qty. Promote /
   // Demote / Push / Block, Prep Center, the Details figures, "Why this Buy
@@ -2220,7 +2268,7 @@ function buylistCard(i) {
   // A tap on the dimmed backdrop (not the box) closes it.
   sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
   const moreBtn = document.createElement("button");
-  moreBtn.className = "mini-btn bl-more-btn";
+  moreBtn.className = V2 ? "ghost-btn bl-more-btn" : "mini-btn bl-more-btn"; // B-2859: V2 draws it as the three dots (a quiet-level button: no pixel face in Retro)
   moreBtn.type = "button";
   moreBtn.textContent = "More";
   moreBtn.setAttribute("aria-haspopup", "dialog");
@@ -2232,7 +2280,7 @@ function buylistCard(i) {
   more.hidden = false;
 
   const actions = document.createElement("div");
-  actions.className = "l-actions";
+  actions.className = V2 ? "l-actions buy-controls" : "l-actions"; // B-2859: V2 = Rec. | Buy qty | Set | Why | Approve, each >= 44 px
   // The four list moves, in the sheet; a move closes it (the card re-draws in place).
   const moves = document.createElement("div");
   moves.className = "l-actions bl-sheet-moves";
@@ -2241,12 +2289,12 @@ function buylistCard(i) {
   // was always false, so this toggle could never say "Unapprove".
   const isApproved = i.decision === "approved";
   const approveBtn = document.createElement("button");
-  approveBtn.className = "mini-btn";
+  approveBtn.className = V2 ? "mini-btn primary-btn bl-approve-btn" : "mini-btn";
   approveBtn.textContent = isApproved ? "Unapprove" : "Approve";
   approveBtn.addEventListener("click", () =>
     buylistAction(i.asin, isApproved ? "unapprove" : "approve")
   );
-  actions.appendChild(approveBtn);
+  if (!V2) actions.appendChild(approveBtn);
   // ⚠⚠ P-31 (v2.93). The button that used to sit here sent
   // `action: "reject"`. SHOPPER_BUYLIST_ACTION's switch has NO "reject"
   // case - the real set, read off the switch, is:
@@ -2294,6 +2342,7 @@ function buylistCard(i) {
   moves.appendChild(hzLabel);
   if (window.ShopperMenuKinds) window.ShopperMenuKinds.group(moves); // B-2280b: Prep Center | Promote, Push | Block
   sheetBox.append(moves, more); if (ownEl) sheetBox.append(ownEl); // B-2072: the Owned formula under More
+  if (V2) { const dl = document.createElement("div"); dl.className = "bl-pct-detail bl-pct-sheet"; dl.appendChild(self.ShopperBlCard.pctLines(i, "all")); sheetBox.append(dl); } // B-2859 A3: all six, always open
   if (i.v3Note) { const vn = document.createElement("div"); vn.className = "bl-owned muted"; vn.textContent = i.v3Note; sheetBox.append(vn); } // v2.0.172 B-2167/B-2168: why v3 shows this number
 
   const qty = document.createElement("input");
@@ -2315,9 +2364,37 @@ function buylistCard(i) {
   // one, read out of background.js. There is no separate set-quantity
   // message, and inventing one would mean writing buy logic here.
   setQty.addEventListener("click", () => buylistAction(i.asin, "conditional", { qty: Number(qty.value) || 1 }));
-  actions.append(qty, setQty, moreBtn);
-
-  row.appendChild(actions);
+  if (V2) {
+    // B-2859: Rec. (Quantity v3 + days of cover) | Buy qty | Set | Why | Approve; More moves to the card's head as the three dots
+    const rec = document.createElement("div");
+    rec.className = "bl-rec";
+    rec.innerHTML = `<span class="bs-label">Rec.</span><span class="bs-value">${fmtQty(i.recommendedQty)}</span>${i.v3Cover != null ? `<span class="bl-rec-cover" title="Days of cover (Quantity v3)">${fmtQty(i.v3Cover)}d</span>` : ""}`;
+    qty.setAttribute("aria-label", "Buy qty");
+    setQty.classList.add("bl-set-btn");
+    const whyId = "blwhy-" + (i.asin || "");
+    const whyBtn = document.createElement("button");
+    whyBtn.type = "button";
+    whyBtn.className = "mini-btn bl-why-btn";
+    whyBtn.textContent = "Why";
+    const band = self.ShopperBlCard.whyBand(i, whyId);
+    const openNow = self.ShopperBlCard.isWhyOpen(i.asin || "");
+    band.hidden = !openNow;
+    whyBtn.setAttribute("aria-expanded", String(openNow));
+    whyBtn.setAttribute("aria-controls", whyId);
+    whyBtn.addEventListener("click", () => { // memory-only open state (a redraw keeps it, a reload closes it)
+      const on = band.hidden;
+      band.hidden = !on;
+      whyBtn.setAttribute("aria-expanded", String(on));
+      self.ShopperBlCard.setWhyOpen(i.asin || "", on);
+    });
+    actions.append(rec, qty, setQty, whyBtn, approveBtn);
+    head.appendChild(moreBtn); // the ⋯ at the card's top right (its text stays "More")
+    row.appendChild(actions);
+    row.appendChild(band);
+  } else {
+    actions.append(qty, setQty, moreBtn);
+    row.appendChild(actions);
+  }
   // v4.74 (B-572): Ding + "Why this Buy Score" (remote/parity.js) - into the sheet (B-1080).
   if (self.ShopperParity) self.ShopperParity.decorateBuylistCard(sheetBox, i);
   const done = document.createElement("button");
