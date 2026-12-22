@@ -136,6 +136,7 @@
     top.appendChild(chips);
     if ((r.status === "ready" || r.status === "needs_evidence") && r.fileable === false && !r.lapsed) top.appendChild(el("span", "rb-nofile muted small", handWords(r))); // B-2769; B-2836: Zach files it by hand (the open card shows how)
     if (r.note && (r.status === "ready" || r.status === "needs_evidence" || r.status === "skipped_small")) top.appendChild(el("span", "rb-kindnote muted small", r.note)); // B-2769
+    if (r.leftAlone && !(r.case && r.case.did)) top.appendChild(el("span", "rb-kindnote muted small", r.reason)); // B-2943
     var cs = r.case; // B-2750: Amazon's last reply + what Shopper did, one line each, under the title
     if (cs) {
       var cl = el("span", "rb-case");
@@ -221,6 +222,7 @@
   function fileOn() { var f = data && data.file; if (want != null && Date.now() - wantAt < 120000) return want; return !!(f && f.on === true); } // B-2854 review: not known = off
   function fileRow(d, r) {
     if (r.status !== "ready" && r.status !== "needs_evidence") return;
+    if (r.leftAlone) return; // B-2943
     if (r.fileable === false) return; // B-2836: a kind Shopper does not file - no File now or form buttons (handBlock shows how to file it by hand)
     var row = el("div", "rb-actions rb-file-row");
     if (r.status === "ready") {
@@ -264,7 +266,7 @@
     fallback();
   }
   function handBlock(d, r) {
-    if (r.fileable !== false) return;
+    if (r.fileable !== false || r.leftAlone) return; // B-2943
     var open = (r.status === "ready" || r.status === "needs_evidence") && !r.lapsed;
     var later = r.status === "filed" && r.handFiled === true && !r.caseId; // filed by hand, the case ID comes now
     if (!open && !later) return;
@@ -365,6 +367,7 @@
     else bits.push("Not read yet - Main reads them every 4 hours.");
     bits.push(c.role === "yes" ? "Support API role on." : c.role === "no" ? "Support API role not on yet - reading the Case Log page." : "");
     if (c.dayOne) bits.push("First read: " + c.dayOne.read + " cases, " + c.dayOne.matched + " matched.");
+    (c.holds || []).forEach(function (h) { bits.push("Case " + h.caseId + " (" + h.ref + ") waits until " + when(h.until) + " - " + h.words + "."); }); // B-2941
     if (c.pause) bits.push("Off Seller Central's pages until " + when(c.pause.until) + ".");
     if (c.error && !c.running) bits.push("Problem: " + c.error);
     return el("p", "muted small rb-cases-line", "Cases: " + bits.filter(Boolean).join(" "));
