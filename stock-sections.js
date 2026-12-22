@@ -244,6 +244,7 @@
     }
     const szChip = root.ShopperPackOfEdit ? root.ShopperPackOfEdit.sizeChip(r) : null; // B-2679
     if (szChip) { sub.append(szChip); subHas = true; }
+    if (root.ShopperHelperSend && root.ShopperHelperSend.starNode) { sub.append(root.ShopperHelperSend.starNode(r.asin, r.title || r.asin)); subHas = true; } // B-2957: hidden while there is no star
     if (subHas) head.append(sub);
     if (root.ShopperRowThumbs) top.append(root.ShopperRowThumbs.node(r.th, r.asin)); // B-2666: the listing photo
     top.append(head);
@@ -299,6 +300,8 @@
       tools.append(mp);
     }
     if (h && typeof h.packingButton === "function") tools.append(h.packingButton(r)); // B-1512 (v2.0.106)
+    const HS = root.ShopperHelperSend; // B-2957: the way to the choices on a product with no star
+    if (HS && HS.openPick && r.asin) { const b = node("button", "secondary-btn s55-helper-pick", "Prep Helper: good or not?"); b.type = "button"; b.addEventListener("click", () => HS.openPick(r.asin, r.title || r.asin)); tools.append(b); }
     if (tools.firstChild) body.append(tools);
     // v4.74 (B-570/B-571): ✎ Count + the house expiry date (parity.js, unchanged).
     if (root.ShopperParity) root.ShopperParity.decorateProduct(body, r);

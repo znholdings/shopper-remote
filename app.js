@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.321";
+const APP_BUILD = "v2.0.322";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -2076,6 +2076,7 @@ function renderBuylist(bl) {
   }
   if (blCard) { blCard.endSnapshot(); blCard.fit(els.buylistItems); blCard.watch(els.buylistItems); } // B-2859: chips to two lines, Approve never clipped
   if (self.ShopperStarlight && blV2()) self.ShopperStarlight.scan(els.buylistItems); // B-2859 A4: the tagged labels take the body face
+  if (self.ShopperHelperSend && self.ShopperHelperSend.paintBuylistStars) self.ShopperHelperSend.paintBuylistStars(); // B-2957
   if (keepPlace) window.ShopperKeepPlace.restore(keepPlace, { focus: false }); // B-2407
 }
 // B-2859: what the goal card draws, from the latest payload. approved = the approved lines + today's Target plans (the Approved line's own number).
@@ -3788,6 +3789,7 @@ function renderInvBucket(inv) {
   const b = INV_BUCKETS[invBucket];
   const HS = self.ShopperHelperSend; // B-2852: tick House products to send to the Prep Helper
   if (HS) HS.paintBar(false);
+  if (HS && HS.paintSuggest) HS.paintSuggest(!!(invBucket === "helper" && b && inv && inv.available)); // B-2957
   if (!b || !inv || !inv.available) { els.invBucketPanel.hidden = true; return; }
   els.invBucketPanel.hidden = false;
   const rows = invBucketRows(inv.rows, invBucket);
@@ -3822,6 +3824,7 @@ function renderInvBucket(inv) {
     const titleCell = invNode("div", "inv-title-body");
     if (parts.thumb) titleWrap.appendChild(parts.thumb);
     titleCell.appendChild(parts.title);
+    if (HS && HS.starNode) titleCell.appendChild(HS.starNode(r.asin, r.title || r.asin)); // B-2957
     if (withPick) titleCell.insertBefore(HS.pickCell(r), titleCell.firstChild); // B-2852: the tick floats in the name, so a long name keeps its width below it
     titleWrap.appendChild(titleCell);
     cell.appendChild(titleWrap);

@@ -815,6 +815,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   // change never reprices old batches. The name is a text box on the helper page only (the phone's Settings draws numbers, switches and choices).
   S({ key: "shopperHelperName", group: "pipeline", label: "Prep Helper's name", kind: "string", note: "Printed on his sheet. Default: Helper." }),
   S({ key: "shopperHelperRate", group: "pipeline", label: "Prep Helper pay per unit", kind: "number", min: 0, max: 20, step: 0.01, phone: true, unit: "$", note: "Dollars a unit. A batch keeps the rate it was sent at. Default: 0.25." }),
+  S({ key: "shopperHelperBatchUnits", group: "pipeline", label: "Prep Helper units per batch", kind: "number", min: 0, max: 1000, step: 10, phone: true, note: "B-2957: what Suggest a batch aims for. Default: 200." }),
   // ---- Labels: the policy is shared, the hardware stays with its computer ---
   S({ key: "shopperLabelSettings", group: "labels", label: "Labels", kind: "object",
     fields: ["enabled", "labelSource", "fallbackToShopper", "cut", "headerLabel", "numberLabels", "watchPrinter", "copiesCap", "triggers", "schedule", "quiet", "which"], phone: [

@@ -12,13 +12,14 @@
   var pane = doc.getElementById("helperPane");
   if (!P || !L || !pane) return;
   var U = P.ui;
-  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep" }); } catch (e) { /* labels are cosmetic */ }
+  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep", helperPickSet: "Prep Helper: good or not for him" }); } catch (e) { /* labels are cosmetic */ }
 
   var data = null; // pages.helper (null = not sent yet)
   var ships = {}; // ASIN -> units in an unshipped ScanPower batch
   var sig = "";
   var typed = {}; // ASIN -> the text in its quantity box
   var search = "";
+  var suggested = null; // B-2957: { notes: {ASIN: words}, text } after "Suggest a batch"
   var sendForm = null; // { id, unsure } - made at the first press, kept until "done"
   var sending = false;
   var backForms = {}; // batchId -> { lines, day, answer, qText, returnId, unsure, error }
@@ -148,14 +149,17 @@
     f.targetField = U.field("Send to", f.targetSel);
     f.targetNote = el("p", "hlp-addnote small", "");
     f.sendNote = el("p", "muted small", "Pick what he takes from the House. The units leave the House and show as Helper on the Pipeline until they are marked back. Press Send when the units leave the house.");
+    f.suggestBtn = U.btn("Suggest a batch", "secondary-btn hlp-suggest", function () { suggest(); }); // B-2957
+    f.suggestNote = el("p", "muted small hlp-suggest-note", "");
+    f.suggestNote.hidden = true;
     f.rows = el("div", "hlp-rows");
     f.bar = el("div", "hlp-bar");
     f.barText = el("div", "hlp-bar-text", "Nothing picked.");
     f.sendBtn = U.btn("Send", "primary-btn", doSend);
-    f.clearBtn = U.btn("Clear picks", "secondary-btn", function () { typed = {}; drawRows(); });
+    f.clearBtn = U.btn("Clear picks", "secondary-btn", function () { typed = {}; suggested = null; f.suggestNote.hidden = true; drawRows(); });
     f.bar.appendChild(f.barText);
     var bb = el("div", "hlp-bar-btns"); bb.appendChild(f.clearBtn); bb.appendChild(f.sendBtn); f.bar.appendChild(bb);
-    f.sendBody.appendChild(f.targetField); f.sendBody.appendChild(f.targetNote); f.sendBody.appendChild(f.sendNote); f.sendBody.appendChild(f.search); f.sendBody.appendChild(f.rows); f.sendBody.appendChild(f.bar);
+    f.sendBody.appendChild(f.targetField); f.sendBody.appendChild(f.targetNote); f.sendBody.appendChild(f.sendNote); f.sendBody.appendChild(f.search); f.sendBody.appendChild(f.suggestBtn); f.sendBody.appendChild(f.suggestNote); f.sendBody.appendChild(f.rows); f.sendBody.appendChild(f.bar);
   }
 
   function note(kind, text, printId) {
@@ -203,13 +207,13 @@
   function resolveUnsure() {
     if (sendForm && sendForm.unsure && allBatchIds().indexOf(sendForm.id) >= 0) {
       var b = (data.open.concat(data.earlier)).filter(function (x) { return x.id === sendForm.id; })[0];
-      sendForm = null; typed = {};
+      sendForm = null; typed = {}; suggested = null; f.suggestNote.hidden = true;
       note("good", "Batch #" + b.no + " went through - " + L.unitsText(b.lines.reduce(function (t, l) { return t + l.units; }, 0)) + " units.", b.id);
       drawRows();
     }
     if (addForm && addForm.unsure) {
       var ab = data.open.filter(function (x) { return x.id === addForm.batchId; })[0];
-      if (ab && (ab.addIds || []).indexOf(addForm.id) >= 0) { addForm = null; typed = {}; note("good", "The add to Batch #" + ab.no + " went through.", ab.id); drawSendHead(); drawRows(); }
+      if (ab && (ab.addIds || []).indexOf(addForm.id) >= 0) { addForm = null; typed = {}; suggested = null; f.suggestNote.hidden = true; note("good", "The add to Batch #" + ab.no + " went through.", ab.id); drawSendHead(); drawRows(); }
     }
     Object.keys(backForms).forEach(function (id) {
       var bf = backForms[id];
@@ -420,6 +424,33 @@
     return panel;
   }
 
+  // ---- B-2957: Suggest a batch - the computer's own suggestion (in the last publish) fills the boxes; nothing goes until Send ----
+  async function suggest() {
+    var s = data && data.sug;
+    function say(t) { f.suggestNote.textContent = t; f.suggestNote.hidden = !t; }
+    if (!s) return say("The computer has not sent a suggestion yet.");
+    if (!s.ok) return say(s.error || "Stock not read yet - press Refresh to try again");
+    if (pressUnsure()) return note("warn", "The last press has no answer yet - look at the batch before pressing again.");
+    if (Object.keys(typed).length) {
+      var yes = typeof inPageConfirm === "function" ? await inPageConfirm(f.suggestBtn, "Replace the quantities you typed?", { yes: "Yes, replace them", no: "Keep mine" }) : false;
+      if (!yes) return;
+    }
+    var byAsin = {};
+    shelfRows().forEach(function (r) { byAsin[r.asin] = r; });
+    typed = {};
+    var notes = {};
+    (s.picks || []).forEach(function (p) {
+      var r = byAsin[p.asin], n = r ? Math.min(p.units, L.pickMax(r)) : 0;
+      if (!n) return;
+      typed[p.asin] = String(n);
+      if (p.note) notes[p.asin] = p.note;
+    });
+    suggested = { notes: notes };
+    search = ""; f.search.value = "";
+    say(["Suggested: " + s.summary, s.arrivingText].filter(Boolean).join(". "));
+    drawRows();
+  }
+
   // ---- send ----
   function visibleRows() {
     var rows = shelfRows().filter(function (r) { return L.pickMax(r) > 0; }).sort(function (a, b) { return String(a.title || a.asin).localeCompare(String(b.title || b.asin)); });
@@ -455,6 +486,7 @@
     var pkey = "shelf:" + r.asin;
     row.appendChild(editPrepButton(pkey, drawRows));
     if (prepOpen[pkey]) row.appendChild(prepPanelFor(lineFor(r.asin), pkey, drawRows));
+    if (suggested && suggested.notes[r.asin]) row.appendChild(el("div", "muted small hlp-suggest-line", suggested.notes[r.asin])); // B-2957
     var u = ships[r.asin] || 0;
     if (u > 0) row.appendChild(el("div", "small hlp-chip hlp-chip-info", L.unitsText(u) + " already in a ScanPower batch not shipped yet"));
     var pick = el("div", "hlp-pick");
@@ -503,7 +535,7 @@
     sending = false;
     if (r.ok && r.result && r.result.batch) { // only an answer that holds the batch is "done"; a too-long or empty answer is "no answer yet" (the form and its id stay)
       var b = r.result.batch;
-      sendForm = null; typed = {};
+      sendForm = null; typed = {}; suggested = null; f.suggestNote.hidden = true;
       note(r.result.pending ? "info" : "good", r.result.pending ? L.pendingText(r.result) : "Batch #" + b.no + " sent - " + L.unitsText(b.lines.reduce(function (s, l) { return s + l.units; }, 0)) + " units.", r.result.pending ? "" : b.id);
       if (!r.result.pending) showSheet(b);
       drawRows();
@@ -526,7 +558,7 @@
     sending = false;
     if (r.ok && r.result && r.result.batch) {
       var b = r.result.batch;
-      addForm = null; typed = {}; target = "";
+      addForm = null; typed = {}; suggested = null; f.suggestNote.hidden = true; target = "";
       note(r.result.pending ? "info" : "good", r.result.pending ? L.pendingText(r.result) : "Added " + L.unitsText(t.units) + " unit" + (t.units === 1 ? "" : "s") + " to Batch #" + (b.no || tb.no) + ". Print the sheet again.", r.result.pending ? "" : tb.id);
       drawSendHead(); drawRows();
       return;

@@ -36,8 +36,115 @@
     data = d;
     ships = sh && sh.byAsin ? sh.byAsin : {};
     if (dlg) dlg.refresh();
+    repaintStars();
   }
   P.register("helperpick", { render: render });
+
+  // ---- B-2957: the star (computed on the computer), its choices, and Suggest a batch ----------------------------------------------------
+  function sug() {
+    var p = root.lastPayload || (typeof lastPayload !== "undefined" ? lastPayload : null); // eslint-disable-line no-undef
+    var d = (p && U.pageData(p, "helper")) || data;
+    return d && d.sug && d.sug.ok ? d.sug : null;
+  }
+  var mine = {}; // ASIN -> the answer just pressed here, until the computer's next publish says the same
+  function answerOf(a) { var s = sug(); var theirs = (s && s.answers && s.answers[a]) || ""; if (mine[a] === theirs) delete mine[a]; return mine[a] == null ? theirs : mine[a]; }
+  function paintStar(btn) {
+    var a = btn.getAttribute("data-helper-star");
+    var s = sug();
+    var st = s && s.stars && s.stars[a];
+    btn.hidden = !st;
+    btn.textContent = st ? (st[0] === "s" ? "\u2605" : "\u2606") + (st[1] ? "?" : "") : "";
+    if (st) btn.setAttribute("aria-label", "Prep Helper: " + st[2]);
+  }
+  function starNode(asin, name) {
+    var a = up(asin);
+    var b = doc.createElement("button");
+    b.type = "button";
+    b.className = "inv-helper-star";
+    b.setAttribute("data-helper-star", a);
+    b.addEventListener("click", function (e) { e.stopPropagation(); openPick(a, name); });
+    b.addEventListener("keydown", function (e) { e.stopPropagation(); });
+    paintStar(b);
+    return b;
+  }
+  function openPick(asin, name) {
+    var a = up(asin);
+    var opener = doc.activeElement;
+    var over = el("div", "hpk-overlay");
+    var sheet = el("section", "hpk-sheet");
+    sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-label", "Prep Helper: " + (name || a));
+    var s = sug();
+    var st = s && s.stars && s.stars[a];
+    sheet.appendChild(el("h3", "hpk-title", name || a));
+    sheet.appendChild(el("p", "muted small", st ? st[2] : "Say if this product is good for him."));
+    function close() { if (over.parentNode) over.parentNode.removeChild(over); try { if (opener && opener.focus) opener.focus(); } catch (e) { /* none */ } }
+    [["always", "Good for the helper"], ["never", "Not for the helper"], ["", "Let Shopper decide"]].forEach(function (c) {
+      var on = answerOf(a) === c[0];
+      var btn = U.btn((on ? "\u2713 " : "") + c[1], "secondary-btn", function () {
+        U.send("helperPickSet", { asin: a, v: c[0] }, btn).then(function (r) {
+          if (r && r.ok) { mine[a] = c[0]; close(); U.toast("Saved."); } else U.say(r);
+        });
+      });
+      btn.setAttribute("aria-pressed", String(on));
+      sheet.appendChild(btn);
+    });
+    sheet.appendChild(U.btn("Close", "secondary-btn", close));
+    over.appendChild(sheet);
+    over.addEventListener("click", function (e) { if (e.target === over) close(); });
+    doc.body.appendChild(over);
+  }
+  function repaintStars() {
+    Array.prototype.forEach.call(doc.querySelectorAll("[data-helper-star]"), paintStar);
+    paintBuylistStars();
+  }
+  function paintBuylistStars() {
+    var box = $("buylistItems");
+    if (!box) return;
+    var s = sug();
+    var line = $("blHelperShort");
+    if (!line) { line = el("p", "muted small"); line.id = "blHelperShort"; box.parentNode.insertBefore(line, box); }
+    line.textContent = (s && s.shortText) || "";
+    line.hidden = !line.textContent;
+    Array.prototype.forEach.call(box.querySelectorAll(".line[data-asin]"), function (row) {
+      var old = row.querySelector(".bl-helper-star");
+      if (old) old.parentNode.removeChild(old);
+      var st = s && s.buylist && s.buylist[up(row.getAttribute("data-asin"))];
+      var title = st && row.querySelector(".l-title");
+      if (!title) return;
+      var star = el("span", "bl-helper-star", st[0] ? "\u2605? " : "\u2605 ");
+      star.setAttribute("role", "img");
+      star.setAttribute("aria-label", st[1]);
+      title.insertBefore(star, title.firstChild);
+    });
+  }
+  // The Prep Helper list's button (show = that list is on screen)
+  function paintSuggest(show) {
+    var table = $("invBucketTable");
+    var box = $("invSuggest");
+    if (!box) {
+      if (!show || !table) return;
+      box = el("div", "inv-suggest");
+      box.id = "invSuggest";
+      var note = el("p", "muted small");
+      note.setAttribute("role", "status");
+      box.appendChild(U.btn("Suggest a batch", "secondary-btn", function () {
+        var p = root.lastPayload || (typeof lastPayload !== "undefined" ? lastPayload : null); // eslint-disable-line no-undef
+        var d = (p && U.pageData(p, "helper")) || data;
+        var s = d && d.sug;
+        if (!s) { note.textContent = "The computer has not sent a suggestion yet."; return; }
+        if (!s.ok) { note.textContent = s.error || "Stock not read yet - press Refresh to try again"; return; }
+        var words = [s.summary, s.arrivingText].filter(Boolean).join(". ");
+        note.textContent = words;
+        if (!s.picks.length) return;
+        var units = new Map(), notes = new Map();
+        s.picks.forEach(function (x) { units.set(x.asin, x.units); notes.set(x.asin, x.note); });
+        open(s.picks.map(function (x) { return x.asin; }), { startUnits: units, notes: notes, footNote: words });
+      }));
+      box.appendChild(note);
+      table.parentNode.insertBefore(box, table);
+    }
+    box.hidden = !show;
+  }
 
   // ---- the tile -------------------------------------------------------------------------------------------------------------------------
   function paintTile(inv, fmt) {
@@ -150,14 +257,14 @@
   }
   function openBatches() { return data && Array.isArray(data.open) ? data.open : []; }
 
-  function open(asins) {
+  function open(asins, extra) {
     if (dlg) return;
     var miss = missing();
     if (miss.length) { U.toast("Send to Prep Helper is not ready on this phone yet - reload the page.", true); return; }
-    dlg = makeDialog(asins || Array.from(picked));
+    dlg = makeDialog(asins || Array.from(picked), extra || {});
   }
 
-  function makeDialog(asins) {
+  function makeDialog(asins, extra) {
     var L = lib();
     var form = L.makeForm(); // ONE id per dialog, reused on every retry
     var opener = doc.activeElement;
@@ -191,7 +298,9 @@
     var cancelBtn = U.btn("Cancel", "secondary-btn hpk-cancel", function () { close(); });
     btns.appendChild(cancelBtn); btns.appendChild(sendBtn);
     foot.appendChild(totalsEl); foot.appendChild(btns);
-    sheet.appendChild(head); sheet.appendChild(toField); sheet.appendChild(status); sheet.appendChild(list); sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(foot);
+    sheet.appendChild(head); sheet.appendChild(toField); sheet.appendChild(status); sheet.appendChild(list);
+    if (extra.footNote) sheet.appendChild(el("p", "muted small hpk-suggest", extra.footNote)); // B-2957
+    sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(foot);
     over.appendChild(sheet);
 
     function locked() { return !!snapshot && !result; }
@@ -253,6 +362,7 @@
         prepLine.appendChild(edit);
       }
       prod.appendChild(prepLine);
+      if (extra.notes && extra.notes.get(a)) prod.appendChild(el("span", "muted small hpk-why", extra.notes.get(a))); // B-2957
       var u = Number(ships[a]) || 0;
       if (u > 0) prod.appendChild(el("span", "hlp-chip hlp-chip-info hpk-inbatch small", L.unitsText(u) + " already in a ScanPower batch not shipped yet"));
       row.appendChild(prod);
@@ -380,7 +490,9 @@
       if (!data || !data.shelf) { paintLines(); return; }
       var d = L.dialogLines(asins, shelfRows());
       lines = d.lines; gone = d.gone;
-      L.startTyped(lines).forEach(function (v, k) { if (!typed.has(k)) typed.set(k, v); });
+      var start = L.startTyped(lines);
+      if (extra.startUnits) lines.forEach(function (r) { var k = up(r.asin); if (extra.startUnits.has(k)) start.set(k, String(Math.min(extra.startUnits.get(k), L.pickMax(r)))); }); // B-2957
+      start.forEach(function (v, k) { if (!typed.has(k)) typed.set(k, v); });
       paintLines();
     }
     function close() {
@@ -405,7 +517,8 @@
 
   root.ShopperHelperSend = Object.freeze({
     paintTile: paintTile, pickCell: pickCell, keepOnly: keepOnly, paintBar: paintBar, selectAll: selectAll, clearAll: clearAll, chips: chips, open: open,
-    picked: function () { return Array.from(picked); }, ready: ready, missing: missing
+    picked: function () { return Array.from(picked); }, ready: ready, missing: missing,
+    starNode: starNode, openPick: openPick, paintSuggest: paintSuggest, paintBuylistStars: paintBuylistStars
   });
   var all = $("invPickAll"), clr = $("invPickClear"), snd = $("invPickSend");
   if (all) all.addEventListener("click", selectAll);
