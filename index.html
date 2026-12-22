@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.322">
+<html lang="en" data-build="v2.0.323">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -205,6 +205,7 @@
   <link rel="stylesheet" href="daily.css" /><!-- B-1257 (v2.0.73): The Daily (Home) + B-1256 short Do next cards -->
   <link rel="stylesheet" href="dash-v2.css" /><!-- B-2845 (V2 Stage 2): the Dashboard's V2 look; every rule is under :root[data-v2] -->
   <link rel="stylesheet" href="buylist-v2.css" /><!-- B-2859 (V2 Stage 2): the Buylist's V2 look (goal card, margin bars, chips, Why); every rule is under :root[data-v2] -->
+  <link rel="stylesheet" href="pipeline-v2.css" /><!-- B-2958 (V2 Stage 2): the Pipeline's V2 look; every rule is under :root[data-v2] -->
   <link rel="stylesheet" href="phone-nav.css" /><!-- B-1233 (v2.0.73): the sidebar navigation -->
   <link rel="stylesheet" href="phone-nav-v2.css" /><!-- B-2790: V2 navy menu, Light only - delete this line to switch it off -->
   <link rel="stylesheet" href="phone-pages.css" /><!-- B-1792 (v2.0.135): the new pages -->
@@ -597,7 +598,7 @@
           <span id="invSearchCount" class="muted small" aria-live="polite" hidden></span>
         </div>
         <div id="invBucketPanel" class="section" hidden>
-          <h3 id="invBucketTitle"></h3>
+          <h3 id="invBucketTitle" data-v2-figure></h3>
           <p id="invBucketNote" class="muted" hidden></p>
           <!-- B-2852 Part F (phone): tick House products, then Send to Prep Helper (remote/helper-send-view.js draws the list). -->
           <div id="invPickBar" class="inv-pickbar" hidden>
@@ -627,7 +628,7 @@
         <div id="latestSection" class="section"></div>
         <!-- B-1073 (v2.0.55): ids for the collapsible sections + jump row (remote/stock-sections.js). -->
         <div id="invArrivalsSection" class="section">
-          <h3>Arrivals <span id="invArrivalsCount" class="count"></span></h3>
+          <h3>Arrivals <span id="invArrivalsCount" class="count s-v2-badge"></span></h3>
           <div id="invArrivals"></div>
         </div>
         <!-- B-1796 (v2.0.135): remote/pipeline-actions-view.js -->
@@ -637,7 +638,7 @@
         <div id="scanpowerHost"></div><!-- B-1804 (v2.0.137): remote/scanpower-view.js -->
         <div id="fbaStockHost"></div><!-- B-1811 (v2.0.138): remote/fba-stock-view.js -->
         <div id="invProductsSection" class="section">
-          <h3>Products <span id="invProductCount" class="count"></span></h3>
+          <h3>Products <span id="invProductCount" class="count s-v2-badge"></span></h3>
           <p class="inv-shade-legend small muted">Left edge: <span class="inv-key inv-shade-partDelivered">Partly delivered</span> <span class="inv-key inv-shade-delivered">Delivered</span> <span class="inv-key inv-shade-prep">Prep Center</span> <span class="inv-key inv-shade-partShipped">Partly sent out</span> <span class="inv-key inv-shade-shipped">Sent out</span> · white = nothing arrived</p>
           <div id="invRows" class="lines"></div>
         </div>
@@ -918,6 +919,7 @@
   <script src="start-watch.js"></script><!-- B-1955 (v2.0.149) -->
   <script src="push-subs-lib.js"></script><!-- B-2924: GENERATED from lib/push-subs.js (test/_push-subs-bundle.mjs); before app.js, which saves the phone's subscription tagged -->
   <script src="menu-kinds.js"></script><!-- B-2280b: group a sheet's moves by kind (before app.js) -->
+  <script src="pipeline-v2-view.js"></script><!-- B-2958 (V2 Stage 2): the Pipeline tiles, Needs you tile and Arriving today bars (V2 only) - before app.js -->
   <script src="app.js"></script>
   <!-- B-1233 (v2.0.73): the sidebar navigation (after app.js, which wires each tab button). -->
   <script src="pages-view.js"></script><!-- B-1792 (v2.0.135): the registry the new pages hang on -->

@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.322";
+const APP_BUILD = "v2.0.323";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -3245,7 +3245,7 @@ function invPaintDueToday(inv) {
     const list = dest && Array.isArray(dest.byCarrier) ? dest.byCarrier : [];
     if (!list.length) { box.appendChild(txt("inv-today-empty", "None left today", "Nothing more arriving today")); return; }
     box.title = "Still arriving today";
-    box.appendChild(txt("inv-today-label", "Arriving today", "Still arriving today"));
+    box.appendChild(self.ShopperPipeV2 ? self.ShopperPipeV2.head(invUnits(dest.units) + " due today") : txt("inv-today-label", "Arriving today", "Still arriving today")); // B-2958
     let shown = list, more = null;
     if (list.length > 4) { // the 3 largest NAMED carriers, then one "+N more" line (N = named carriers left; the unnamed words are summed into the units)
       const named = list.filter((c) => c.carrier !== "" && c.carrier !== "not shipped yet");
@@ -3275,6 +3275,7 @@ function renderInventory(inv) {
   if (isBeingEdited(els.inventoryPane)) return;
   // B-1339 (v2.0.79): FNSKU / older order numbers per product reach the Stock search.
   if (self.ShopperStockSearch && self.ShopperStockSearch.setFind) self.ShopperStockSearch.setFind(inv && inv.find);
+  if (self.ShopperPipeV2) self.ShopperPipeV2.paint(inv, lastPayload && lastPayload.dashboard, invUnits); // B-2958: before the "nothing changed" return - the values and Needs you come from the dashboard part
   const filter = (els.invFilter.value || "").trim().toLowerCase();
   const key = JSON.stringify(inv || null, (k, v) => (k === "liveSync" ? undefined : v)) + "|" + JSON.stringify((lastPayload && lastPayload.houseExpiry) || null) + "|" + filter + "|" + invBucket;
   if (key === lastInventoryKey) return;
@@ -3301,6 +3302,7 @@ function renderInventory(inv) {
   els.invTransit.textContent = invUnits(inv.totals.inTransit);
   invPaintHelperTile(inv); // B-2827 / B-2852: the Prep Helper tile - third, always shown, one badge per batch out
   invPaintDueToday(inv); // B-2879
+  if (self.ShopperPipeV2) self.ShopperPipeV2.figureSize(); // B-2958
   renderInvBucket(inv);
 
   const a = inv.arrivals;
@@ -3333,7 +3335,7 @@ function renderInventory(inv) {
   for (const r of ss ? inv.rows : rows) {
     // B-1076 (v2.0.55): one line per product; its controls open on a tap (remote/stock-sections.js).
     if (self.ShopperStockSections) {
-      els.invRows.appendChild(self.ShopperStockSections.productRow(r, { units: invUnits, receiveButton: invReceiveButton, packingButton: invPackingButton }));
+      els.invRows.appendChild(self.ShopperStockSections.productRow(r, { units: invUnits, receiveButton: invReceiveButton, packingButton: invPackingButton, shadeLabels: inv.shadeLabels }));
       continue;
     }
     const row = invNode("div", "line inv-product");
@@ -3818,6 +3820,7 @@ function renderInvBucket(inv) {
     tr.dataset.asin = String(r.asin || "").toUpperCase();
     // B-2522: only the title text links - it is its own span, so the chips appended to this cell keep their own taps.
     const cell = invNode("td", "inv-title");
+    if (self.ShopperPipeV2) self.ShopperPipeV2.bucketRow(tr, cell, r, invBucket, inv.shadeLabels); // B-2958: the row's colour + its status for screen readers
     // B-2678: photo | column (flex), so the title, chips and expiry never wrap back under the photo. Everything below goes into the column.
     const parts = invTitleParts("span", "inv-title-text", r);
     const titleWrap = invNode("div", "inv-title-wrap");

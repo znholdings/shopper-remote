@@ -1,0 +1,93 @@
+/* remote/pipeline-v2.css - B-2958 (V2 Stage 2, Pipeline, phone). Every rule starts :root[data-v2], so deleting the one switch line in remote/index.html turns
+   all of it off. remote/pipeline-v2-view.js adds the value lines, the Needs you tile and the Arriving today block (V2 only). Row status colours are the released
+   --s-ao-* values. Phone rules: 12 px gutters, tap areas >= 44 px, a figure is never cut, nothing new is pinned (the jump row keeps top: --s-v2-sticky-top). */
+:root[data-v2] { --pp-art-house: url("v2-light-house.svg"); --pp-art-prep: url("v2-light-prep.svg"); --pp-art-helper: url("v2-light-helper.svg"); --pp-art-transit: url("v2-light-transit.svg"); --pp-art-review: url("v2-light-review.svg"); --s-v2-stage-e: #ffe2ec; }
+@media (prefers-color-scheme: dark) { :root[data-v2]:not([data-theme]) { --pp-art-house: url("v2-dark-house.svg"); --pp-art-prep: url("v2-dark-prep.svg"); --pp-art-helper: url("v2-dark-helper.svg"); --pp-art-transit: url("v2-dark-transit.svg"); --pp-art-review: url("v2-dark-review.svg"); --s-v2-stage-e: #472139; } }
+:root[data-v2][data-theme="dark"] { --pp-art-house: url("v2-dark-house.svg"); --pp-art-prep: url("v2-dark-prep.svg"); --pp-art-helper: url("v2-dark-helper.svg"); --pp-art-transit: url("v2-dark-transit.svg"); --pp-art-review: url("v2-dark-review.svg"); --s-v2-stage-e: #472139; }
+:root[data-v2][data-theme="retro"] { --pp-art-house: url("v2-retro-house.svg"); --pp-art-prep: url("v2-retro-prep.svg"); --pp-art-helper: url("v2-retro-helper.svg"); --pp-art-transit: url("v2-retro-transit.svg"); --pp-art-review: url("v2-retro-review.svg"); --s-v2-stage-e: #ffb3d1; }
+
+/* ---- page controls: one sideways jump row, then refresh + "Updated" on one line, then the sync line ---- */
+:root[data-v2] body #inventoryPane > .s55-jump { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-top: -12px; margin-bottom: 4px; padding-top: 4px; padding-bottom: 4px; }
+:root[data-v2] body #inventoryPane > .s55-jump::-webkit-scrollbar { display: none; }
+:root[data-v2] body #inventoryPane > .s55-jump::before, :root[data-v2] body #inventoryPane > .s55-jump::after { flex: none; align-self: stretch; box-sizing: border-box; width: 40px; position: sticky; z-index: 2; pointer-events: none; visibility: hidden; display: flex; align-items: center; font: 700 22px/1 var(--s-font); color: var(--s-v2-action); }
+:root[data-v2] body #inventoryPane > .s55-jump::before { content: "\2039" / ""; left: -12px; margin: 0 -33px 0 -12px; padding-left: 6px; background: linear-gradient(to left, transparent, var(--s-bg) 55%); }
+:root[data-v2] body #inventoryPane > .s55-jump::after { content: "\203A" / ""; right: -12px; margin: 0 -12px 0 -45px; padding-right: 6px; justify-content: flex-end; background: linear-gradient(to right, transparent, var(--s-bg) 55%); }
+:root[data-v2] body #inventoryPane > .s55-jump.pv2-more-l::before, :root[data-v2] body #inventoryPane > .s55-jump.pv2-more-r::after { visibility: visible; }
+:root[data-v2] body #inventoryPane .pv2-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 8px; }
+:root[data-v2] body #inventoryPane .pv2-controls > #invRefresh { display: contents; }
+:root[data-v2] body #inventoryPane .pv2-controls .parity-refresh { flex-wrap: nowrap; gap: 6px; margin: 0; }
+:root[data-v2] body #inventoryPane .pv2-controls .parity-refresh > button { padding-left: 10px !important; padding-right: 10px !important; white-space: nowrap; }
+:root[data-v2] body #inventoryPane .pv2-controls p { margin: 0; font-size: 12px; line-height: 16px; }
+:root[data-v2] body #inventoryPane .pv2-controls #invRefresh > p { grid-column: 1 / -1; order: 1; }
+:root[data-v2] body #inventoryPane .pv2-controls > #invAsOf { flex-wrap: nowrap; gap: 0; justify-content: flex-end; }
+:root[data-v2] body #inventoryPane .pv2-controls > #invLiveSync { grid-column: 1 / -1; order: 2; margin-top: 3px; }
+/* a stale-figures warning or the opened details need the whole width */
+:root[data-v2] body #inventoryPane .pv2-controls > #invAsOf:has(.upd-warn), :root[data-v2] body #inventoryPane.upd-open .pv2-controls > #invAsOf { grid-column: 1 / -1; order: 1; flex-wrap: wrap; justify-content: flex-start; }
+
+/* ---- the five tiles, two across; the last one fills its row ---- */
+:root[data-v2] body #inventoryPane .inv-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 10px; }
+:root[data-v2] body #inventoryPane .inv-total { position: relative; container-type: inline-size; box-sizing: border-box; min-width: 0; min-height: 113px; padding: 12px 12px 10px !important; border: var(--s-v2-edge) solid var(--s-v2-rule) !important; border-radius: var(--s-v2-radius); background: linear-gradient(115deg, var(--s-v2-panel) 30%, var(--tint)); box-shadow: var(--s-v2-shadow) !important; }
+:root[data-v2] body #inventoryPane .inv-total[data-stage="house"] { --tint: var(--s-v2-stage-a); --art: var(--pp-art-house); --foot: var(--s-v2-action); }
+:root[data-v2] body #inventoryPane .inv-total[data-stage="prep"] { --tint: var(--s-v2-stage-b); --art: var(--pp-art-prep); --foot: var(--s-v2-action); }
+:root[data-v2] body #inventoryPane .inv-total[data-stage="helper"] { --tint: var(--s-v2-stage-e); --art: var(--pp-art-helper); --foot: var(--s-v2-action); grid-column: auto; }
+:root[data-v2] body #inventoryPane .inv-total[data-stage="transit"] { --tint: var(--s-v2-stage-c); --art: var(--pp-art-transit); --foot: var(--s-v2-roi); }
+:root[data-v2] body #inventoryPane .inv-total[data-stage="review"] { --tint: var(--s-v2-stage-d); --art: var(--pp-art-review); --foot: var(--s-orange-ink); grid-column: 1 / -1; min-height: 100px; cursor: pointer; }
+:root[data-v2] body #inventoryPane .inv-total.inv-total-on { outline: 2px solid var(--s-v2-action); outline-offset: -1px; }
+:root[data-v2] body #inventoryPane .inv-total::after { content: ""; position: absolute; right: 7px; top: 34px; width: 50px; height: 50px; background: var(--art) center / contain no-repeat; pointer-events: none; }
+:root[data-v2] body #inventoryPane .inv-total > .t-label { font: 600 15px/20px var(--s-font); letter-spacing: 0; text-transform: none; color: var(--s-v2-ink); }
+:root[data-v2] body #inventoryPane .inv-total > b:not(.inv-foot-head) { display: block; margin: 2px 0 0; white-space: nowrap; font-family: var(--s-font) !important; font-weight: 700 !important; font-size: clamp(14px, calc((100cqi - 54px) / (var(--pp-len, 4) * .58)), 26px) !important; line-height: 32px !important; font-variant-numeric: tabular-nums; overflow-wrap: normal; color: var(--s-v2-ink); }
+:root[data-v2] body #inventoryPane .inv-total .inv-frac { font-size: .7em !important; font-weight: 600; }
+:root[data-v2] body #inventoryPane .inv-total-sub { display: block; margin-right: 52px; font: 500 13px/18px var(--s-font); font-variant-numeric: tabular-nums; color: var(--s-v2-ink-2); }
+:root[data-v2] body #inventoryPane .inv-total-sub:empty { display: none; }
+:root[data-v2] body #inventoryPane .inv-foot-head { display: block; margin-top: 4px; font: 600 14px/19px var(--s-font) !important; font-variant-numeric: tabular-nums; color: var(--foot); }
+:root[data-v2] body #inventoryPane .inv-foot-head:empty { display: none; }
+:root[data-v2] body #inventoryPane .inv-total :is(.inv-today, .inv-hsub) { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--s-v2-muted); }
+:root[data-v2] body #inventoryPane .inv-total .inv-hsub { margin-right: 52px; }
+
+/* ---- Arriving today: one bar per place + carrier ---- */
+:root[data-v2] body #invDueToday { margin: 0 0 12px; padding: 14px; }
+:root[data-v2]:not([data-theme="retro"]) body #invDueToday { border: 1px solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); }
+:root[data-v2] body #invDueToday[hidden] { display: none; }
+:root[data-v2] body #invDueToday .inv-due-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+:root[data-v2] body #invDueToday h3 { margin: 0; padding: 0; border: 0; font-size: 18px; line-height: 26px; }
+:root[data-v2] body #invDueToday .inv-due-total { flex: none; font: 600 15px/20px var(--s-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root[data-v2] body #invDueToday .inv-due-row { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 32px; padding: 2px 0; box-sizing: border-box; }
+:root[data-v2] body #invDueToday .inv-due-name { font: 500 13px/16px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body #invDueToday .inv-due-name:has(.carrier-one) { display: flex; align-items: center; gap: 5px; white-space: pre; }
+:root[data-v2] body #invDueToday .inv-due-name .carrier-one { margin: 0; }
+:root[data-v2] body #invDueToday .s-v2-meter[data-tone="prep"] { --fill: var(--s-v2-roi); }
+:root[data-v2] body #invDueToday .s-v2-meter[data-tone="pending"] { --fill: var(--s-orange-ink); }
+:root[data-v2] body #invDueToday .s-v2-meter[data-tone="unknown"] { --fill: var(--s-v2-muted); }
+:root[data-v2][data-theme="retro"] body #invDueToday .s-v2-meter > span { font-size: 13px !important; }
+
+/* ---- the stage list: full-row status colours, 68 px rows ---- */
+:root[data-v2] body #invBucketTable tbody tr { --row: transparent; --row-ink: var(--s-v2-ink); --row-ink-2: var(--s-v2-muted); }
+:root[data-v2] body #invBucketTable tbody tr.inv-shade-partDelivered { --row: var(--s-ao-pd-bg); --edge: var(--s-ao-pd); }
+:root[data-v2] body #invBucketTable tbody tr.inv-shade-delivered { --row: var(--s-ao-d-bg); --edge: var(--s-ao-d); }
+:root[data-v2] body #invBucketTable tbody tr.inv-shade-prep { --row: var(--s-ao-pc-bg); --edge: var(--s-ao-pc); }
+:root[data-v2] body #invBucketTable tbody tr.inv-shade-partShipped { --row: var(--s-ao-ps-bg); --edge: var(--s-ao-ps); }
+:root[data-v2] body #invBucketTable tbody tr.inv-shade-shipped { --row: var(--s-ao-s-bg); --edge: var(--s-ao-s); }
+:root[data-v2] body #invBucketTable tbody tr[class*="inv-shade-"] { --row-ink: var(--s-ao-ink); --row-ink-2: var(--s-ao-ink-2); }
+:root[data-v2] body #invBucketTable tbody tr.inv-shade-shipped { --row-ink: var(--s-ao-s-ink); --row-ink-2: var(--s-ao-s-ink-2); }
+:root[data-v2] body #invBucketTable tbody td { height: 68px; box-sizing: border-box; padding: 8px 6px; background: var(--row); color: var(--row-ink); }
+:root[data-v2] body #invBucketTable tbody td.inv-title { box-shadow: inset 4px 0 0 var(--edge, transparent); padding-left: 10px; }
+:root[data-v2] body #invBucketTable tbody td.inv-asin { color: var(--row-ink-2); }
+:root[data-v2] body #invBucketTable tbody tr[class*="inv-shade-"] :is(.mp-row-btn, .inv-pk-btn, .hx-chip, .inv-pack-bubble):not(#no-id) { background: var(--s-v2-panel) !important; }
+:root[data-v2] body .inv-sr-status:not([hidden]) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+:root[data-v2] body #invRows .inv-product { min-height: 68px; box-sizing: border-box; }
+
+/* ---- Retro: a flat tile with a coloured title strip in the frame's stepped corners ---- */
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-total { min-height: 128px; padding: 0 10px 10px !important; border: 2px solid var(--s-v2-ink) !important; border-image: var(--s-v2-frame) 8 11 11 8 / 8px 11px 11px 8px / 0 3px 3px 0 stretch !important; border-radius: 0; background: var(--s-v2-panel) padding-box !important; box-shadow: none !important; }
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-total > .t-label { display: flex; align-items: center; height: 32px; box-sizing: border-box; margin: 0 -10px !important; padding: 0 8px 0 10px !important; font-size: 17px !important; line-height: 22px !important; text-transform: uppercase; white-space: nowrap; color: var(--s-v2-ink) !important; background: var(--tint); border-bottom: 2px solid var(--s-v2-ink); clip-path: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% 100%, 0 100%); }
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-total > b:not(.inv-foot-head) { margin: 6px 0 0 !important; font-size: clamp(14px, calc((100cqi - 58px) / (var(--pp-len, 4) * .58)), 24px) !important; line-height: 30px !important; }
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-total::after { top: 40px; right: 6px; width: 56px; height: 40px; image-rendering: pixelated; }
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-total-sub { font-size: 13px !important; }
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-total-on { outline: 2px solid var(--s-v2-action); outline-offset: -5px; }
+
+:root[data-v2][data-theme="retro"] body #inventoryPane .s55-chip { font-weight: 700 !important; }
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-total[data-stage="review"] { min-height: 100px; }
+:root[data-v2][data-theme="retro"] body #invDueToday { background-color: var(--s-v2-panel) !important; }
+
+:root[data-v2][data-theme="retro"] body #inventoryPane .inv-foot-word:not(.s-sl-body) { font: 400 15px/19px var(--s-pixel) !important; text-transform: uppercase; }
+
+@media (max-width: 339px) { :root[data-v2] body #inventoryPane .inv-totals { grid-template-columns: minmax(0, 1fr); } }

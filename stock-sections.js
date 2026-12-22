@@ -166,7 +166,7 @@
       const b = node("button", "s55-chip");
       b.type = "button";
       b.dataset.s55 = s.key;
-      b.append(node("span", "s55-chip-t", s.chip), node("span", "s55-chip-n", ""));
+      b.append(node("span", "s55-chip-t", s.chip), node("span", "s55-chip-n s-v2-badge", ""));
       jump.append(b);
     }
     pane.insertBefore(jump, pane.firstChild);
@@ -224,6 +224,7 @@
     const top = node("div", "inv-row-top s55-prod-top");
     top.setAttribute("role", "button");
     top.tabIndex = 0;
+    if (root.ShopperPipeV2) root.ShopperPipeV2.productStatus(row, top, r, h && h.shadeLabels); // B-2958: the status words as the button's description (read once)
     // B-2509: the card is filled in the All Orders colour (no word).
     const head = node("span", "s55-prod-head");
     const titleEl = node("span", "inv-title", r.title || r.asin);

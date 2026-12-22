@@ -231,7 +231,7 @@
   function renderNeeds(host, needs) {
     host.textContent = "";
     const head = node("h3", null, "Needs you ");
-    head.append(node("span", "count", needs ? String(needs.total) : "-"));
+    head.append(node("span", "count s-v2-badge", needs ? String(needs.total) : "-"));
     host.append(head);
     if (!needs) { host.append(node("p", "muted", "Waiting for the laptop to send these (needs Shopper v4.74 on the laptop).")); return; }
     if (!needs.total) { host.append(node("p", "muted", "Nothing is waiting on you.")); workingOut(host, needs); return; }

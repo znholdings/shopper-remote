@@ -60,7 +60,7 @@
     }
     // Drop-down menus are left out (an option in every row would match them all).
     const clone = row.cloneNode(true);
-    for (const s of clone.querySelectorAll("select, option")) s.remove();
+    for (const s of clone.querySelectorAll("select, option, [data-search-skip]")) s.remove(); // B-2958: + the hidden row status
     return clone.textContent + " " + ids.join(" ");
   }
 
