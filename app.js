@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.324";
+const APP_BUILD = "v2.0.325";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -3796,6 +3796,7 @@ function renderInvBucket(inv) {
   els.invBucketPanel.hidden = false;
   const rows = invBucketRows(inv.rows, invBucket);
   els.invBucketTitle.textContent = b.label + " - " + rows.length + " product(s)";
+  if (self.ShopperPipeV2) self.ShopperPipeV2.bucketHead(els.invBucketTitle, invBucket); // B-2961: same words, the name and the count in their own spans (Retro look)
   els.invBucketNote.textContent = inv.rowsTruncated
     ? "Only the " + inv.rows.length + " largest products reach the phone; the total above counts them all."
     : "";
@@ -3875,6 +3876,7 @@ function renderInvBucket(inv) {
   }
   els.invBucketTable.appendChild(thead);
   els.invBucketTable.appendChild(tbody);
+  if (self.ShopperPipeV2) self.ShopperPipeV2.arrange(els.invBucketTable); // B-2961: Retro only - Tab order = the row as seen
   if (withPick) HS.paintBar(true);
   invPkSchedule();
 }

@@ -18,23 +18,90 @@
   function head(text) { const b = node("b", "inv-foot-head"); setHead(b, text); return b; }
 
   // The page controls in one tight block: both refresh buttons with "Updated ..." beside them, the sync line (and any running / problem line) under them.
-  // The jump row scrolls sideways; its edges say when there is more (.pv2-more-l / .pv2-more-r).
   function controls() {
     const box = node("div", "pv2-controls");
     $("invRefresh").before(box);
     box.append($("invRefresh"), $("invAsOf"), $("invLiveSync"));
   }
+  // The jump row scrolls sideways; its edges say when there is more (.pv2-more-l / .pv2-more-r). B-2961: --pv2-cut-l / -r = how wide each edge strip must be to
+  // cover a chip that is only partly in view, so the Retro row never shows half a label.
   let jump = null;
+  const retro = () => document.documentElement.getAttribute("data-theme") === "retro";
+  const edge = () => (retro() ? 24 : 40); // the strip with the "more" arrow
+  function chipBoxes() {
+    const j = jump.getBoundingClientRect();
+    return [...jump.children].map((c) => { const r = c.getBoundingClientRect(); return { c, x: r.left - j.left, r: r.right - j.left }; });
+  }
   function jumpCue() {
-    if (!jump) return;
-    const left = jump.scrollWidth - jump.clientWidth - jump.scrollLeft;
-    jump.classList.toggle("pv2-more-r", left > 4);
-    jump.classList.toggle("pv2-more-l", jump.scrollLeft > 4);
+    if (!jump || !jump.clientWidth) return;
+    const w = jump.clientWidth, left = jump.scrollWidth - w - jump.scrollLeft, moreR = left > 4, moreL = jump.scrollLeft > 4;
+    jump.classList.toggle("pv2-more-r", moreR);
+    jump.classList.toggle("pv2-more-l", moreL);
+    let l = edge(), r = edge();
+    for (const b of chipBoxes()) {
+      if (moreL && b.x < edge() - 1 && b.r > l) l = b.r;
+      if (moreR && b.r > w - edge() + 1 && w - b.x > r) r = w - b.x;
+    }
+    jump.style.setProperty("--pv2-cut-l", Math.ceil(l) + "px");
+    jump.style.setProperty("--pv2-cut-r", Math.ceil(r) + "px");
+  }
+  // Bring a chip fully into view - only ever after a tap or the keyboard in this row. The row rests with a whole chip first.
+  function reveal(chip, first) {
+    const w = jump.clientWidth, e = edge(), max = jump.scrollWidth - w, boxes = chipBoxes(), at = jump.scrollLeft;
+    const k = boxes.findIndex((b) => b.c === chip);
+    if (k < 0) return;
+    const start = (i) => (i ? Math.min(max, Math.max(0, boxes[i].x + at - e)) : 0);
+    const fits = (p) => boxes[k].x + at >= p + (p > 4 ? e : 0) - 1 && boxes[k].r + at <= p + w - (p < max - 4 ? e : 0) + 1;
+    if (!first && fits(at)) return;
+    let i = k;
+    if (!first && boxes[k].x >= e) { i = 0; while (i < k && !fits(start(i))) i++; }
+    jump.scrollLeft = start(i);
+  }
+  // A tap on an edge strip (Retro: the strip itself takes the tap) = the next or the previous chips.
+  function turn(x) {
+    const w = jump.clientWidth, boxes = chipBoxes();
+    if (x > w / 2) { const b = boxes.find((q) => q.r > w - edge() + 1); if (b) reveal(b.c, true); return; }
+    const hid = boxes.filter((q) => q.x < edge() - 1);
+    if (hid.length) { const b = hid[hid.length - 1]; let i = 0; const at = jump.scrollLeft; while (i < hid.length - 1 && b.r + at > (i ? boxes[i].x + at - edge() : 0) + w - edge()) i++; reveal(boxes[i].c, true); }
+  }
+  // B-2961: the chip of the section on screen carries aria-current="true" (Top while the totals or the stage list are up). At the very bottom, where a short last
+  // section can not reach the row, the chip last tapped keeps it. Only the Retro look draws it; reading never moves the row.
+  let tapped = "", queued = false;
+  function markCurrent() {
+    queued = false;
+    const SS = root.ShopperStockSections;
+    if (!jump || !SS || !jump.offsetHeight) return;
+    const line = jump.getBoundingClientRect().bottom + 40;
+    const atEnd = root.innerHeight + root.scrollY >= document.documentElement.scrollHeight - 2;
+    let key = "top";
+    for (const s of SS.SECTIONS) {
+      const host = s.tab !== "ship" && $(s.id);
+      if (!host || !host.offsetHeight) continue;
+      const top = host.getBoundingClientRect().top;
+      if (top <= line || (atEnd && root.scrollY > 0 && s.key === tapped && top < root.innerHeight)) key = s.key;
+    }
+    const on = jump.querySelector('[data-s55="' + key + '"]');
+    if (!on || on.getAttribute("aria-current") === "true") return;
+    for (const c of jump.querySelectorAll("[aria-current]")) c.removeAttribute("aria-current");
+    on.setAttribute("aria-current", "true");
+  }
+  let settle = 0;
+  function queueCurrent() { // once now, once after the thin bar has come or gone (it moves the row without a scroll)
+    if (!queued) { queued = true; root.requestAnimationFrame(markCurrent); }
+    clearTimeout(settle);
+    settle = setTimeout(markCurrent, 160);
   }
   function watchJump() {
-    if (jump) return;
+    if (jump) { queueCurrent(); return; }
     jump = document.querySelector("#inventoryPane > .s55-jump");
     if (!jump) return;
+    jump.addEventListener("click", (e) => {
+      const c = e.target.closest(".s55-chip");
+      if (c) { tapped = c.dataset.s55; reveal(c); queueCurrent(); } else if (retro()) turn(e.clientX - jump.getBoundingClientRect().left);
+    });
+    jump.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) root.requestAnimationFrame(() => reveal(e.target)); });
+    root.addEventListener("scroll", queueCurrent, { passive: true });
+    queueCurrent();
     jump.addEventListener("scroll", jumpCue, { passive: true });
     if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(jumpCue); ro.observe(jump); for (const c of jump.children) ro.observe(c); } // a count that grows, a turned phone, the tab opening
   }
@@ -167,5 +234,32 @@
     if (labels && r.shades) cell.append(status(labels[shade || "none"]));
   }
 
-  root.ShopperPipeV2 = Object.freeze({ paint, figureSize, head, productStatus, bucketRow });
+  // B-2961: "House - 15 product(s)" keeps its text; the name, the dash and the count get their own spans so Retro can set them apart.
+  function bucketHead(h, bucket) {
+    const m = /^(.+?)( - )(.+)$/.exec(h.textContent);
+    if (!m) return;
+    h.textContent = "";
+    h.append(node("span", "pv2-head-name", m[1]), node("span", "pv2-head-dash", m[2]), node("span", "pv2-head-count", m[3]));
+    h.parentNode.dataset.stage = bucket;
+  }
+
+  // B-2961: the Retro row shows the ASIN line above the count and expiry, so there (only) those nodes sit after the ASIN line in the page too: Tab follows the eye.
+  // Light and Dark keep the released order; a theme switch moves the same nodes, nothing is redrawn.
+  function arrange(table) {
+    const on = retro();
+    for (const tr of table.querySelectorAll("tbody > tr")) {
+      const body = tr.querySelector(".inv-title-body"), asin = tr.querySelector("td.inv-asin");
+      if (!body || !asin) continue;
+      let box = asin.querySelector(":scope > .pv2-status");
+      if (on && !box) {
+        const star = body.querySelector(":scope > .inv-helper-star") || body.querySelector(":scope > .inv-title-text");
+        box = node("div", "pv2-status");
+        while (star && star.nextSibling) box.append(star.nextSibling);
+        asin.append(box);
+      } else if (!on && box) { body.append(...box.childNodes); box.remove(); }
+    }
+  }
+  if (typeof MutationObserver === "function") new MutationObserver(() => { const t = $("invBucketTable"); if (t) arrange(t); jumpCue(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  root.ShopperPipeV2 = Object.freeze({ paint, arrange, bucketHead, figureSize, head, productStatus, bucketRow });
 })(typeof self !== "undefined" ? self : globalThis);

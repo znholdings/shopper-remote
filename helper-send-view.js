@@ -55,6 +55,7 @@
     btn.hidden = !st;
     btn.textContent = st ? (st[0] === "s" ? "\u2605" : "\u2606") + (st[1] ? "?" : "") : "";
     if (st) btn.setAttribute("aria-label", "Prep Helper: " + st[2]);
+    if (st && doc.documentElement.hasAttribute("data-v2")) { btn.setAttribute("data-star", st[0] === "s" ? "full" : "open"); btn.setAttribute("data-ask", st[1] ? "?" : ""); } // B-2961: which star the Retro look draws
   }
   function starNode(asin, name) {
     var a = up(asin);
