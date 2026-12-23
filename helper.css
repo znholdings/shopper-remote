@@ -93,6 +93,7 @@ th.hps-c-pieces, th.hps-c-units { font-size: 11px; font-weight: 700; }
 @media print { .hps-sheet { padding: 0; } }
 .hps-foot { margin-top: 14px; }
 .hps-total { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+.hps-bags { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
 .hps-pay { margin: 0 0 18px; font-size: 14px; }
 .hps-returned { margin: 0 0 14px; font-size: 14px; }
 @media screen and (max-width: 560px) {

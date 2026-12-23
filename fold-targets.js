@@ -77,6 +77,7 @@
     sec($("#bankActionsHost"), "bank:manual", null);
     sec($("#bankUnderwaterSec"), "bank:underwater", null); // B-2700: the Underwater ASINs (the h3 carries its own count)
     el = $("#helperOutSec"); sec(el, "helper:out", count(el, ".hlp-batch")); // B-2827: Prep helper
+    sec($("#helperBagSec"), "helper:bags", null); // B-2969
     el = $("#helperSendSec"); sec(el, "helper:send", count(el, ".hlp-row"));
     el = $("#helperPaySec"); sec(el, "helper:pay", count(el, ".hlp-payrow"));
     el = $("#asinScorePane > div[data-asc=best]"); sec(el, "asinscore:best", count(el, ".asp-card")); // B-2701: the ASIN Scorecard (Best 15 / Worst 15)

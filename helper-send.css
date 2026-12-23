@@ -65,6 +65,20 @@ input.pg-input.hpk-qty { flex: none; width: 96px; max-width: 96px; text-align: r
 
 /* B-2957: the Prep Helper star (its own surface, so it reads on every card fill) and Suggest a batch */
 .inv-helper-star { display: inline-block; width: auto; min-width: 28px; min-height: 24px; margin: 0 4px; padding: 0 6px; font-size: 14px; line-height: 22px; background: var(--s-surface); color: var(--s-text); border: 1px solid var(--s-line); border-radius: 8px; vertical-align: middle; }
-.inv-helper-star[hidden], #invSuggest[hidden], #blHelperShort[hidden] { display: none !important; }
+.inv-helper-star[hidden], #invSuggest[hidden], #blHelperShort/* B-2969: the poly bag boxes - the same block as lib/helper-bag-view.css */
+.hbg-box { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface-2); color: var(--s-text); font-size: 13px; min-width: 0; }
+.hbg-box p { margin: 0; overflow-wrap: anywhere; }
+.hbg-sum { font-weight: 700; }
+.hbg-rows, .hbg-counts { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hbg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; font-size: 13px; }
+.hbg-size { flex: none; width: 48px; font-variant-numeric: tabular-nums; }
+.hbg-have { min-width: 110px; font-variant-numeric: tabular-nums; }
+.hbg-counts { margin-top: 10px; }
+.hbg-lab { display: inline-flex; align-items: center; gap: 5px; }
+.hbg-row .hbg-num { width: 76px; flex: none; box-sizing: border-box; text-align: right; font-variant-numeric: tabular-nums; }
+.hbg-counts .hbg-row .hbg-num { width: 100px; }
+.hbg-hint, .hbg-warn { color: var(--s-text-muted); overflow-wrap: anywhere; min-width: 0; }
+.hbg-err { color: var(--s-red-ink); }
+[hidden] { display: none !important; }
 .inv-suggest { margin: 6px 0; }
 .bl-helper-star { color: var(--s-text); }

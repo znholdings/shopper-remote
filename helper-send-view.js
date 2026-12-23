@@ -301,6 +301,8 @@
     foot.appendChild(totalsEl); foot.appendChild(btns);
     sheet.appendChild(head); sheet.appendChild(toField); sheet.appendChild(status); sheet.appendChild(list);
     if (extra.footNote) sheet.appendChild(el("p", "muted small hpk-suggest", extra.footNote)); // B-2957
+    var bagBox = L.buildBagBox(doc, { inputClass: "pg-input", onChange: function () { paintTotals(); } }); // B-2969: the poly bags to hand over
+    sheet.appendChild(bagBox.node);
     sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(foot);
     over.appendChild(sheet);
 
@@ -330,9 +332,12 @@
     }
     function paintTotals() {
       var t = totals();
+      if (!locked()) bagBox.update({ picks: result || t.errors ? [] : t.picks, rows: lines, bags: data && data.bags });
+      Array.prototype.forEach.call(bagBox.node.querySelectorAll("input"), function (i) { i.disabled = busy || locked(); });
+      if (result) bagBox.node.hidden = true;
       totalsEl.textContent = result ? "" : L.totalsText(t);
       sendBtn.hidden = !!result;
-      sendBtn.disabled = busy || !!result || !t.units || !!t.errors || !data;
+      sendBtn.disabled = busy || !!result || !t.units || !!t.errors || !data || bagBox.bad();
       sendBtn.textContent = busy ? "Sending..." : locked() ? "Send again" : (target !== "new" ? "Add to " + String(choice().label).replace(/ \(.*/, "") : "Send");
       cancelBtn.textContent = result ? "Close" : "Cancel";
       cancelBtn.disabled = busy;
@@ -442,13 +447,15 @@
       if (busy || result) return;
       if (!snapshot) {
         var t = totals();
-        if (!t.picks.length || t.errors) return;
-        snapshot = { target: target, picks: t.picks, units: t.units }; // a retry sends exactly this, with the same ids
+        if (!t.picks.length || t.errors || bagBox.bad()) return;
+        snapshot = { target: target, picks: t.picks, units: t.units, bagPacks: data && data.bags ? bagBox.packs() : null }; // a retry sends exactly this, with the same ids
       }
       busy = true; note = ""; dropped = ""; paintLines();
-      var m = L.buildMessage(form, snapshot.target, snapshot.picks);
+      var m = L.buildMessage(form, snapshot.target, snapshot.picks, snapshot.bagPacks);
       var add = m.type === "SHOPPER_HELPER_ADD";
-      var r = await U.send(add ? "helperAdd" : "helperSend", add ? { batchId: m.batchId, addId: m.addId, picks: m.picks } : { batchId: m.batchId, picks: m.picks }, null);
+      var body = add ? { batchId: m.batchId, addId: m.addId, picks: m.picks } : { batchId: m.batchId, picks: m.picks };
+      if (m.bagPacks) body.bagPacks = m.bagPacks; // B-2969
+      var r = await U.send(add ? "helperAdd" : "helperSend", body, null);
       busy = false;
       if (closed) return;
       var kind = kindOf(r);
