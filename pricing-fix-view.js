@@ -160,7 +160,7 @@
     const res = r.res || {};
     if (r.ok && res.ok !== false) states.set(sku, { phase: "started", text: `Started${del ? " (the listing is deleted once the error is resolved)" : ""} - the laptop is changing the price now. Watch it on the laptop's Pricing page.` });
     else if (res.changed && res.plan) states.set(sku, { phase: "plan", plan: res.plan, words: String(res.words || ""), del: cur.delChosen ? del : res.plan.preDelete === true, delChosen: !!cur.delChosen, customFloor: cur.customFloor, note: res.reason || "The figures changed since you looked - check the new plan." });
-    else states.set(sku, { phase: "failed", text: `Not started: ${r.ok ? res.reason || "no answer" : r.text}`, noLower: r.ok && res.noLower === true, typed: Number.isFinite(cur.customFloor) ? String(cur.customFloor) : "" });
+    else states.set(sku, { phase: "failed", text: /took too long/i.test(String(res.error || res.reason || r.text || "")) ? "No answer yet. It may still start: look at the Pricing page before you try again." : `Not started: ${r.ok ? res.reason || "no answer" : r.text}`, noLower: r.ok && res.noLower === true, typed: Number.isFinite(cur.customFloor) ? String(cur.customFloor) : "" });
     for (const k of boxes.keys()) draw(k);
   }
 

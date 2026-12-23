@@ -105,7 +105,7 @@
 
   Object.assign(typeof REMOTE_LABELS !== "undefined" ? REMOTE_LABELS : {}, {
     agedCheck: "Check aged inventory", cogsCheckRun: "Run COGS check", cogsCheckApply: "Apply COGS picks",
-    pricingErrorsCheck: "Check pricing errors", pricingIssuesScan: "Scan pricing issues", pricingErrorsDismiss: "Dismiss pricing error", pricingFixStop: "Stop price fix", pricingFixDismiss: "Dismiss price fix", listingsRemove: "Close & delete listings",
+    pricingErrorsCheck: "Check pricing errors", pricingIssuesScan: "Scan pricing issues", pricingErrorsDismiss: "Dismiss pricing error", pricingFixStop: "Stop price fix", pricingFixDismiss: "Dismiss price fix", pricingFixCheck: "Check price fix", pricingFixRetry: "Try price fix again", pricingFixDelete: "Delete price-fix listing", listingsRemove: "Close & delete listings",
   });
 
   const $ = (id) => document.getElementById(id);
@@ -347,6 +347,34 @@
     return wrap;
   }
 
+  // B-2978: the verdict's buttons - the same list the computer's card draws.
+  const FIX_CMDS = {
+    check: { name: "pricingFixCheck", ok: "Checked" },
+    retry: { name: "pricingFixRetry", ok: "Trying again", confirm: "Try this fix again? Seller Snap is read first, then the price is changed." },
+    restore: { name: "pricingFixStop", ok: "Putting your old prices back", confirm: "Put your old prices back? Your original min / max go back in Seller Snap." },
+    stop: { name: "pricingFixStop", ok: "Fix stopped", confirm: "Stop this fix? Min/max go back to what they were." },
+    cancelDelete: { name: "pricingFixStop", ok: "Delete cancelled" },
+    delete: { name: "pricingFixDelete", ok: "Delete sent", confirm: "Delete this listing? This is permanent." },
+    dismiss: { name: "pricingFixDismiss", ok: "Dismissed", remove: true },
+  };
+  function fixActions(line, r, actions) {
+    const row = el("div", "ops-row ops-fix-actions");
+    for (const a of arr(actions)) {
+      if (a.id === "sellerCentral") {
+        const link = el("a", "secondary-btn ops-btn", clip(a.label, 40));
+        link.href = clip(a.url, 200); link.target = "_blank"; link.rel = "noopener noreferrer";
+        if (/^https:\/\/sellercentral\.amazon\.com\//.test(link.href)) row.appendChild(link);
+        continue;
+      }
+      const c = FIX_CMDS[a.id];
+      if (!c) continue;
+      const b = btn(clip(a.label, 40), "ops-fix-" + a.id);
+      b.addEventListener("click", () => run({ name: c.name, payload: { sku: clip(r.sku, 60) }, confirm: c.confirm, btn: b, ok: c.ok, done: c.remove ? () => line.remove() : undefined }));
+      row.appendChild(b);
+    }
+    if (row.childNodes.length) line.appendChild(row);
+  }
+
   function fixesCard(fx) {
     const rows = arr(Array.isArray(fx) ? fx : obj(fx).rows).filter((r) => !(r && r.otherError === true)); // B-2764: an other-error stop shows under Listing problems
     if (!rows.length) return null;
@@ -357,22 +385,18 @@
       line.appendChild(el("div", "", clip(r.title || r.asin || r.sku, 80)));
       if (r.verdict && r.verdict.word) { // B-2733: the same verdict as the desktop card
         const vd = el("div", "ops-fix-verdict ops-verdict-" + clip(r.verdict.tone, 10));
-        vd.appendChild(el("strong", "ops-verdict-word", clip(r.verdict.word, 12)));
+        vd.appendChild(el("strong", "ops-verdict-word", clip(r.verdict.word, 24)));
         vd.appendChild(document.createTextNode(" " + clip(r.verdict.why, 240)));
         line.appendChild(vd);
         line.appendChild(el("div", "small ops-fix-next", "What to do: " + clip(r.verdict.next, 200)));
       }
       if (r.lowerFloor != null && Number(r.lowerFloor) > 0 && self.ShopperPhoneFix && self.ShopperPhoneFix.plan) line.appendChild(lowerFloorRow(r)); // B-2763
       line.appendChild(el("div", "muted small", [clip(r.mode, 20), "start " + money(r.start), "target " + money(r.target), "floor " + money(r.floor), clip(r.state, 30)].join(" · ")));
-      if (r.canDismiss === true) { // B-2325: a finished fix that owes nothing - Dismiss hides its card (nothing changes in Seller Snap / Amazon)
-        const d = btn("Dismiss", "ops-fix-dismiss");
-        d.addEventListener("click", () => run({ name: "pricingFixDismiss", payload: { sku: clip(r.sku, 60) }, btn: d, ok: "Dismissed", done: () => line.remove() }));
-        line.appendChild(d);
-      } else {
-        const s = btn("Stop this fix", "ops-fix-stop");
-        s.addEventListener("click", () => run({ name: "pricingFixStop", payload: { sku: clip(r.sku, 60) }, confirm: "Stop this fix? Min/max go back to what they were.", btn: s, ok: "Fix stopped" }));
-        line.appendChild(s);
-      }
+      // B-2978: buttons come from the verdict. A computer on an older version sends none: Dismiss, or Stop on a running fix only.
+      const acts = r.verdict && Array.isArray(r.verdict.actions) ? r.verdict.actions
+        : r.canDismiss === true ? [{ id: "dismiss", label: "Dismiss" }]
+        : ["arming", "checking", "repricing", "watching", "settled"].includes(r.state) ? [{ id: "stop", label: "Stop" }] : [];
+      fixActions(line, r, acts.map((x) => (x.id === "stop" ? { ...x, label: "Stop this fix" } : x)));
       card.appendChild(line);
     }
     return card;

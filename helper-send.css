@@ -82,3 +82,25 @@ input.pg-input.hpk-qty { flex: none; width: 96px; max-width: 96px; text-align: r
 [hidden] { display: none !important; }
 .inv-suggest { margin: 6px 0; }
 .bl-helper-star { color: var(--s-text); }
+
+/* B-2973: Zach's poly bags (lib/bag-stock-view.js). Tokens only. */
+.bsk-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--s-text); font-size: 13px; }
+.bsk-box p, .bsk-head { margin: 0; overflow-wrap: anywhere; }
+.bsk-sizes { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bsk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.bsk-size { flex: none; width: 48px; font-variant-numeric: tabular-nums; }
+.bsk-have { min-width: 170px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bsk-fig { font-variant-numeric: tabular-nums; }
+.bsk-row .bsk-num { width: 90px; flex: none; box-sizing: border-box; text-align: right; }
+.bsk-row .bsk-sel { width: auto; }
+.bsk-name { min-width: 0; overflow-wrap: anywhere; }
+.bsk-hint { color: var(--s-text-muted); min-width: 0; overflow-wrap: anywhere; }
+.bsk-warn { font-weight: 700; }
+.bsk-err { color: var(--s-red-ink); }
+.bsk-tick { display: inline-flex; align-items: center; gap: 5px; }
+.bsk-ship { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bsk-sum { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
+.bsk-ship .bsk-line { margin-top: 8px; }
+.bsk-box input[type="number"], .bsk-box select, .bsk-box button, .bsk-tick, .bsk-sum { min-height: 44px; }
+.bsk-sum { display: list-item; line-height: 44px; }
+.bsk-tick input { width: 22px; height: 22px; }

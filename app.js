@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.332";
+const APP_BUILD = "v2.0.333";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -4342,6 +4342,7 @@ function glGo(target, opts) {
     pipelineAll: () => { switchTab("inventory"); invBucket = null; renderInventory(lastPayload && lastPayload.inventory); }, // B-2510: the Stock at cost tile = the whole pipeline (the laptop links it with #all), no tile selected
     arrivals: () => openArrivals(),
     belowmin: () => switchTab("belowmin"),
+    helper: () => switchTab("helper"), // B-2973
     listingproblems: () => switchTab("belowmin"), // B-2217 (v2.0.178): the Pricing tab's Listing problems group sits at the top
     runreviews: () => switchTab("runreviews"), // B-1792: its own page now
     daily: () => switchTab("daily"),

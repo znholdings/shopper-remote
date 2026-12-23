@@ -2523,7 +2523,7 @@ const NEEDS_YOU_DETAIL_MAX = 50;
 
 // The sidebar's groups (B-1631 reads these names; B-1777 v2.0.133: receive→inventory, sell split into money / analysis by the page the item opens).
 const NEEDS_GROUPS = Object.freeze(["today", "buy", "inventory", "money", "analysis", "settings"]);
-const NEEDS_NEW_TYPES = Object.freeze(["overdueOrder", "booksNeeds", "listingIssue"]);
+const NEEDS_NEW_TYPES = Object.freeze(["overdueOrder", "booksNeeds", "listingIssue", "bagMail"]);
 const TYPE_GROUP = Object.freeze({
   daily: "today", urgent: "today", checks: "today",
   owed: "buy", rpsbHand: "buy", runReviews: "buy",
@@ -2531,6 +2531,7 @@ const TYPE_GROUP = Object.freeze({
   belowMin: "money", pricingErrors: "money", repricingOff: "money", cogs: "money", listingIssue: "money", aged: "money",
   // B-2690: "analysis" = the FBA-alert count; shown on the Inventory button (sidenav badge key).
   fba: "analysis", stranded: "analysis", voc: "analysis", health: "analysis", trouble: "analysis", // B-2871: trouble = listings with a complaint problem
+  bagMail: "inventory", // B-2973: a line of a poly bag order mail that did not read
   booksNeeds: "money", bankLow: "money", taxDates: "money", tax1099: "money", ownerDraw: "money",
 });
 // Rows whose count is UNITS (the item's own count adds up).
@@ -2612,6 +2613,13 @@ function booksNeedsItem(glance, now = Date.now()) {
     severity: "medium", title: `${plural(n, "Books line")} waiting on you`, text: `Books lines that need a category or an answer${age != null ? ` (as of ${age <= 0 ? "under an hour" : age + " h"} ago)` : ""}.`,
     count: n, target: "books", rowTitle: "Books",
   });
+}
+
+// B-2973: a line of the bag store's shipped mail that did not read - its bags are NOT counted until Zach counts that size.
+function bagMailItems(buys) {
+  return Object.values(buys && typeof buys === "object" ? buys : {}).filter((b) => b && (b.bad || []).length).map((b) => mk("bagMail", `order:${b.order}`, {
+    severity: "medium", title: `Poly bag order #${b.order}: a line could not be read`, text: `${b.bad.join("; ").slice(0, 300)} - type your count for that size on Prep Helper.`, target: "helper", rowTitle: "Poly bags",
+  }));
 }
 
 // B-1655: listings Amazon flags with a NON-pricing ERROR (lib/listing-other-issues.js loiGlance). One item per SKU.
@@ -2868,6 +2876,8 @@ function extraRowsFor(items) {
     const t = listingProblemsTitle(blocked, li.length - blocked);
     out.push({ id: "listingIssues", severity: blocked ? "high" : "medium", title: t, short: t, detail: reasonLine(li.map((i) => ({ reasons: Array.isArray(i.reasons) ? i.reasons : [] }))) || li.slice(0, 3).map((i) => i.title).join(" · "), lines: li.map((i) => ({ id: i.key, text: i.title })), go: { label: "Listing problems", target: "listingproblems" }, count: li.length, itemIds: li.map((i) => i.id) });
   }
+  const bag = by("bagMail"); // B-2973
+  if (bag.length) out.push({ id: "bagMail", severity: "medium", title: bag[0].title, short: "Poly bag order not read", detail: bag.map((i) => i.text).join(" · "), lines: bag.map((i) => ({ id: i.key, text: i.title })), go: { label: "Prep Helper", target: "helper" }, count: bag.length, itemIds: bag.map((i) => i.id) });
   const k = by("booksNeeds")[0];
   if (k) out.push({ id: "booksNeeds", severity: k.severity, title: k.title, short: k.title, detail: k.text, go: { label: "Books", target: "books" }, count: k.count, itemIds: [k.id] });
   return out;
@@ -2956,7 +2966,7 @@ function needsYouCounts(items, now = Date.now()) {
 
 // The order Do next ranks its rows in, extended with the four new kinds (for tests / docs).
 const NEEDS_YOU_TYPES = Object.freeze([...DO_NEXT_ORDER, ...NEEDS_NEW_TYPES]);
-__m["needs-you-inbox.js"] = { NEEDS_YOU_SNOOZE_KEY, NEEDS_YOU_SNOOZE_MAX, NEEDS_YOU_ABSENT_MS, NEEDS_YOU_DETAIL_MAX, NEEDS_GROUPS, NEEDS_NEW_TYPES, TYPE_GROUP, itemId, pipelineNeedItems, booksNeedsItem, listingIssueItems, explodeRows, snoozeEntry, snoozeActive, snoozeWords, applySnoozes, pruneSnoozes, activeSnoozedIds, rowsFromItems, extraRowsFor, dailyRowsFromInbox, mergeExtraRows, attachDetail, rowsWithoutSnoozed, needsYouCounts, NEEDS_YOU_TYPES };
+__m["needs-you-inbox.js"] = { NEEDS_YOU_SNOOZE_KEY, NEEDS_YOU_SNOOZE_MAX, NEEDS_YOU_ABSENT_MS, NEEDS_YOU_DETAIL_MAX, NEEDS_GROUPS, NEEDS_NEW_TYPES, TYPE_GROUP, itemId, pipelineNeedItems, booksNeedsItem, bagMailItems, listingIssueItems, explodeRows, snoozeEntry, snoozeActive, snoozeWords, applySnoozes, pruneSnoozes, activeSnoozedIds, rowsFromItems, extraRowsFor, dailyRowsFromInbox, mergeExtraRows, attachDetail, rowsWithoutSnoozed, needsYouCounts, NEEDS_YOU_TYPES };
 })();
 // ---- lib/do-next.js ----
 (function () {

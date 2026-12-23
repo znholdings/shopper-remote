@@ -12,7 +12,7 @@
   var pane = doc.getElementById("helperPane");
   if (!P || !L || !pane) return;
   var U = P.ui;
-  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep", helperPickSet: "Prep Helper: good or not for him", helperBagsSet: "Prep Helper: poly bag count" }); } catch (e) { /* labels are cosmetic */ }
+  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep", helperPickSet: "Prep Helper: good or not for him", helperBagsSet: "Prep Helper: poly bag count", bagStockCount: "Poly bags: your count", bagStockTick: "Poly bags: Bagged tick", bagStockRefresh: "Poly bags: check bags" }); } catch (e) { /* labels are cosmetic */ }
 
   var data = null; // pages.helper (null = not sent yet)
   var ships = {}; // ASIN -> units in an unshipped ScanPower batch
@@ -36,7 +36,7 @@
   function rate() { return data ? data.rate : 0.25; }
   function shelfRows() {
     return data && data.shelf ? data.shelf.rows.map(function (x) {
-      return { asin: x.a, title: x.t, fullTitle: x.t, shortName: x.sn || "", displayName: x.n || x.sn || x.t, piecesPerUnit: x.pc || 1, house: x.h, helper: x.p, countedAt: x.c, countedUnits: x.u, prep: { onFile: x.f, words: x.w, prep: x.pp || [], polybag: x.pb || "", prepNotes: x.pn || "" } };
+      return { asin: x.a, title: x.t, fullTitle: x.t, shortName: x.sn || "", displayName: x.n || x.sn || x.t, piecesPerUnit: x.pc || 1, house: x.h, helper: x.p, countedAt: x.c, countedUnits: x.u, prep: { onFile: x.f, words: x.w, prep: x.pp || [], polybag: x.pb || "", polybag2: x.pb2 || "", prepNotes: x.pn || "" } };
     }) : [];
   }
   // ---- Edit prep (B-2852): the SAME panel as the laptop page (lib/helper-prep-panel.js, wrapped into helper-lib.js) -> helperPrepSet -> SHOPPER_HELPER_PREP_SET ----
@@ -56,7 +56,7 @@
         flushRedraw();
         var row = data && data.shelf ? data.shelf.rows.filter(function (x) { return x.a === p.asin; })[0] : null;
         if (row) { // show it now; the computer's next publish says the same
-          row.sn = p.shortName; row.n = p.shortName || row.n; row.pc = p.piecesPerUnit; row.pp = p.prep; row.pb = p.polybag; row.pn = p.prepNotes; row.f = !!p.onFile;
+          row.sn = p.shortName; row.n = p.shortName || row.n; row.pc = p.piecesPerUnit; row.pp = p.prep; row.pb = p.polybag; row.pb2 = p.polybag2 || ""; row.pn = p.prepNotes; row.f = !!p.onFile;
           row.w = [p.polybag ? "Poly bag " + p.polybag : "", p.prep.filter(function (y) { return y !== "polybag" && y !== "none"; }).join(", "), p.prepNotes].filter(Boolean).join(" - ");
         }
         drawRows(); if (data) drawOut();
@@ -133,6 +133,12 @@
     pane.appendChild(f.note);
     f.outSec = U.section("Out with the helper"); f.outSec.id = "helperOutSec";
     f.outBody = el("div", "hlp-body"); f.outSec.appendChild(f.outBody);
+    f.stockSec = U.section("Poly bags"); f.stockSec.id = "helperStockSec"; // B-2973
+    f.stockBody = el("div", "hlp-body"); f.stockSec.appendChild(f.stockBody);
+    f.stock = root.ShopperBagView ? root.ShopperBagView.mount(doc, f.stockBody, { card: true, ticks: true, inputClass: "pg-input", buttonClass: "secondary-btn", send: function (action, payload) {
+      var name = { count: "bagStockCount", tick: "bagStockTick", refresh: "bagStockRefresh", prep: "helperPrepSet" }[action];
+      return U.send(name, payload, null).then(function (r) { return r && r.ok ? { ok: true } : { ok: false, error: (r && r.result && r.result.error) || (r && r.reason) || "" }; });
+    } }) : null;
     f.bagSec = U.section("Poly bags he has"); f.bagSec.id = "helperBagSec"; // B-2969
     f.bagSec.appendChild(el("p", "muted small", "Bags left over after everything he has now. If he runs low, type his count."));
     f.bagBody = el("div", "hlp-body"); f.bagSec.appendChild(f.bagBody);
@@ -140,7 +146,7 @@
     f.sendBody = el("div", "hlp-body"); f.sendSec.appendChild(f.sendBody);
     f.paySec = U.section("Pay"); f.paySec.id = "helperPaySec";
     f.payBody = el("div", "hlp-body"); f.paySec.appendChild(f.payBody);
-    pane.appendChild(f.outSec); pane.appendChild(f.bagSec); pane.appendChild(f.sendSec); pane.appendChild(f.paySec);
+    pane.appendChild(f.outSec); pane.appendChild(f.stockSec); pane.appendChild(f.bagSec); pane.appendChild(f.sendSec); pane.appendChild(f.paySec);
     f.foot = el("p", "hlp-foot muted small", "");
     pane.appendChild(f.foot);
     // the Send list's search box + the totals bar are persistent nodes (typing in them must never be thrown away)
@@ -627,6 +633,7 @@
   function render(p) {
     var d = U.pageData(p, "helper");
     var sh = U.pageData(p, "helperShipments");
+    if (f.stock) f.stock.update(U.pageData(p, "bagStock")); // B-2973 (its own redraw rules)
     var s = JSON.stringify([d, sh]);
     if (s === sig) return;
     if (editing()) { redrawLater = true; return; } // never throw away what is being typed

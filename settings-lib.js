@@ -891,6 +891,7 @@ const SHARED_SETTINGS_SPEC = Object.freeze([
   X({ key: "shopperUpsApiCreds", group: "secrets", label: "UPS API", kind: "any" }),
   X({ key: "shopperRpCreds", group: "secrets", label: "Replen Pulse sign-in", kind: "any" }),
   X({ key: "shopperPetsmartCreds", group: "secrets", label: "PetSmart sign-in", kind: "any" }),
+  X({ key: "shopperWalgreensCreds", group: "secrets", label: "Walgreens sign-in", kind: "any" }), // B-2975
   X({ key: "shopperWalmartApiCreds", group: "secrets", label: "Walmart API", kind: "any" }),
   X({ key: "shopperClaudeRoutine", group: "secrets", label: "Claude routine (Investigate)", kind: "any" }), // B-2491: { url, token }
   X({ key: "shopperOpenAiKey", group: "secrets", label: "OpenAI key", kind: "any" }),
