@@ -259,6 +259,7 @@
     badge.style.color = L.batchColourVar(b.no);
     head.appendChild(badge);
     var total = b.lines.reduce(function (t, l) { return t + l.units; }, 0);
+    card.style.setProperty("--hp-back", total > 0 ? String(Math.min(1, Math.max(0, 1 - (Number(b.outUnits) || 0) / total))) : "0"); // B-2977: the V2 progress bar
     head.appendChild(el("span", "muted small", "sent " + L.dayText(b.sentAt) + " - " + L.unitsText(b.outUnits) + " of " + L.unitsText(total) + " units still out"));
     if (b.state === "sending") head.appendChild(el("span", "hlp-chip hlp-chip-info", "Still being written"));
     var od = L.overdueText(b);

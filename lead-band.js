@@ -20,6 +20,12 @@
     var w = barFill(v, scale);
     if (w != null) { var f = U.el("div", "pg-lt-fill"); f.style.width = w + "%"; track.appendChild(f); }
     box.appendChild(track);
+    if (root.document && root.document.documentElement && root.document.documentElement.hasAttribute && root.document.documentElement.hasAttribute("data-v2")) { // B-2977: the label in its bar, as sourcing/lead-table.js meterV2
+      box.style.setProperty("--w", (w == null ? 0 : w) + "%");
+      box.setAttribute("data-kind", label === "ROI" ? "roi" : "margin");
+      box.setAttribute("data-place", w == null ? "none" : w >= 50 ? "inside" : "outside");
+      if (Number(v) < 0) box.setAttribute("data-sign", "neg");
+    }
     return box;
   }
   function cell(label, node) { var c = U.el("div", "pg-lt-cell"); c.appendChild(U.el("span", "pg-lt-label", label)); c.appendChild(node); return c; }

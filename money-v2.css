@@ -1,0 +1,70 @@
+/* remote/money-v2.css - B-2977 step 5: the phone's Virtual Bank, Books, Books rules, ASIN Scorecard and Reimbursements in V2. Layout and look only. Every rule starts :root[data-v2]. */
+:root[data-v2] body :is(#bankPane, #booksPane, #booksRulesPane, #asinScorePane, #reimbPane) :is(.section, .ops-card):not([hidden]) { margin: 0 0 12px; }
+:root[data-v2]:not([data-theme="retro"]) body :is(#bankPane, #booksPane, #booksRulesPane, #asinScorePane, #reimbPane) :is(.section, .ops-card):not(.section .section, .ops-card .ops-card) { padding: 12px 14px; border: 1px solid var(--s-line); border-radius: 14px; background: var(--s-surface); box-shadow: none; }
+
+/* ---- Virtual Bank: the balance is a figure over its line; a transaction is one ledger row ---- */
+:root[data-v2] body #bankPane .dash-tile.bank-balance:not(#v2-m#v2-m#v2-m) { padding: 0 !important; border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; }
+:root[data-v2] body #bankPane #bankBal:not(#v2-m) { font: 700 32px/38px var(--s-font) !important; font-variant-numeric: tabular-nums; }
+:root[data-v2] body #bankPane #bankRows { row-gap: 0; }
+:root[data-v2] body #bankPane #bankRows > .bank-row { padding: 8px 0 !important; border: 0 !important; border-image: none !important; border-bottom: 1px solid var(--s-line-soft) !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+:root[data-v2] body #bankPane #bankRows > .bank-head { padding: 4px 0 !important; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--s-v2-ink-2); }
+:root[data-v2] body #bankPane .bank-row .bank-date { color: var(--s-v2-ink-2); }
+:root[data-v2] body #bankPane .bank-row .bank-item { display: block; }
+:root[data-v2] body #bankPane #bankActionsHost .l-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+:root[data-v2] body #bankPane #bankActionsHost input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--s-line); border-radius: 10px; background: var(--s-surface); color: var(--s-v2-ink); font: 400 16px/22px var(--s-font); text-align: left; }
+:root[data-v2] body #bankPane #bankActionsHost input:first-child { grid-column: 1 / -1; }
+:root[data-v2][data-theme="retro"] body #bankPane #bankActionsHost input { border-radius: 0; }
+
+/* ---- Books: the month and its state first, the figures in one tight grid, the lists as ledger rows ---- */
+:root[data-v2] body #booksPane .bkm-tiles { gap: 8px; margin: 8px 0 12px; }
+:root[data-v2] body #booksPane .bkm-tile[data-tile="months"] { grid-column: 1 / -1; }
+:root[data-v2] body #booksPane .bkm-tile { padding: 10px 14px; }
+:root[data-v2] body #booksPane .bkm-tile .t-label { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--s-v2-ink-2); }
+:root[data-v2] body #booksPane .bkm-tile .gl-num { font-size: 22px; line-height: 28px; }
+:root[data-v2] body #booksPane .bkm-tiles > .bkm-tile:is([data-tile="balance"], [data-tile="lines"]) { grid-column: auto; }
+:root[data-v2] body #booksPane #bkmNeedsCard > h3:has(> .sfold-count) > #bkmNeedsCount { display: none !important; } /* the fold shows the same count */
+:root[data-v2] body #booksPane .bkm-auto { gap: 2px; }
+:root[data-v2] body #booksPane .bkm-row { display: grid; grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
+:root[data-v2] body #booksPane .bkm-top { flex-wrap: nowrap; }
+:root[data-v2] body #booksPane .bkm-top .bkm-amt { font-size: 15px; }
+:root[data-v2] body #booksPane .bkm-top .bkm-date { margin-left: auto; color: var(--s-v2-ink-2); }
+:root[data-v2] body #booksPane .bkm-what { font-size: 14px; color: var(--s-v2-ink); }
+:root[data-v2] body #booksPane .bkm-pick .bkm-select { min-height: 44px; }
+
+/* ---- Books rules: dense rows ---- */
+:root[data-v2] body #booksRulesPane .lines > .line { margin: 0; padding: 10px 0 !important; border: 0 !important; border-image: none !important; border-bottom: 1px solid var(--s-line-soft) !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+
+/* ---- ASIN Scorecard: a ranked list of rows, the reasons as lines with their figures ---- */
+:root[data-v2] body #asinScorePane .asp-lines { gap: 0; }
+:root[data-v2] body #asinScorePane .asp-card { gap: 4px; padding: 12px 0 !important; border: 0 !important; border-image: none !important; border-top: 1px solid var(--s-line-soft) !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+:root[data-v2] body #asinScorePane .asp-rank { min-width: 26px; font: 700 14px/20px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #asinScorePane .asp-title { font: 700 14px/19px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body #asinScorePane .asp-asin { font: 500 12px/17px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #asinScorePane .asp-chips { flex-direction: column; gap: 0; padding-left: 36px; }
+:root[data-v2] body #asinScorePane .asp-chips > .asp-chip { padding: 0; border: 0; border-radius: 0; background: none; font: 600 13px/18px var(--s-font); }
+:root[data-v2] body #asinScorePane .asp-strip { padding-left: 36px; }
+
+/* ---- Reimbursements: amount and deadline first ---- */
+:root[data-v2] body #reimbPane .rb-band { gap: 0; margin: 0 0 12px; border: 1px solid var(--s-line); border-radius: 14px; background: var(--s-surface); overflow: hidden; }
+:root[data-v2][data-theme="retro"] body #reimbPane .rb-band { border: 2px solid var(--s-v2-rule); border-radius: 0; }
+:root[data-v2] body #reimbPane .rb-tile { gap: 0; padding: 10px 12px !important; border: 0 !important; border-image: none !important; border-radius: 0; background: none !important; box-shadow: 1px 1px 0 var(--s-line-soft) !important; }
+:root[data-v2] body #reimbPane .rb-tile-l, :root[data-v2] body #reimbPane .rb-tile-s { font-size: 12px; line-height: 16px; color: var(--s-v2-ink-2); }
+:root[data-v2] body #reimbPane .rb-tile-v:not(#v2-m) { font: 700 17px/24px var(--s-font) !important; }
+:root[data-v2] body #reimbPane .rb-tile:nth-child(-n+4) .rb-tile-v:not(#v2-m) { font-size: 22px !important; line-height: 28px !important; }
+:root[data-v2] body #reimbPane .rb-lines { gap: 0; }
+:root[data-v2] body #reimbPane .rb-card { padding: 12px 0; border: 0 !important; border-image: none !important; border-top: 1px solid var(--s-line-soft) !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+:root[data-v2] body #reimbPane .rb-val:not(#v2-m) { font-size: 17px !important; line-height: 22px !important; color: var(--s-v2-ink); }
+:root[data-v2] body #reimbPane .rb-top:not(#v2-m#v2-m#v2-m) { min-height: 44px; padding: 0 !important; border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; text-align: left !important; align-items: stretch !important; }
+:root[data-v2] body #reimbPane .rb-l1 { flex-direction: row-reverse; justify-content: flex-end; gap: 10px; }
+:root[data-v2] body #reimbPane .rb-kind { font-size: 13px; color: var(--s-v2-ink-2); }
+:root[data-v2] body #reimbPane .rb-ref { font: 500 12px/17px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #reimbPane .rb-top > .rb-chips { order: -1; }
+:root[data-v2] body #reimbPane .rb-top > .rb-l1 { order: -2; }
+:root[data-v2] body #reimbPane .rb-chip { font-size: 12px; }
+:root[data-v2] body #reimbPane .rb-urgent { letter-spacing: 0; text-transform: none; }
+:root[data-v2] body #reimbPane > :is(.rb-cost, .rb-chart) { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--s-line); border-radius: 14px; background: var(--s-surface); }
+:root[data-v2][data-theme="retro"] body #reimbPane > :is(.rb-cost, .rb-chart) { border: 2px solid var(--s-v2-rule); border-radius: 0; }
+/* the two switches: Retro sizes every checkbox 18 px, which cut the switch to its knob and laid it over the label's first letter */
+:root[data-v2][data-theme="retro"] body #reimbPane :is(.rb-file-switch, .rb-cost-switch) input[type="checkbox"] { width: 36px; height: 22px; border-radius: 0; }
+:root[data-v2][data-theme="retro"] body #reimbPane :is(.rb-file-switch, .rb-cost-switch) input[type="checkbox"]::after { border-radius: 0; }
+:root[data-v2] body #reimbPane :is(.rb-file-switch, .rb-cost-switch) { min-height: 44px; }

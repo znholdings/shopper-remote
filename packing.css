@@ -294,3 +294,31 @@ body.pk-open { overflow: hidden; }
 /* (Contents wrap dropped at the full suite: wrapped rows changed height when a Reject form opened (v20139-g4 R9) - one line + its hover title, as before) */
 :root[data-theme="dark"] .pk-svg text[fill^="#1d"] { fill: var(--s-text-2); }
 :root[data-theme="dark"] .pk-item .pk-key { color: var(--s-n0); }
+
+/* B-2977: "Make a plan". The batch part has a wrapper that is no box of its own while V2 is off. */
+.pk-mk-batch { display: contents; }
+/* V2: the batch first, how to pack beside it, then the two paths without a batch side by side; one column on the phone, in the same order. */
+:root[data-v2] .pk-mk { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; align-items: stretch; container-type: inline-size; }
+:root[data-v2] .pk-mk > * { grid-column: 1 / -1; }
+:root[data-v2] .pk-mk > .pk-card-t { font-size: 17px; line-height: 24px; }
+:root[data-v2] .pk-mk > :is(.pk-card-t, .pk-note) { margin-bottom: -6px; }
+:root[data-v2] .pk-mk > :is(.pk-mk-batch, .pk-mk-simp, .pk-mk-path) { display: flex; flex-flow: row wrap; align-items: center; align-content: flex-start; gap: 8px; padding: 14px; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-surface-2); min-width: 0; }
+:root[data-v2] .pk-mk > .pk-mk-batch { background: var(--s-accent-bg); }
+:root[data-v2] .pk-mk > div > :is(.pk-lab, .pk-hint) { flex: 1 0 100%; }
+:root[data-v2] .pk-mk > div > .pk-lab { font-size: 14px !important; line-height: 20px !important; color: var(--s-v2-ink); }
+:root[data-v2] .pk-mk > div > .pk-in { flex: 1 1 150px; width: auto; max-width: 340px; }
+:root[data-v2] .pk-mk > div > .pk-btn { flex: 0 1 auto; }
+:root[data-v2] .pk-mk > .pk-mk-try { order: 1; }
+:root[data-v2] .pk-mk > .pk-msg { order: 2; }
+:root[data-v2] .pk-mk > .pk-msg:empty, :root[data-v2] .pk-mk > .pk-mk-replay:empty { display: none; }
+@media (min-width: 900px) {
+  :root[data-v2] .pk-mk > .pk-mk-batch { grid-column: span 8; }
+  :root[data-v2] .pk-mk > .pk-mk-batch + .pk-mk-simp { grid-column: span 4; }
+  :root[data-v2] .pk-mk > .pk-mk-path { grid-column: span 6; }
+}
+@media (max-width: 720px) {
+  :root[data-v2] .pk-mk { gap: 10px; }
+  :root[data-v2] .pk-mk > div > :is(.pk-in, .pk-btn) { min-height: 44px; }
+  :root[data-v2] .pk-mk > div > .pk-in { max-width: none; }
+  :root[data-v2] .pk-mk > div > .pk-btn { flex: 1 1 100%; }
+}

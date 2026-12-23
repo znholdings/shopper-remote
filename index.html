@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.331">
+<html lang="en" data-build="v2.0.332">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -235,7 +235,13 @@
   <link rel="stylesheet" href="v2-starlight-font.css" /><!-- B-2796 = lib/v2-starlight-font.css -->
   <link rel="stylesheet" href="v2-charts.css" /><!-- B-2796 = lib/v2-charts.css -->
   <link rel="stylesheet" href="v2-phone.css" /><!-- B-2796: the phone's V2 bar + components (last = wins ties) -->
-  <link rel="stylesheet" href="v2-retro-controls.css" /><!-- B-2961: the shared Starlight Retro controls; every rule is V2 + Retro + one of four panes - loaded last -->
+  <link rel="stylesheet" href="ship-helper-v2.css" /><!-- B-2977: Ship to Amazon + Prep Helper, V2 only -->
+  <link rel="stylesheet" href="sourcing-v2.css" /><!-- B-2977: Tracked Leads, Competitor ASINs, Blacklist, Manual Buy, V2 only -->
+  <link rel="stylesheet" href="app-v2.css" /><!-- B-2977: The Daily, Notifications, Run status, Old run reviews, Settings, V2 only -->
+  <link rel="stylesheet" href="money-v2.css" /><!-- B-2977: Virtual Bank, Books, Books rules, ASIN Scorecard, Reimbursements, V2 only -->
+  <link rel="stylesheet" href="stock-v2.css" /><!-- B-2977: Catalog, Inventory Analysis, Pricing, V2 only -->
+  <link rel="stylesheet" href="v2-app-controls.css" /><!-- B-2977: control names of the other panes; every rule is V2 + a pane -->
+  <link rel="stylesheet" href="v2-retro-controls.css" /><!-- B-2961: the shared Starlight Retro controls; every rule is V2 + Retro + a pane - loaded last -->
   <!-- Shopper 2 (v2.00, B-732): light / dark before first paint. The phone
        follows its own setting unless the top-bar button picked one. -->
   <script>
@@ -852,6 +858,7 @@
   <script src="updated-line.js"></script>
   <!-- B-510 (v4.61): fba-lib.js is GENERATED from lib/ (test/_fba-bundle.mjs). -->
   <script src="fba-lib.js"></script>
+  <script src="stock-v2-view.js"></script><!-- B-2977: section order of Inventory Analysis in V2 -->
   <script src="fba-view.js"></script>
   <!-- B-833 (v2.0.18): dash-lib.js is GENERATED from lib/dashboard-todo.js (test/_dash-bundle.mjs). -->
   <script src="dash-lib.js"></script>

@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.331";
+const APP_BUILD = "v2.0.332";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -4685,7 +4685,7 @@ function renderDashboard(d, p) {
   const dvOff = (id) => !!dvKeep && dvStep.has(id) && !dvKeep.has(id);
   const rows = dn ? dn.rows.filter((r) => !(dvOff(r.id) || (r.id === "pricing" && Array.isArray(r.parts) && r.parts.length && r.parts.every((x) => dvOff(x.id))))) : [];
   const V2 = document.documentElement.hasAttribute("data-v2"); // B-2845 (V2 Stage 2): every change below is gated on it; V2 off = today's Dashboard
-  const key = JSON.stringify([tiles, V2 ? (ex.cash ? [ex.cash.through, (ex.cash.days || []).length] : null) : 0, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, d.spend.bankDaily, (d.spend.underwater || []).map((u) => [u.asin, u.avg30, u.avg90, u.sourceDb, u.sbNow, u.bankEffect, u.margin30, u.margin90]) /* B-2700 */, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
+  const key = JSON.stringify([tiles, V2 ? (ex.cash ? [ex.cash.through, ex.cash.days] /* B-2968: the days themselves - a rebuild can add only their spend */ : null) : 0, rows.map((r) => [r.id, r.title, r.detail, r.severity, r.go.label, (r.notifs || []).map((n) => n.key)]), d.lastRun, ex.nightly, d.remoteBuiltAt, d.stale, d.spend.bankRecent, d.spend.bankDaily, (d.spend.underwater || []).map((u) => [u.asin, u.avg30, u.avg90, u.sourceDb, u.sbNow, u.bankEffect, u.margin30, u.margin90]) /* B-2700 */, ex.bgChecks || null, ex.accountHealth || null, d.resolvedHand || null, ex.voc || null, ex.agedInventory || null, dn ? dn.at : null]);
   if (key === lastDashboardKey) return;
   lastDashboardKey = key;
   for (const k of ["dashTiles", "dashDoNext"]) els[k].textContent = "";
@@ -4720,7 +4720,7 @@ function renderDashboard(d, p) {
         daily.className = "link-btn dash-daily-link daily-open-btn";
         if (launch && launch.classList && launch.classList.contains("daily-launch") && !launch.children.length) launch.hidden = true;
       }
-      self.ShopperDashPerf.render(document.getElementById("perfCardsPhone"), G.perfCards(ex.cash || null, Date.now()), { goTo: glGo });
+      self.ShopperDashPerf.render(document.getElementById("perfCardsPhone"), G.perfCards(ex.cash || null, Date.now()), { goTo: glGo, onReadSpend: () => sendCommand("cashFlowRefresh", {}) });
     }
   }
   if (V2 && self.ShopperStarlight && self.ShopperStarlight.scan) self.ShopperStarlight.scan(els.dashTiles); // B-2845

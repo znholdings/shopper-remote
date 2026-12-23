@@ -295,6 +295,10 @@
       auditT.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goA(); } });
     }
     host.append(auditT);
+    if (document.documentElement.hasAttribute("data-v2")) { // B-2977: the period's open / closed state first, then its result and the balances
+      const at = (id) => host.querySelector(`:scope > [data-tile="${id}"]`);
+      host.prepend(...["months", "pl", "cash", "needs", "audit"].map(at).filter(Boolean));
+    }
   }
 
   // ---- Needs you ----

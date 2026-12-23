@@ -248,6 +248,19 @@
     sp.textContent = text; sp.className = "small pg-ld-saved" + (bad ? " pg-ld-saved-warn" : "");
     if (typeof setTimeout === "function") setTimeout(function () { if (savedMap[k] && savedMap[k].until <= Date.now()) { delete savedMap[k]; } sp.textContent = ""; }, 4050);
   }
+  var V2 = !!(doc.documentElement && doc.documentElement.hasAttribute && doc.documentElement.hasAttribute("data-v2")); // B-2977
+  // B-2977: a tab or a filter that is on says so (aria-pressed) and is drawn as the open step in V2, not as a blue action button
+  function step(label, on, fn) { var b = U.btn(label, on && !V2 ? "primary-btn" : "mini-btn", fn); if (V2) b.setAttribute("aria-pressed", String(!!on)); return b; }
+  var addNode = null;
+  // B-2977 (V2): "Add a lead" is one closed line holding the whole form. The same node is put back after every redraw, so what is typed in it (and the open state) stays.
+  function addFold() {
+    if (addNode) return addNode;
+    var d = U.el("details", "pg-sec pg-v2-add"), s = addBox(), h = s.querySelector("h3");
+    d.appendChild(U.el("summary", "", "Add a lead"));
+    if (h) h.hidden = true;
+    d.appendChild(s);
+    return (addNode = d);
+  }
   function sec(title) { var s = U.el("section", "pg-ld-sec"); var h = U.el("h3", "pg-ld-h", title); h.setAttribute("data-nosearch", "1"); s.appendChild(h); return s; }
   function metricCell(label, node) { var m = U.el("div", "pg-ld-m"); var k = U.el("span", "pg-ld-k", label); k.setAttribute("data-nosearch", "1"); m.appendChild(k); m.appendChild(node); return m; }
   function card(r) {
@@ -299,7 +312,7 @@
     { var sw = h && W.scenario[h.scenario] ? W.scenario[h.scenario] + W.ageWords(h) : ""; if (sw) pn.appendChild(U.el("span", "muted small pg-ld-scen", sw)); else if (!h && r.feesMissing && W.noPrice(r)) pn.appendChild(U.el("span", "muted small pg-ld-scen", W.NO_PRICE)); } // B-2292 (a) // B-2290: says which price the headline used
     ms.appendChild(metricCell("Profit/unit", pn));
     if (LB) { ms.appendChild(metricCell("Margin", LB.metric("Margin", h ? h.margin : null, LB.MARGIN_SCALE))); ms.appendChild(metricCell("ROI", LB.metric("ROI", h ? h.roi : null, LB.ROI_SCALE))); }
-    s3.appendChild(ms);
+    if (V2) band.appendChild(ms); else s3.appendChild(ms); // B-2977: cost, profit, margin and ROI stay in sight with the score while the sections are folded
     if (LB) s3.appendChild(LB.rowsTable(scenRows(r)));
     var bbl = bbAvgLine(r); if (bbl) s3.appendChild(U.el("div", "muted small pg-ld-help", bbl));
     c.appendChild(s3);
@@ -419,8 +432,8 @@
     var s = U.section("Sort and filter");
     var so = U.select(SORTS); so.value = sort; so.addEventListener("change", function () { sort = so.value; draw(); });
     s.appendChild(U.field("Sort by", so));
-    var row = U.el("div", "pg-row");
-    function chip(label, on, fn) { var b = U.btn(label, on ? "primary-btn" : "mini-btn", function () { fn(); draw(); }); row.appendChild(b); }
+    var row = U.el("div", V2 ? "pg-row pg-v2-chips" : "pg-row");
+    function chip(label, on, fn) { row.appendChild(step(label, on, function () { fn(); draw(); })); }
     chip("ROI 30%+", flt.minRoi === 30, function () { flt.minRoi = flt.minRoi === 30 ? null : 30; });
     chip("Offers falling", flt.offers === "falling", function () { flt.offers = flt.offers === "falling" ? "" : "falling"; });
     chip("Offers rising", flt.offers === "rising", function () { flt.offers = flt.offers === "rising" ? "" : "rising"; });
@@ -481,6 +494,7 @@
 
   function draw() {
     if (sbar) sbar.remember(); // B-2288: the search box keeps its focus across the wipe
+    var typing = addNode && addNode.contains(doc.activeElement) ? doc.activeElement : null; // B-2977
     pane.textContent = "";
     if (!data) { pane.appendChild(U.el("p", "muted small pg-sec", "Tracked Leads load from the computer...")); return; }
     var st = data.status || {};
@@ -495,13 +509,14 @@
     { var oc = oosCard(); if (oc) pane.appendChild(oc); } // B-2499: at the top, above the header
     pane.appendChild(head);
     { var zc = sizingCard(); if (zc) pane.appendChild(zc); } // B-2613
-    pane.appendChild(addBox());
+    pane.appendChild(V2 ? addFold() : addBox());
+    if (typing) typing.focus();
     var chipsNode = chips();
     pane.appendChild(chipsNode);
     if (sbar) sbar.reattach(chipsNode); // B-2288
     if (split()) { // B-2411: Active / Archived
-      var trow = U.el("div", "pg-row");
-      [["active", "Active (" + data.counts.active + ")"], ["archived", "Archived (" + data.counts.archived + ")"]].forEach(function (t) { trow.appendChild(U.btn(t[1], tab === t[0] ? "primary-btn" : "mini-btn", function () { tab = t[0]; draw(); })); });
+      var trow = U.el("div", V2 ? "pg-row pg-v2-tabs" : "pg-row");
+      [["active", "Active (" + data.counts.active + ")"], ["archived", "Archived (" + data.counts.archived + ")"]].forEach(function (t) { trow.appendChild(step(t[1], tab === t[0], function () { tab = t[0]; draw(); })); });
       pane.appendChild(trow);
     }
     var rows = visible();

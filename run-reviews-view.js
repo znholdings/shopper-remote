@@ -33,6 +33,8 @@
     if (Number.isFinite(newest) && Date.now() - newest > 14 * 86400000) {
       sec.appendChild(U.el("p", "muted small", "No new reviews since " + PL.when(list[0].reviewedAt) + " - Shopper no longer writes run reviews; each run is summarized on the Run Summaries tab."));
     }
+    // B-2977: in V2 severe and high come before the others; newest first inside each half
+    if (document.documentElement.hasAttribute("data-v2")) { var bad = function (r) { return /^(severe|high)$/i.test(String((r && r.severity) || "")) ? 0 : 1; }; list.sort(function (x, y) { return bad(x) - bad(y); }); }
     list.forEach(function (r, i) {
       var sevKey = String(r.severity || "").toLowerCase().replace(/[^a-z]/g, "");
       var card = U.el("div", "pg-card pg-sev-" + sevKey);

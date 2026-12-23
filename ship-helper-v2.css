@@ -1,0 +1,54 @@
+/* remote/ship-helper-v2.css - B-2977 step 2: the phone's Ship to Amazon (#wizardPane) and Prep Helper (#helperPane) in V2. Twin of wizard/wizard-v2.css + helper/helper-v2.css.
+   Every rule starts :root[data-v2]; the --pp-art-* pictures come from pipeline-v2.css. Plan boxes on the phone is packing.css. */
+
+/* ---- Ship to Amazon ---- */
+:root[data-v2] body #wizardHost .wz { position: relative; gap: 12px; }
+:root[data-v2] body #wizardHost .wz:has(> .wz-step)::after { content: ""; position: absolute; right: 0; top: -4px; width: 56px; height: 56px; background: var(--pp-art-house) center / contain no-repeat; pointer-events: none; }
+:root[data-v2] body #wizardHost .wz > .wz-step { margin-bottom: -8px; padding-right: 68px; }
+:root[data-v2] body #wizardHost .wz > .wz-title { font-size: 22px !important; line-height: 28px !important; padding-right: 68px; }
+:root[data-v2] body #wizardHost .wz > .wz-say { font-size: 16px !important; line-height: 23px !important; color: var(--s-v2-ink-2); }
+:root[data-v2] body #wizardHost .wz > .wz-say + .wz-say { margin-top: -6px; }
+:root[data-v2] body #wizardHost .wz-rows { gap: 0; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-surface); overflow: hidden; }
+:root[data-v2] body #wizardHost .wz-rows.wz-has-done::before { content: ""; height: 6px; background: linear-gradient(to right, var(--s-green) calc(var(--wz-done) * 100%), var(--s-n3) 0); }
+:root[data-v2] body #wizardHost .wz-row { padding: 12px; border: 0 !important; border-top: 1px solid var(--s-line-soft) !important; border-radius: 0; box-shadow: none !important; }
+:root[data-v2] body #wizardHost .wz-rows:not(.wz-has-done) > .wz-row:first-child { border-top: 0 !important; }
+:root[data-v2] body #wizardHost .wz-row-title { font-size: 15px; line-height: 20px; }
+:root[data-v2] body #wizardHost .wz-row-text { font-size: 15px; line-height: 20px; }
+/* a counted product: its answer and Change share one line */
+:root[data-v2] body #wizardHost .wz-row.is-done { grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--s-surface); }
+:root[data-v2] body #wizardHost .wz-row.is-done > :not(.wz-row-text, .wz-row-actions) { grid-column: 1 / -1; }
+:root[data-v2] body #wizardHost .wz-row.is-done > .wz-row-text { color: var(--s-green-ink); font-weight: 600; }
+:root[data-v2] body #wizardHost .wz-row.is-done > .wz-row-text::before { content: "\2713  " / ""; }
+:root[data-v2] body #wizardHost .wz-row-actions > .wz-input { flex: 1 1 110px; min-height: 44px; box-sizing: border-box; }
+:root[data-v2] body #wizardHost .wz-btn { min-height: 44px; min-width: 44px; }
+:root[data-v2]:not([data-theme="retro"]) body #wizardHost .wz-btn { font-size: 15px; line-height: 20px; padding: 10px 14px; }
+:root[data-v2] body #wizardHost .wz-buttons > .wz-btn { flex: 1 1 auto; }
+:root[data-v2] body #wizardHost .wz-buttons > .wz-btn-primary { flex-basis: 100%; }
+/* the two side doors share a line when they fit; an open explanation takes the whole line */
+:root[data-v2] body #wizardPane:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0 8px; }
+:root[data-v2] body #wizardPane > * { flex: 1 0 100%; min-width: 0; }
+:root[data-v2] body #wizardPane > :is(#packingHost, #returnsHost):not(:has(.it-text:not([hidden]))) { flex: 0 1 auto; }
+:root[data-v2] body #wizardPane > :is(#packingHost, #returnsHost) > :is(.pk-entry, .rtn-entry) { column-gap: 4px; }
+:root[data-v2] body #wizardPane > :is(#packingHost, #returnsHost) :is(.pk-entry-btn, .rtn-open, .it-btn) { margin-left: 0; margin-right: 0; }
+
+/* ---- Prep Helper ---- */
+:root[data-v2] body #helperPane .hlp-batch { gap: 10px; padding: 12px; border-top: var(--s-v2-edge) solid var(--s-v2-rule); border-right: var(--s-v2-edge) solid var(--s-v2-rule); border-bottom: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); }
+:root[data-v2] body #helperPane .hlp-b-head > b { font-size: 17px; line-height: 24px; }
+:root[data-v2] body #helperPane .hlp-b-head > .muted { flex: 1 0 100%; font-size: 13px; }
+:root[data-v2] body #helperPane .hlp-batch > .hlp-b-head::after { content: ""; order: 9; flex: 1 0 100%; height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--s-green) calc(var(--hp-back, 0) * 100%), var(--s-n3) 0); }
+:root[data-v2][data-theme="retro"] body #helperPane .hlp-batch > .hlp-b-head::after { border-radius: 0; }
+:root[data-v2] body #helperPane .hlp-b-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root[data-v2] body #helperPane .hlp-b-acts > :is(button, .hlp-cancel) { min-height: 44px; margin: 0; width: 100%; box-sizing: border-box; }
+/* Edit prep, the count and All share one line; an open Edit prep panel sits under that line (dense) */
+:root[data-v2] body #helperPane .hlp-row { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-flow: row dense; align-items: center; gap: 4px 8px; padding: 12px 4px; }
+:root[data-v2] body #helperPane .hlp-row > :not(.hlp-editprep, .hlp-pick) { grid-column: 1 / -1; }
+:root[data-v2] body #helperPane .hlp-row > .hlp-chip { justify-self: start; }
+:root[data-v2] body #helperPane .hlp-row > .hlp-editprep { grid-column: 1; align-self: start; margin: 4px 0 0; }
+:root[data-v2] body #helperPane .hlp-row > .hlp-pick { grid-column: 2; justify-content: flex-end; margin: 4px 0 0; }
+:root[data-v2] body #helperPane .hlp-row > .hlp-pick > .hlp-err { flex: 1 0 100%; }
+:root[data-v2] body #helperPane .hlp-row > .hlp-pick > .hlp-err:empty { display: none; }
+:root[data-v2] body #helperPane .hlp-have > b { font-size: 18px; line-height: 22px; }
+:root[data-v2] body #helperPane .hlp-row :is(button, .hlp-qty) { min-height: 44px; }
+
+/* ---- the Packing data sheet: Close and Menu are words, so their Retro face is a button, not the 44 px square of an x ---- */
+:root[data-v2][data-theme="retro"] body > .pk-overlay.pk-overlay .pk-sheet-x:not(#v2-sh#v2-sh#v2-sh#v2-sh#v2-sh#v2-sh) { width: auto !important; letter-spacing: 0 !important; text-transform: none !important; padding: 8px 14px !important; border-image: var(--s-rc-cream-34) 13 8 fill / 13px 8px stretch !important; font: 650 13px/1.2 var(--s-font) !important; }

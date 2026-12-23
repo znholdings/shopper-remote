@@ -175,7 +175,7 @@
       s.append(el("b", null, `${m.name} buys`), td, el("span", null, m.text), el("span", "mv2-early-speed", `Sold by 30 / 60 days: ${m.speed}`));
       c.append(s);
     });
-    c.append(why({ id: "months", more: (x.notes || []).map((n) => `${n[0]}: ${n[1]}`) }, "mgm-why-months", [x.sentence]));
+    c.append(why({ id: "months", more: (x.notes || []).map((n) => `${n[0]}: ${n[1]}`) }, "mgm-why-months", [x.sentence].concat(x.partial || [])));
     return c;
   }
 

@@ -23,6 +23,7 @@
   var SORT = root.ShopperReimbSort; // B-2903: the Ready to file sort (remote/reimb-sort.js = lib/reimb-sort.js)
   var readySort = SORT ? SORT.clean(null) : { by: "priority", dir: 1 }; // kept per phone in localStorage (Zach 12/20 Q11)
   try { if (SORT) readySort = SORT.clean(JSON.parse(root.localStorage.getItem(SORT.KEY))); } catch (e) { /* Priority */ }
+  var V2 = root.document.documentElement.hasAttribute("data-v2"); // B-2977
   var want = null, wantAt = 0; // B-2749: a switch tap just made wins over an older payload for 2 minutes
   var FILE_KEY = "shopperReimbFileAuto";
   var CASE_STATE = { filed: "Waiting for Amazon", amazon_replied: "Amazon replied", answered: "Answered - waiting for Amazon", paid: "Paid", denied_final: "Denied - needs a new argument", needs_argument: "Denied - needs a new argument", credited: "Units credited to us" }; // B-2750; B-2826 // B-2750
@@ -73,7 +74,14 @@
       g.appendChild(tile("Recovered of claimed", money(cb.recovered) + " of " + money(cb.claimed), cb.dollarRate == null ? "report-confirmed money only" : cb.dollarRate + "% of the dollars claimed"));
     }
     g.appendChild(tile("What GETIDA would have charged", money(b.getida.value), "25% of the " + money(b.getida.of) + " Shopper's own claims recovered this year"));
+    if (V2) urgentFirst(g);
     return g;
+  }
+  // B-2977 (V2): what has a deadline or waits on someone comes first, what is already settled after it
+  var BAND_FIRST = ["Expiring in 14 days", "Owed & claimable", "Paperwork to collect", "Filed / open", "Waiting for window", "Denied", "Lost to deadline"];
+  function urgentFirst(g) {
+    function place(t) { var i = BAND_FIRST.indexOf(t.firstChild.textContent); return i < 0 ? BAND_FIRST.length : i; }
+    Array.prototype.slice.call(g.children).sort(function (a, b) { return place(a) - place(b); }).forEach(function (t) { g.appendChild(t); });
   }
   // monthly recovered $: Amazon auto-paid (grey-blue) vs Shopper's claims (green) - a table-labelled SVG
   function chart(rows) {
@@ -466,6 +474,7 @@
     pane.appendChild(band(data.band));
     pane.appendChild(chart(data.chart || []));
     SECTIONS.forEach(function (sx) { pane.appendChild(fold(sx[0], sx[1], (data.sections && data.sections[sx[0]]) || [], data.more ? data.more[sx[0]] : 0)); });
+    if (V2) [".rb-cost", ".rb-chart"].forEach(function (q) { var n = pane.querySelector(":scope > " + q); if (n) pane.appendChild(n); }); // B-2977: the claims first, Amazon's cost and the chart after them
     if (data.unknownReasons && data.unknownReasons.length) pane.appendChild(el("p", "muted small", "Amazon reason codes Shopper does not know yet (listed, not guessed): " + data.unknownReasons.map(function (u) { return u.reason + " x" + u.rows; }).join(", ")));
   }
 

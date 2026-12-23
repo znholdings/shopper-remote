@@ -115,6 +115,8 @@
 
     if ((screen.rows || []).length) {
       var list = el("div", "wz-rows");
+      var doneRows = screen.rows.filter(function (r) { return r.done; }).length;
+      if (doneRows) { list.classList.add("wz-has-done"); list.style.setProperty("--wz-done", String(doneRows / screen.rows.length)); } // B-2977: the V2 progress bar
       screen.rows.forEach(function (r) {
         var row = el("div", "wz-row" + (r.done ? " is-done" : "") + (r.card ? " wz-row-card" : "") + (r.bad ? " is-bad" : ""));
         var head = el("div", "wz-row-head");

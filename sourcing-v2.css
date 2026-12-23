@@ -1,0 +1,61 @@
+/* remote/sourcing-v2.css - B-2977 step 4: the phone's Tracked Leads, Competitor ASINs, Blacklist and Manual Buy in V2. Layout and look only. Every rule starts :root[data-v2]. */
+:root[data-v2]:not([data-theme="retro"]) body :is(#leadsPane, #competitorsPane, #blacklistPane, #manualBuyPane) > :is(.pg-sec, details) { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--s-line); border-radius: 14px; background: var(--s-surface); }
+:root[data-v2] body :is(#leadsPane, #competitorsPane) .src-search { margin: 0 0 12px; }
+:root[data-v2] body :is(#leadsPane, #competitorsPane) .src-search-input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--s-line); border-radius: 10px; background: var(--s-surface); color: var(--s-v2-ink); font: 16px/1.2 var(--s-font); }
+:root[data-v2][data-theme="retro"] body :is(#leadsPane, #competitorsPane) .src-search-input { border-radius: 0; }
+
+/* the page's own tabs and filters: v2-app-controls.css draws the open one, so the blue button stays for actions */
+:root[data-v2] body :is(.pg-v2-tabs, .pg-v2-chips) { gap: 6px; margin: 8px 0; }
+:root[data-v2]:not([data-theme="retro"]) body .pg-v2-chips > button[aria-pressed="true"]:not(#v2-l) { background: var(--s-v2-action-bg) !important; border-color: var(--s-v2-action) !important; color: var(--s-v2-ink) !important; font-weight: 700; }
+:root[data-v2] body #leadsPane > .pg-v2-tabs { margin: 0 0 12px; }
+
+/* percentages carry their number in the bar (lead-band.js) */
+:root[data-v2] body .pg-lt-metric[data-place] { position: relative; display: block; height: 22px; width: 100%; min-width: 0; }
+:root[data-v2] body .pg-lt-metric[data-place] .pg-lt-track { position: absolute; inset: 0; height: 22px; border-radius: 5px; background: var(--s-v2-track); overflow: hidden; }
+:root[data-v2] body .pg-lt-metric[data-place] .pg-lt-fill { height: 100%; border-radius: 0; background: var(--s-v2-margin); }
+:root[data-v2] body .pg-lt-metric[data-kind="roi"] .pg-lt-fill { background: var(--s-v2-roi); }
+:root[data-v2] body .pg-lt-metric[data-place] .pg-lt-pct { position: absolute; z-index: 1; top: 0; left: calc(var(--w, 0%) + 6px); font-size: 13px; line-height: 22px; font-weight: 700; color: var(--s-v2-ink); white-space: nowrap; }
+:root[data-v2] body .pg-lt-metric[data-place="inside"] .pg-lt-pct { left: auto; right: calc(100% - var(--w, 0%) + 6px); color: var(--s-v2-on-action); }
+:root[data-v2] body .pg-lt-metric[data-sign="neg"] .pg-lt-pct { color: var(--s-v2-negative); }
+:root[data-v2][data-theme="retro"] body .pg-lt-metric[data-place] .pg-lt-track { border-radius: 0; }
+/* the Competitor leads' six figures: words on one line, bars on the next, so a bar is wide enough for its number */
+:root[data-v2] body .pg-lt-band { grid-template-columns: 1.1fr 1.1fr 1.2fr .9fr; gap: 8px 8px; }
+:root[data-v2] body .pg-lt-band .pg-lt-label { font-size: 12px !important; line-height: 16px; white-space: nowrap; }
+:root[data-v2] body .pg-lt-band > .pg-lt-cell:has(.pg-lt-metric) { grid-column: span 2; order: 1; }
+
+/* ---- Tracked Leads ---- */
+:root[data-v2] body #leadsPane > .pg-v2-add:not(#v2-l) { padding-top: 0; padding-bottom: 0; }
+:root[data-v2] body #leadsPane .pg-v2-add > summary, :root[data-v2] body #leadsPane .pg-ld-sizing > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font: 700 15px/20px var(--s-font); color: var(--s-v2-ink); list-style: none; }
+:root[data-v2] body #leadsPane :is(.pg-v2-add, .pg-ld-sizing) > summary::before { content: "\25B8"; color: var(--s-v2-ink-2); }
+:root[data-v2] body #leadsPane :is(.pg-v2-add, .pg-ld-sizing)[open] > summary::before { content: "\25BE"; }
+:root[data-v2] body #leadsPane > .pg-ld-sizing:not(#v2-l) { padding-top: 0; padding-bottom: 0; }
+:root[data-v2] body #leadsPane .pg-v2-add > .pg-sec { padding: 0 0 12px; border: 0; margin: 0; background: transparent; box-shadow: none; }
+:root[data-v2] body #leadsPane .pg-ld-row { padding: 0; margin: 0 0 12px; border-radius: 12px; }
+:root[data-v2][data-theme="retro"] body #leadsPane .pg-ld-row { border-radius: 0; }
+:root[data-v2] body #leadsPane .pg-ld-band { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; background: var(--s-surface-2); border-bottom-color: var(--s-v2-rule); }
+:root[data-v2] body #leadsPane .pg-ld-band > :is(.pg-brandwarn, .pg-ld-title, .pg-ld-metrics) { grid-column: 1 / -1; }
+:root[data-v2] body #leadsPane .pg-ld-band > .pg-ld-metrics { order: 1; }
+:root[data-v2] body #leadsPane .pg-ld-band > :is(.pg-cp-links, .danger-btn) { order: 2; align-self: center; }
+:root[data-v2] body #leadsPane .pg-ld-title .pg-cp-score { font-size: 20px; line-height: 24px; margin-right: 4px; }
+:root[data-v2] body #leadsPane .pg-ld-metrics { gap: 8px 12px; }
+:root[data-v2] body #leadsPane .pg-ld-m, :root[data-v2] body #leadsPane .pg-ld-m:nth-child(even) { padding: 0; border: 0; }
+:root[data-v2] body #leadsPane .pg-ld-k { color: var(--s-v2-ink-2); }
+:root[data-v2] body #leadsPane .pg-ld-m .pg-ld-val { font-size: 16px; line-height: 22px; color: var(--s-v2-ink); }
+:root[data-v2] body #leadsPane .pg-ld-foot { background: var(--s-surface); }
+:root[data-v2] body #leadsPane .pg-ld-foot > .pg-ld-pair { flex: 1 1 100%; }
+
+/* ---- Blacklist ---- */
+:root[data-v2] body #blacklistPane .pg-bl-row { align-items: center; padding: 8px 12px; margin: 0 0 6px; }
+
+/* ---- Manual Buy: short fields in pairs, so the order and what Save will write are on one screen ---- */
+:root[data-v2] body #manualBuyPane > .pg-sec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+:root[data-v2] body #manualBuyPane > .pg-sec > * { grid-column: 1 / -1; margin-top: 0; margin-bottom: 0; }
+:root[data-v2] body #manualBuyPane > .pg-sec > .pg-field { grid-column: auto; }
+:root[data-v2] body #manualBuyPane > .pg-sec > :empty { display: none; }
+:root[data-v2] body #manualBuyPane .pg-row { flex-wrap: nowrap; }
+:root[data-v2] body #manualBuyPane .pg-row > button { flex: none; white-space: nowrap; }
+:root[data-v2] body #manualBuyPane .pg-row > .pg-input { flex: 1 1 0; width: 0; min-width: 0; }
+:root[data-v2] body #manualBuyPane .pg-sec > button { margin: 0; }
+/* Save is off until the numbers are worked out: it looks off too */
+:root[data-v2]:not([data-theme="retro"]) body #manualBuyPane button.primary-btn:disabled { background: var(--s-surface-2) !important; color: var(--s-v2-muted) !important; border: 1px solid var(--s-line) !important; opacity: 1; }
+:root[data-v2] body #manualBuyPane .pg-plan { padding: 10px 12px; border-radius: 10px; background: var(--s-surface-2); }

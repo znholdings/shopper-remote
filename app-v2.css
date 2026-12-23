@@ -1,0 +1,50 @@
+/* remote/app-v2.css - B-2977 step 6: the phone's The Daily, Notifications, Run status, Old run reviews and Settings in V2. Layout and look only. Every rule starts :root[data-v2]. */
+:root[data-v2] body :is(#runStatusPane, #runReviewsPane, #settingsPane) .section:not([hidden]) { margin: 0 0 12px; }
+:root[data-v2]:not([data-theme="retro"]) body :is(#runStatusPane, #runReviewsPane, #settingsPane) .section:not(.section .section) { padding: 12px 14px; border: 1px solid var(--s-line); border-radius: 14px; background: var(--s-surface); box-shadow: none; }
+
+/* ---- The Daily: the strip, one card for the step, figures as rows ---- */
+:root[data-v2] body .daily-pane .dy-step { gap: 10px; padding-left: 0; border-left: 0; }
+:root[data-v2] body .daily-pane .dy-step-head { align-items: center; }
+:root[data-v2] body .daily-pane .dy-step:is(.dy-sev-critical, .dy-sev-high, .dy-sev-medium) > .dy-step-head { padding-left: 10px; box-shadow: inset 4px 0 0 var(--s-blue); }
+:root[data-v2] body .daily-pane .dy-step.dy-sev-critical > .dy-step-head { box-shadow: inset 4px 0 0 var(--s-red); }
+:root[data-v2] body .daily-pane .dy-step.dy-sev-high > .dy-step-head { box-shadow: inset 4px 0 0 var(--s-orange); }
+:root[data-v2] body .daily-pane .dy-step-n { order: 1; margin-left: auto; font-size: 13px; color: var(--s-v2-ink-2); }
+:root[data-v2]:not([data-theme="retro"]) body .daily-pane .dy-ov-box { padding: 12px 14px; border-radius: 14px; background: var(--s-surface); }
+:root[data-v2] body .daily-pane .dy-ov-row { align-items: baseline; padding: 7px 0; }
+:root[data-v2] body .daily-pane .dy-ov-label { font-size: 14px; color: var(--s-v2-ink-2); }
+:root[data-v2] body .daily-pane .dy-ov-value { font: 700 15px/20px var(--s-font); font-variant-numeric: tabular-nums; }
+:root[data-v2] body .daily-pane .dy-ov-sub { opacity: 1; color: var(--s-v2-ink-2); }
+:root[data-v2] body .daily-pane .dy-lines { gap: 0; padding-left: 0; list-style: none; }
+:root[data-v2] body .daily-pane .dy-lines > .dy-line { padding: 9px 0; border-top: 1px solid var(--s-line-soft); font-size: 14px; line-height: 19px; }
+:root[data-v2] body .daily-pane .dy-ignore select.dy-ignore-select { min-height: 44px; }
+
+/* ---- Notifications: what waits on him has the mark, the rest are plain rows ---- */
+:root[data-v2]:not([data-theme="retro"]) body #notifsPane .nf-card { padding: 12px 14px; border-radius: 14px; }
+:root[data-v2] body #notifsPane .nf-card:not(.nf-needs) { border-left-width: 1px; border-left-color: var(--s-line); }
+:root[data-v2] body #notifsPane .nf-title { font: 700 15px/20px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body #notifsPane .nf-body { font: 400 14px/20px var(--s-font); }
+:root[data-v2] body #notifsPane .nf-day { font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--s-v2-ink-2); }
+:root[data-v2] body #notifsPane :is(.nf-handled, .nf-newer, .nf-answered) { opacity: 1; }
+:root[data-v2] body #notifsPane .nf-btns button { min-height: 44px; }
+
+/* ---- Run status: label left, value right ---- */
+:root[data-v2] body #runStatusPane .pg-card { padding: 0; border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; }
+:root[data-v2] body #runStatusPane .pg-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--s-line-soft); font-size: 14px; line-height: 19px; }
+:root[data-v2] body #runStatusPane .pg-kv:first-child { border-top: 0; }
+:root[data-v2] body #runStatusPane .pg-kv > :first-child { flex: none; color: var(--s-v2-ink-2); }
+:root[data-v2] body #runStatusPane .pg-kv > :last-child { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+:root[data-v2] body #runStatusPane .pg-row > button { min-height: 44px; }
+
+/* ---- Old run reviews: one finding is a row ---- */
+:root[data-v2] body #runReviewsPane .pg-card { padding: 10px 0; border: 0 !important; border-image: none !important; border-top: 1px solid var(--s-line-soft) !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+:root[data-v2] body #runReviewsPane .pg-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+:root[data-v2] body #runReviewsPane .pg-head > b { flex: none; }
+:root[data-v2] body #runReviewsPane .pg-head > .muted { flex: 1 1 auto; min-width: 0; }
+:root[data-v2] body #runReviewsPane .pg-sev-severe .pg-head > b { color: var(--s-red-ink); }
+:root[data-v2] body #runReviewsPane .pg-sev-high .pg-head > b { color: var(--s-orange-ink); }
+:root[data-v2] body #runReviewsPane .pg-kv { font-size: 14px; line-height: 19px; }
+
+/* ---- Settings: aligned rows, 44 px targets ---- */
+:root[data-v2] body #settingsPane .stg-row { min-height: 48px; padding: 6px 0; }
+:root[data-v2] body #settingsPane .stg-label { font-weight: 500; color: var(--s-v2-ink); }
+:root[data-v2] body #settingsPane :is(.stg-seg-btn, .stg-chip, .stg-input) { min-height: 44px; }

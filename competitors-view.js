@@ -512,11 +512,12 @@
     else if (wmTest) head.appendChild(U.el("p", "small pg-cp-why", "Walmart quiet test" + (/(\d+\/\d+)\s*$/.test(String(mj.stop.why || "")) ? " until " + String(mj.stop.why).match(/(\d+\/\d+)\s*$/)[1] : "") + ": Auto-find makes no new searches and the buylist skips Walmart price checks, to see if the evening bot checks stop. Buy runs are unchanged.")); // B-2662 (the same words as sourcing/competitors.js quietTestWords)
     else if (wmStop) head.appendChild(U.el("p", "small pg-cp-why", "Auto-find could not reach Walmart (" + data.matchJob.stop.why + "). On the main computer open Walmart Business, pass the check (sign in if it asks), then press Try Walmart again.")); // B-2620
     if (st.role403) head.appendChild(U.el("p", "small pg-cp-why", "Amazon refused the daily offer read - the SP-API app needs the Pricing role."));
-    var tabs = U.el("div", "pg-row");
+    var tabs = U.el("div", doc.documentElement.hasAttribute("data-v2") ? "pg-row pg-v2-tabs" : "pg-row"); // B-2977
     [["leads", "Leads"], ["waiting", "Waiting"], ["watching", "Watching"], ["restock", "Restock"], ["candidates", "Candidates"], ["sellers", "Sellers"], ["all", "All new"], ["gated", "Gated"], ["funnel", "Funnel"]].forEach(function (t) { // B-2596: Funnel; B-2601: Gated
       var n = t[0] === "leads" ? visibleLeads().length : t[0] === "waiting" ? (data.waiting ? data.waiting.count : 0) : t[0] === "watching" ? (data.watching ? data.watching.count : 0) : t[0] === "restock" ? (data.restock ? data.restock.cheaper || 0 : 0) /* B-2611 */ : data.counts ? (t[0] === "candidates" ? data.counts.candidates : t[0] === "all" ? data.counts.all : 0) : 0;
       var imp = t[0] === "watching" && data.watching ? data.watching.improved || 0 : 0; // B-2461
-      var b = U.btn(t[1] + (n > 0 ? " (" + n + (imp ? " \u00b7 " + imp + " improved" : "") + ")" : ""), tab === t[0] ? "primary-btn" : "mini-btn", function () { tab = t[0]; draw(); });
+      var b = U.btn(t[1] + (n > 0 ? " (" + n + (imp ? " \u00b7 " + imp + " improved" : "") + ")" : ""), tab === t[0] && !tabs.classList.contains("pg-v2-tabs") ? "primary-btn" : "mini-btn", function () { tab = t[0]; draw(); });
+      if (tabs.classList.contains("pg-v2-tabs")) b.setAttribute("aria-pressed", String(tab === t[0])); // B-2977
       if (t[0] === "leads") b.setAttribute("data-leads-tab", "1");
       tabs.appendChild(b);
     });

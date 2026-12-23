@@ -14,7 +14,7 @@
   var GLYPHS = " !$%&+,-./0123456789:>?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   var BADGES = ".s-nav-badge, .pn-badge, .s-v2-badge, .pp-tab-count, .dash-count, .count-tag, .s-pill, :is(h1, h2, h3, h4, summary, button, [role=tab]) > .count";
   var ICONS = "svg, img, [aria-hidden=\"true\"], .s-tb-caret, .s-icon, .pn-chev, .pn-gicon";
-  var CARETS = /[\u25B4\u25B2\u25BE\u25BC\u25B8\u25B6\u25C2\u25C0]/g;  // a disclosure triangle (Columns ▾) is an icon, not part of the label
+  var CARETS = /[\u25B4\u25B2\u25BE\u25BC\u25B8\u25B6\u25C2\u25C0\u24D8]/g;  // a disclosure triangle (Columns ▾) or an info button's ⓘ (B-2977) is an icon, not part of the label
   // A label is the WHOLE element a piece of pixel text belongs to: the nearest of these (when it is in the pixel face too), else the text's own element.
   var CANDIDATES = "h1, h2, h3, h4, button, a, label, summary, [role=tab], .s-tab, .s-pagetab, .pp-tab, .cfm-tab, .s-nav-label, .s-nav-sublink, .s-nav-word, .s-tb-title, .s-tb-context, .s-v2-short-label, .pn-group-label, .pn-flabel, .pn-drawer .tab-label";
   var STRIP = "[role=tablist], .s-pagetabs, .pp-tabs, .cfm-tabs, .buy-tabbar";
@@ -47,7 +47,9 @@
     var c = el.cloneNode(true);
     var drop = c.querySelectorAll(BADGES + ", " + ICONS);
     for (var i = 0; i < drop.length; i++) if (drop[i].parentNode) drop[i].parentNode.removeChild(drop[i]);
-    return String(c.textContent || "").replace(CARETS, " ");
+    var t = String(c.textContent || "").replace(CARETS, " ");
+    // B-2977: in a page title the "·" of "Settings · Buying" only separates two names (like the path's "›"), so it does not decide the face
+    return el.nodeName === "H1" ? t.replace(/\u00B7/g, " ") : t;
   }
 
   function inBadge(node, label) {
@@ -202,7 +204,7 @@
         var named = row.matches(ROWS), ctls = rowCtls.get(row), any = false;
         list.forEach(function (el) {
           var me = ctlOf.get(el).getBoundingClientRect();
-          if (ctls.some(function (o) { return (o.body || ctlFail.has(o.c)) && (named || (o.r.top < me.bottom - 1 && o.r.bottom > me.top + 1)); })) { drop(el); any = true; }
+          if (ctls.some(function (o) { return (o.body || ctlFail.has(o.c)) && (named || (o.r.top < me.bottom - 4 && o.r.bottom > me.top + 4)); })) { drop(el); any = true; }
         });
         if (named && any) Array.prototype.forEach.call(row.querySelectorAll(CANDIDATES), function (el) { if (pixel(el)) drop(el); }); // tabs outside the scanned scope
       });

@@ -3725,7 +3725,7 @@ function drawPlanTab(body, o) {
   // ------------------------------------------------------------ make a plan
   async function drawMake(into, existing) {
     const mySeq = makeSeq;
-    const card = el("div", "pk-card");
+    const card = el("div", "pk-card pk-mk");
     card.appendChild(el("div", "pk-card-t", existing ? "Plan again" : "Make a plan"));
     if (S.stored) {
       const st = el("div", "pk-meta");
@@ -3741,10 +3741,10 @@ function drawPlanTab(body, o) {
     for (const l of SIMPLICITY_LEVELS) { const op = el("option", "", l.label); op.value = l.id; simp.appendChild(op); }
     simp.value = simplicityLevel(S.simp).id;
     simp.addEventListener("change", () => { S.simp = simp.value; });
-    const simpRow = el("div", "pk-field");
+    const simpRow = el("div", "pk-field pk-mk-simp");
     simpRow.append(el("div", "pk-lab", "Packing: simple vs cheap"), simp, el("p", "pk-hint", SIMPLICITY_HINT));
     card.appendChild(simpRow);
-    const acts = el("div", "pk-tools");
+    const acts = el("div", "pk-tools pk-mk-replay");
     card.appendChild(acts);
     const withSimp = (p) => ({ ...p, simplicity: S.simp || simp.value });
     const rp = await call("packingReplayGet");
@@ -3752,9 +3752,9 @@ function drawPlanTab(body, o) {
       const b = btn(`Plan the replay: ${String(rp.session.name).slice(0, 40)}`, "pk-primary", () => run(withSimp({ replay: true }), msg, b));
       const bq = btn("Re-plan (no Claude)", "pk-quiet", () => run(withSimp({ replay: true, noAdvisor: true }), msg, bq));
       acts.append(b, bq);
-    } else card.appendChild(el("p", "pk-hint", "To try it on a finished batch, press \"Replay a finished batch\" at the top of the page first."));
+    } else card.appendChild(el("p", "pk-hint pk-mk-try", "To try it on a finished batch, press \"Replay a finished batch\" at the top of the page first."));
     // B-1520: no batch yet? plan from what is on hand and what lands before the ship time (nothing is sent anywhere)
-    const oh = el("div", "pk-field");
+    const oh = el("div", "pk-field pk-mk-path");
     oh.appendChild(el("div", "pk-lab", "Or plan from what is on hand (no batch yet)"));
     const day = el("select", "pk-in");
     day.setAttribute("aria-label", "Ship day");
@@ -3763,7 +3763,7 @@ function drawPlanTab(body, o) {
     oh.append(day, goOh, el("p", "pk-hint", "Counts House and Prep. Units that arrive before the ship time are counted, and the boxes waiting for them are marked held open. Nothing is sent to Box contents."));
     card.appendChild(oh);
     // B-1573 (v2.0.115): everything that is on hand or arrives by a day + time. Approve adds the boxes to a batch (picked then, or later).
-    const ar = el("div", "pk-field");
+    const ar = el("div", "pk-field pk-mk-path");
     ar.appendChild(el("div", "pk-lab", "Or everything arriving by a day and time"));
     const dt = el("input", "pk-in"); dt.type = "date"; dt.setAttribute("aria-label", "Arriving by (day)");
     const tmr = new Date(Date.now() + 24 * 3600 * 1000); const pad2 = (n) => String(n).padStart(2, "0");
@@ -3788,8 +3788,12 @@ function drawPlanTab(body, o) {
       const go = btn("Plan this shipment", "", () => { const b = batchList.find((x) => x.batchId === sel.value); run(withSimp({ batchId: sel.value, name: b ? b.name : "" }), msg, go); });
       // B-1531: the same batch, minus the units already in boxes (Box contents - ScanPower boxes, dictated boxes, saved words)
       const goRest = btn("Plan the rest (skip what's packed)", "", () => { const b = batchList.find((x) => x.batchId === sel.value); run(withSimp({ rest: true, batchId: sel.value, name: b ? b.name : "" }), msg, goRest); });
-      card.appendChild(el("div", "pk-lab", "Or a ScanPower batch (a live shipment)"));
-      card.append(sel, go, goRest, el("p", "pk-hint", "Plan the rest: leaves out the units already in boxes - in ScanPower, dictated in Box contents, or saved words for a batch not at the Pack step yet. First it shows what it is leaving out, per product, so you can check it. Approving its boxes ADDS them to the batch's Box contents, after the boxes already there."));
+      // B-2977: one box around the batch controls (no box of its own while V2 is off). V2 puts it first - moved in the page itself, so Tab follows what is seen.
+      const batchBox = el("div", "pk-mk-batch");
+      const first = doc.documentElement.hasAttribute("data-v2");
+      if (first) card.insertBefore(batchBox, simpRow); else card.appendChild(batchBox);
+      batchBox.appendChild(el("div", "pk-lab", `${first ? "A" : "Or a"} ScanPower batch (a live shipment)`));
+      batchBox.append(sel, go, goRest, el("p", "pk-hint", "Plan the rest: leaves out the units already in boxes - in ScanPower, dictated in Box contents, or saved words for a batch not at the Pack step yet. First it shows what it is leaving out, per product, so you can check it. Approving its boxes ADDS them to the batch's Box contents, after the boxes already there."));
     } else if (!bl.ok) card.appendChild(el("p", "pk-hint", (bl.error || "Could not read the batches.") + (bl.loginRequired ? " Sign in at unity.scanpower.com on the computer." : "")));
     card.appendChild(msg);
     if (mySeq !== makeSeq) return; // the tab was repainted while the lists were loading

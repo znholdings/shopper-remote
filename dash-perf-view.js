@@ -61,7 +61,63 @@
     return n;
   }
 
-  function cardNode(card, m, goTo, opts) {
+  // B-2968: the comparison (same words, figures and shapes as the laptop: ShopperGlance.compareShapes). The difference and the chart sit in the hero; the dates,
+  // the "raw profit" line and the spend line under it. Hidden = one reason line, nothing else.
+  function svgEl(tag, attrs, title) {
+    var n = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
+    if (title) { var t = document.createElementNS(SVGNS, "title"); t.textContent = title; n.appendChild(t); }
+    return n;
+  }
+  function compareChart(G, c) {
+    var s = G.compareShapes(c), box = G.COMPARE_BOX;
+    var svg = svgEl("svg", { "class": "dash-compare-chart", viewBox: "0 0 " + box.w + " " + box.h, preserveAspectRatio: "none", role: "img", "aria-label": c.aria });
+    if (s.bars) {
+      s.bars.forEach(function (b) {
+        var r = svgEl("rect", { "class": "dcc-bar", x: b.x, y: b.y, width: b.w, height: b.h }, b.title);
+        if (b.current) r.setAttribute("data-current", "");
+        svg.appendChild(r);
+      });
+      svg.appendChild(svgEl("line", { "class": "dcc-mean", x1: 0, x2: box.w, y1: s.mean, y2: s.mean }));
+    } else {
+      svg.appendChild(svgEl("polyline", { "class": "dcc-prior", points: s.prior }));
+      svg.appendChild(svgEl("polyline", { "class": "dcc-line", points: s.current }));
+      svg.appendChild(svgEl("line", { "class": "dcc-dot", x1: s.dot.x, x2: s.dot.x, y1: s.dot.y, y2: s.dot.y }));
+    }
+    return svg;
+  }
+  function renderCompare(hero, slot, c, onReadSpend) {
+    var G = root.ShopperGlance || {};
+    if (!c || !G.compareShapes) return;
+    slot.hidden = false;
+    if (!c.show) { slot.appendChild(figure("dash-compare-off", "Comparison hidden: " + c.reason)); return; }
+    var diff = el("div", "dash-compare-diff");
+    diff.setAttribute("data-v2-figure", "");
+    diff.dataset.dir = c.diff > 0 ? "gain" : c.diff < 0 ? "loss" : "zero";
+    diff.appendChild(el("span", "dcd-what", "Net profit change"));
+    diff.appendChild(el("b", "dcd-amount", c.diffText));
+    diff.appendChild(figure("dcd-vs", c.vsText.replace(/avg\.$/, "average")));
+    if (c.daysText) diff.appendChild(figure("dcd-vs", c.daysText));
+    hero.appendChild(diff);
+    hero.appendChild(compareChart(G, c));
+    var axis = el("div", "dash-compare-axis");
+    axis.dataset.kind = c.kind;
+    axis.setAttribute("aria-hidden", "true"); // the chart's own label says every date
+    c.axis.forEach(function (t) { axis.appendChild(figure("", t)); });
+    slot.appendChild(axis);
+    slot.appendChild(el("p", "dash-compare-label", G.COMPARE_LABEL));
+    var spend = el("p", "dash-compare-spend", c.spendText);
+    spend.setAttribute("data-v2-figure", "");
+    if (!c.spendKnown && onReadSpend) {
+      var b = el("button", "dash-compare-read link-btn", "Read spend");
+      b.type = "button";
+      b.addEventListener("click", function (e) { e.stopPropagation(); onReadSpend(); }); // the card itself opens Cash Flow; the command shows its own progress
+      spend.appendChild(b);
+    }
+    slot.appendChild(spend);
+  }
+
+  function cardNode(card, m, goTo, onReadSpend) {
     var art = el("article", "dash-perf-card" + (card.mtd ? " dash-perf-mtd" : ""));
     art.dataset.card = card.id;
     art.setAttribute("role", "button");
@@ -110,8 +166,9 @@
     hero.appendChild(row);
     if (card.note) hero.appendChild(el("p", "dash-hero-note", card.note));
     art.appendChild(hero);
-    var cmp = el("div", "dash-compare"); // D-1 fills this
+    var cmp = el("div", "dash-compare");
     cmp.hidden = true;
+    if (card.heroes) renderCompare(hero, cmp, card.compare, onReadSpend); // B-2968 (an unread card already says why)
     art.appendChild(cmp);
     var mrow = el("div", "dash-margin-row");
     mrow.appendChild(el("span", "dash-margin-label", "Margin"));
@@ -167,12 +224,12 @@
     var list = Array.isArray(cards) ? cards : [];
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
-      if (!c.mtd) { host.appendChild(cardNode(c, meters, goTo)); continue; }
+      if (!c.mtd) { host.appendChild(cardNode(c, meters, goTo, opts.onReadSpend)); continue; }
       var toggle = el("button", "dash-mtd-toggle");
       toggle.type = "button";
       toggle.dataset.card = c.id;
       toggle.setAttribute("aria-expanded", String(mtdOpen));
-      var body = cardNode(c, meters, goTo);
+      var body = cardNode(c, meters, goTo, opts.onReadSpend);
       body.hidden = !mtdOpen;
       body.classList.add("dash-mtd-body");
       toggle.appendChild(el("span", "dash-mtd-title s-v2-short-label", c.title));
