@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="152" viewBox="0 0 48 38" shape-rendering="crispEdges" role="img" aria-label="Shoppy, the star courier">
+<style>
+.starlet{animation:tw 2.8s steps(1) infinite;transform-origin:30px 7px}
+.speed,.ask,.bad,.yay{display:none}
+#run:target~.speed,#wait:target~.ask,#fail:target~.bad,#finish:target~.yay{display:inline}
+#run:target~.body{animation:roll .48s steps(1) infinite}
+#run:target~.speed{animation:trail .36s steps(3,end) infinite}
+#run:target~.wheel .hub{animation:wheel .4s steps(4,end) infinite;transform-box:fill-box;transform-origin:center}
+#finish:target~.body{animation:jump .8s steps(1) 1}
+#finish:target~.yay{animation:shine .96s steps(6) 1}
+#wait:target~.body .eyes,#fail:target~.body .eyes{animation:none}
+#fail:target~.body .smile{transform:translate(0,49px) scale(1,-1)}
+.eyes{animation:blink 4.6s steps(1) infinite;transform-origin:30px 20px}
+@keyframes wheel{to{transform:rotate(180deg)}}@keyframes jump{18%{transform:translateY(-2px)}36%{transform:translateY(-4px)}58%{transform:translateY(-2px)}75%{transform:translateY(0)}}
+@keyframes shine{from{transform:translateY(7px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes roll{25%{transform:translate(1px,-1px)}52%{transform:translate(1px,0)}78%{transform:translateY(-1px)}}
+@keyframes trail{from{transform:translateX(3px)}to{transform:translateX(-3px)}}
+@keyframes tw{35%,75%{opacity:1}38%,71%{opacity:.48}}
+@keyframes blink{0%,92%,96%,100%{transform:scaleY(1)}94%{transform:scaleY(.2)}}
+#still:target~.body *{animation:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<g id="still"/><g id="run"/><g id="wait"/><g id="fail"/><g id="finish"/>
+<path fill="#120f35" opacity=".5" d="M10 35H42V37H10Z"/>
+<g class="speed" fill="#fff7ae"><path d="M3 17h8v2H3zM6 24h7v2H6zM3 30h6v1H3z"/><path fill="#69faf8" d="M0 21h6v1H0zM8 28h6v1H8z"/></g>
+<g class="wheel" fill="#191636"><path d="M17 29h6v2h1v4h-2v1h-5v-1h-2v-5h2zM33 29h6v2h1v4h-2v1h-5v-1h-2v-5h2z"/>
+<path fill="#b0a7ff" d="M17 31h5v3h-5zM33 31h5v3h-5z"/>
+<path class="hub" fill="#292254" d="M19 31h1v3h-1z"/><path class="hub" fill="#292254" d="M35 31h1v3h-1z"/></g>
+<g class="body">
+<path fill="#181430" d="M3 7h11v2h2v4h1V8h2V6h6v2h2V6h3V3h2V1h3v3h2v3h4v3h-2v3h5v5h-2v5h-2v4h-2v3H15v-3h-2v-5h-2v-5H9v-5H3V11H2V8H3z"/>
+<path fill="#f04a71" d="M4 8h9v2h1v3h-3v-2H4z"/><path fill="#ffcfbc" d="M5 8h6v1H5z"/>
+<path fill="#38d4c7" d="M19 9h2V8h4v2h2v4h-8z"/><path fill="#b8fff3" d="M20 10h2v3h-2z"/>
+<path fill="#ff9252" d="M26 8h5V6h1V4h2v2h1v2h5v1h-2v2h-2v3h-7v-3h-1v-1h-2z"/>
+<path fill="#ffdc53" d="M27 8h4V6h1V4h2v2h1v2h4v1h-2v1h-2v2h-4v-2h-2V9h-2z"/>
+<path class="starlet" fill="#fffde0" d="M32 6h1v2h2v1h-2v2h-1V9h-2V8h2z"/>
+<path fill="#8b85e3" d="M11 14h31v3h-2v5h-2v4h-2v2H17v-2h-2v-5h-2v-4h-2z"/>
+<path fill="#bce6ff" d="M13 15h27v2h-1v5h-2v3h-2v1H18v-2h-2v-5h-2v-2h-1z"/>
+<path fill="#fafaff" d="M12 14h30v2H12zM19 17h20v4h-2v3H21v-2h-2z"/>
+<path fill="#756fcb" d="M14 17h2v3h-2zM17 17h1v3h-1zM16 21h2v3h-2zM19 21h1v3h-1z"/>
+<g class="eyes" fill="#201c46"><path d="M23 17h4v5h-4zM33 17h4v5h-4z"/><path fill="#fff" d="M24 17h2v2h-2zM34 17h2v2h-2z"/><path fill="#008eaa" d="M24 21h2v1h-2zM34 21h2v1h-2z"/></g>
+<path fill="#ff7891" d="M21 22h4v2h-4zM35 22h3v2h-3z"/><path class="smile" fill="#211a40" d="M27 22h2v1h3v-1h2v2h-2v1h-3v-1h-2z"/>
+<path fill="#5a4eab" d="M16 27h21v1H16z"/>
+</g>
+<g class="ask"><path fill="#ffc64f" stroke="#241d3b" d="M2 14h10v12H2z"/><path fill="#241d3b" d="M4 17h2v6H4zM8 17h2v6H8z"/></g>
+<g class="bad"><path fill="#e43954" stroke="#241d3b" d="M2 14h10v12H2z"/><path fill="#fff" d="M6 16h2v5H6zM6 22h2v2H6z"/></g>
+<g class="yay" fill="#ffdc53"><path d="M6 15h2v3h3v2H8v3H6v-3H3v-2h3zM42 3h2v2h2v2h-2v2h-2V7h-2V5h2zM15 1h2v3h-2zM42 26h3v2h-3z"/><path fill="#6bffe1" d="M2 26h3v2H2zM22 2h2v2h-2zM43 21h2v2h-2z"/></g></svg>

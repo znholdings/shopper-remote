@@ -464,3 +464,35 @@
 :root[data-v2][data-theme="retro"] .pn-slim { background: var(--s-console); border-bottom: 0; }
 /* the Pipeline's jump row (remote/ui55-a.css) pins under the thin bar */
 :root[data-v2] body .s55-jump { top: var(--s-v2-sticky-top); }
+
+/* ============================================================
+   B-2965: one sky across the app (see lib/v2-shell.css). menu | title + status | Shoppy | bell | theme in every theme; no plates; Shoppy changes pose in place, so a
+   run no longer adds a second row to the bar.
+   ============================================================ */
+:root[data-v2] { --s-v2-sky-ink: #ffffff; --s-v2-sky-edge: #0c0d2b;
+  --s-v2-sky: linear-gradient(90deg, rgb(7 12 39 / .23), transparent 48%, rgb(13 25 50 / .23)), linear-gradient(105deg, #0b1e44 0%, #293586 53%, #5353b8 78%, #303c91); }
+:root[data-v2][data-theme="dark"] { --s-v2-sky: linear-gradient(90deg, rgb(7 12 39 / .23), transparent 48%, rgb(13 25 50 / .23)), linear-gradient(115deg, #080d1c, #101e43 52%, #184361 74%, #111e44); }
+:root[data-v2] body #app > #topBar#topBar.s-topbar { --s-tb-ink: var(--s-v2-sky-ink); --s-tb-dim: #e8ebff; --s-tb-em: var(--s-v2-sky-ink); --s-tb-ready: #8ff5d2; --s-tb-warn: #ffd68c; --s-tb-fill: #8ff5d2; --s-tb-track: rgb(255 255 255 / .22);
+  color: var(--s-v2-sky-ink); background: url("v2-sky-stars.svg") center bottom / 540px 70px repeat-x, var(--s-v2-sky); border-bottom: 1px solid var(--s-v2-sky-edge);
+  grid-template-columns: 44px minmax(0, 1fr) auto auto 44px; grid-template-areas: "nav main shoppy bell theme"; }
+:root[data-v2][data-theme="retro"] body #app > #topBar#topBar.s-topbar { background: linear-gradient(180deg, rgb(21 18 53 / .71), transparent 97%), linear-gradient(90deg, rgb(17 17 49 / .8), rgb(17 17 49 / .35) 55%, rgb(17 13 51 / .45) 83%), url("v2-retro-header-mobile.svg") center bottom / cover no-repeat, var(--s-v2-ink); border-bottom: 0; }
+:root[data-v2] body #app > #topBar#topBar.s-topbar > .s-tb-main { background: none !important; padding: 0 !important; margin-left: 2px; }
+:root[data-v2] body #app > #topBar#topBar.s-topbar :is(.s-tb-title, .s-tb-line, .s-tb-line > *, .device-name, .s-tb-detail) { color: var(--s-v2-sky-ink) !important; text-shadow: 1px 0 var(--s-v2-sky-edge), 0 1px var(--s-v2-sky-edge), -1px 0 var(--s-v2-sky-edge), 0 -1px var(--s-v2-sky-edge); }
+:root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn:not([hidden])):not(#v2-sky) { background: none !important; border: 0 !important; box-shadow: none !important; color: var(--s-v2-sky-ink) !important; margin-left: 0; }
+:root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn):not(#v2-sky)::before { content: none; }
+:root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn):not(#v2-sky) svg { filter: drop-shadow(0 1px 1px var(--s-v2-sky-edge)); }
+:root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn):not(#v2-sky):active { background: rgb(255 255 255 / .2) !important; }
+:root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn):not(#v2-sky):focus-visible { outline: 3px solid var(--s-v2-sky-ink); outline-offset: -4px; }
+:root[data-v2] body #app > #topBar#topBar.s-topbar > .s-tb-shoppy { width: 54px; height: 43px; padding: 0; margin: 0 0 3px 2px; align-self: end; background: none; image-rendering: auto; animation: none; }
+@media (max-width: 374px) { :root[data-v2] body #app > #topBar#topBar.s-topbar > .s-tb-shoppy { width: 48px; height: 38px; margin-left: 2px; } }
+:root[data-v2] body #app > #topBar#topBar.s-topbar .s-tb-line .live-banner:not(#v2-sky) { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0; } /* the state word stands on the sky like the rest */
+/* the thin bar after scrolling: the same sky, menu | page name | Shoppy */
+:root[data-v2] .pn-slim.pn-slim { display: flex; align-items: flex-end; background: url("v2-sky-stars.svg") center bottom / 540px 70px repeat-x, var(--s-v2-sky); border-bottom: 1px solid var(--s-v2-sky-edge);
+  padding: 0 calc(12px + max(0px, (100vw - 640px) / 2)) 0 calc(env(safe-area-inset-left, 0px) + max(0px, (100vw - 640px) / 2) + 58px); }
+:root[data-v2][data-theme="retro"] .pn-slim.pn-slim { background: linear-gradient(180deg, rgb(21 18 53 / .71), transparent 97%), linear-gradient(90deg, rgb(17 17 49 / .8), rgb(17 17 49 / .35) 55%, rgb(17 13 51 / .45) 83%), url("v2-retro-header-mobile.svg") center bottom / cover no-repeat, var(--s-v2-ink); border-bottom: 0; }
+.pn-slim-name, .pn-slim-shoppy { display: none; }
+:root[data-v2] .pn-slim-name { display: block; flex: 1 1 auto; min-width: 0; height: var(--s-v2-slim-h); font: 700 18px/var(--s-v2-slim-h) var(--s-font); color: var(--s-v2-sky-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 0 var(--s-v2-sky-edge), 0 1px var(--s-v2-sky-edge), -1px 0 var(--s-v2-sky-edge), 0 -1px var(--s-v2-sky-edge); }
+:root[data-v2][data-theme="retro"] .pn-slim-name { font: 400 18px/var(--s-v2-slim-h) var(--s-pixel); text-transform: uppercase; }
+:root[data-v2] .pn-slim-shoppy { display: block; flex: none; width: 48px; height: 38px; margin: 0 0 2px 8px; }
+/* the drawer's brand: Shoppy stands free, no tile */
+:root[data-v2] .pn-drawer.pn-drawer.pn-drawer .pn-logo { width: 46px; height: 37px; padding: 0; border: 0; border-radius: 0; background: none; }

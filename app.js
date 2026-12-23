@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.328";
+const APP_BUILD = "v2.0.329";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -446,17 +446,34 @@ let phoneRegistry = null;
 let phoneRegistryAt = 0;
 let phoneComputerRows = []; // B-2718
 let startBuilt = null;
-async function refreshPhoneRegistry() {
+async function refreshPhoneRegistry(now = 0) { // B-2965: now = give up after this many ms, and read it whatever its age -> true when it was read
   const SP = globalThis.ShopperPhoneStartPicker;
-  if (!SP || !session || !deviceId || Date.now() - phoneRegistryAt < 30000) return;
+  if (!SP || !session || !deviceId || (!now && Date.now() - phoneRegistryAt < 30000)) return false;
   phoneRegistryAt = Date.now();
-  const res = await sb("device_state?device_id=like.shared:computer:*&select=payload");
+  const res = await sb("device_state?device_id=like.shared:computer:*&select=payload", now ? { timeoutMs: now } : {});
   if (res.ok && Array.isArray(res.json)) {
     // B-2718: every computer row, Payout copies too (the registry list above leaves them out) - who takes a command while the Main is quiet, and the Main's name.
     phoneComputerRows = res.json.map((r) => r && r.payload && r.payload.value).filter((v) => v && v.id);
     phoneRegistry = SP.fromRegistry(res.json, Date.now());
     fillRunOn(lastPayload && lastPayload.startTargets);
+    return true;
   }
+  return false;
+}
+// B-2965: the paired computer's state row, asked for now. -> { ok, stale }: ok only when THIS read brought a row for the computer still paired, no older
+// than what is on screen. poll() keeps the last picture on a failed read, which is right for a screen and wrong for a check before a Start.
+async function readStateNow(timeoutMs) {
+  const id = deviceId;
+  if (!session || !id) return { ok: false, stale: false };
+  const res = await sb(`device_state?device_id=eq.${encodeURIComponent(id)}&select=payload,updated_at,device_name&limit=1`, { timeoutMs });
+  const row = res.ok && Array.isArray(res.json) ? res.json[0] : null;
+  if (!row || !row.payload || id !== deviceId || !(Date.parse(row.updated_at) >= (Date.parse(lastUpdatedAt || "") || 0))) return { ok: false, stale: false };
+  lastPayload = row.payload;
+  if (globalThis.ShopperPendingLines) globalThis.ShopperPendingLines.applyTo(lastPayload);
+  deviceName = row.device_name || deviceName;
+  lastUpdatedAt = row.updated_at;
+  renderPayload();
+  return { ok: true, stale: !!laptopStaleness(lastUpdatedAt, Date.now()) };
 }
 function currentStartList() {
   const SP = globalThis.ShopperPhoneStartPicker;
@@ -510,8 +527,12 @@ els.modeSelect.addEventListener("change", () => {
 });
 // B-2324 (v2.0.203): one "Start on <computer>" button per computer (Main first; an offline one is disabled) - the Buylist card's buttons.
 // A button is the pick AND the press: phoneStart(id) below is the old Start handler with that computer as the target.
+// B-2965 (V2 Stage 2): remote/buyqueue-v2-view.js while it is on (V2); null = everything below works as before.
+function bqV2() { const v = self.ShopperBuyQueueV2; return v && v.on() ? v : null; }
 function fillStartBtns(list) {
   const SP = globalThis.ShopperPhoneStartPicker;
+  const V = bqV2();
+  if (V && els.startBtns) { V.fillStart(els.startBtns); return; } // B-2965: ONE "Review destinations"; the computer is the Run-on pick
   if (!SP || !els.startBtns || typeof SP.buttons !== "function") return;
   const set = SP.buttons(list, Date.now());
   const sig = JSON.stringify(set.buttons.map((b) => [b.id, b.label, b.online]));
@@ -549,7 +570,9 @@ async function poll() {
   // B-464: judged on EVERY tick, fetched or not, so a laptop that went
   // quiet cannot keep showing its last word ("Idle") forever.
   renderLiveness(lastPayload && lastPayload.liveness);
+  if (self.ShopperShoppyView && lastPayload) self.ShopperShoppyView.update(lastPayload, !!laptopStaleness(lastUpdatedAt, Date.now())); // B-2965: also when nothing new came in
   // P-28. Same tick, so an outcome never lags the state it produced.
+  followOther().catch(() => {}); // B-2965
   await pollCommandOutcomes().catch(() => {});
   sweepPendingLines(); // B-2739: taps that were never answered / never showed up in the computer's state
 }
@@ -807,7 +830,7 @@ function renderPayload() {
   renderLiveness(p.liveness);
   // B-874 (v2.0.24): the top bar's status line / progress lane (payload.activity).
   if (self.ShopperTopbar) self.ShopperTopbar.update(p.activity);
-  if (self.ShopperShoppyView) self.ShopperShoppyView.update(p); // B-2361 (v2.0.205): the queue Shoppy (display only)
+  if (self.ShopperShoppyView) self.ShopperShoppyView.update(p, !!laptopStaleness(lastUpdatedAt, Date.now())); // B-2361 (v2.0.205): the queue Shoppy (display only)
 
   const run = p.run || null;
   const status = run ? run.status : "";
@@ -859,7 +882,8 @@ function renderPayload() {
   // B-1457 (v2.0.96): only while a Target line is still waiting to be ordered.
   els.targetDestRow.hidden = !(live && (p.lines || []).some((l) => l.retailer === "target" && TARGET_DEST_STATUSES_PHONE.has(l.status)));
 
-  renderPrompt(p.prompt);
+  if (bqV2()) bqV2().drawPrompt(p.prompt, renderPrompt); // B-2965: the same question is not rebuilt under him
+  else renderPrompt(p.prompt);
   // ⚠ P-36. Both of these rebuild their whole list from innerHTML = "",
   // four times a minute. Skipping the rebuild while the user is inside
   // that pane is what makes a quantity box typable at all - see
@@ -874,6 +898,7 @@ function renderPayload() {
   // B-774 / B-776 (v2.0.9): Right now, the money band, the outcome counts and
   // the end-of-queue report sheet (remote/run-view.js).
   if (self.ShopperRunViewPhone) self.ShopperRunViewPhone.render(p);
+  if (bqV2()) bqV2().render(); // B-2965: after the run view, it only arranges what is drawn
   if (self.ShopperBuyTabs) self.ShopperBuyTabs.render(p); // B-2359 (v2.0.205): the Buy page tab bar on both tabs
   if (self.ShopperAmazonTrialPhone) self.ShopperAmazonTrialPhone.render(p.amazonTrial, { send: sendCommand }); // B-2752: the Amazon trial card
   maybePlaySounds(p);
@@ -2444,6 +2469,8 @@ function phoneStart(pickId) {
   if ([...inFlight.values()].some((c) => c.name === "start" && Date.now() - c.at < START_WAIT_MS)) { toast("Start was already sent - waiting for the computer's answer.", true); return; }
   // B-1535: an offline pick is refused here - never a silent run on the other computer.
   if (pick && startBuilt && !startBuilt.online) { toast(startBuilt.note || "That computer is offline.", true); return; }
+  const V = bqV2(); // B-2965: another run, a Start not confirmed yet, or a list read for another computer: the board does not open
+  if (V) { const why = V.blocked(); if (why) { toast(why, true); return; } }
   // B-1936 (v2.0.147): Start carries the signature of the buy lines on THIS screen; the computer refuses another list.
   const Q = self.ShopperQueuePreview;
   const sigs = Q && typeof Q.startSigs === "function" ? Q.startSigs() : null;
@@ -2454,8 +2481,9 @@ function phoneStart(pickId) {
   const RL = self.ShopperRunLib;
   const boardLines = Q && typeof Q.buyLines === "function" ? Q.buyLines() : [];
   const send = (destChanges) => sendCommand("start", { approvalMode: pressMode, listSig: sigs.listSig, shownSig: sigs.shownSig, ...(pick ? { targetId: pick } : {}), ...(destChanges && destChanges.length ? { destChanges } : {}) });
-  if (!boardLines.length) { send([]); return; }
+  if (!V && !boardLines.length) { send([]); return; }
   if (!RL || typeof RL.renderDestBoard !== "function") { toast("The House / Prep board did not load - reload the app, then press Start. Nothing was started.", true); return; }
+  if (V) { V.openBoard({ lines: boardLines, sigs, mode: pressMode }); return; } // B-2965: named Start, facts, and a last check before it sends
   RL.renderDestBoard(document.body, boardLines, { touch: true, onApprove: (changes) => send(changes), onCancel: () => {} });
 }
 els.resumeSavedBtn.addEventListener("click", () => {
@@ -3540,7 +3568,74 @@ let rcLiveTimer = null;
 function bsDeps() {
   const stale = !!laptopStaleness(lastUpdatedAt, Date.now());
   const t = Date.parse(lastUpdatedAt || "");
-  return { stale, deviceName, staleMin: Number.isFinite(t) ? Math.max(1, Math.round((Date.now() - t) / 60000)) : 0 };
+  return { stale, deviceName, computer: deviceId, staleMin: Number.isFinite(t) ? Math.max(1, Math.round((Date.now() - t) / 60000)) : 0, follow: otherBuy };
+}
+// B-2967: another computer's buy, read as two rows in ONE request: its busy:buy row (is it buying, was it heard from) and the small note it leaves for this viewer
+// (watch:buy, lib/buy-watch-row.js: the line now and that line's newest snapshot). Read-only, with this phone's own sign-in.
+//   -> { state: "live" | "ended" | "quiet" | "none" | "failed", payload: { run, lines, buyShots } }      none = that computer left no note (an older Shopper)
+const WATCH_ID = /^[A-Za-z0-9_-]{1,80}$/;
+function buyWatchOf(rows, id, now) {
+  const val = (key) => { const r = (rows || []).find((x) => x && x.device_id === key + id); return (r && r.payload && r.payload.value) || null; };
+  const b = val("shared:busy:buy:"), w = val("shared:watch:buy:");
+  if (!b || !(b.running || b.held)) return { state: "ended", payload: { run: { queueId: w ? w.queueId : "", status: "done" }, lines: [], buyShots: null } };
+  if (now - (Number(b.heartbeatAt) || 0) > LAPTOP_STALE_MS) return { state: "quiet", payload: null };
+  if (!w || !w.queueId || (w.setUp && b.runId && w.setUp !== b.runId)) return { state: "none", payload: null }; // no note, or the note of an earlier queue
+  if (!BUY_LIVE.includes(w.status)) return { state: "ended", payload: { run: { queueId: w.queueId, status: w.status || "done" }, lines: [], buyShots: null } };
+  return { state: "live", payload: { run: { queueId: w.queueId, status: w.status, currentLineId: w.lineId || "" }, lines: w.lineId ? [{ lineId: w.lineId, title: w.title || "" }] : [], buyShots: w.buyShots || null } };
+}
+async function readBuyOf(id) {
+  if (!WATCH_ID.test(String(id || ""))) return { state: "failed", payload: null };
+  const keys = ["shared:busy:buy:" + id, "shared:watch:buy:" + id].map((k) => `"${k}"`).join(",");
+  const res = await sb(`device_state?device_id=in.${encodeURIComponent(`(${keys})`)}&select=device_id,payload&limit=2`, { timeoutMs: 8000 });
+  const got = res.ok && Array.isArray(res.json) ? buyWatchOf(res.json, id, Date.now()) : { state: "failed", payload: null };
+  if (got.state !== "none") return got;
+  // no note: a computer standing in for a silent Main publishes its whole state, as before
+  const full = await sb(`device_state?device_id=eq.${encodeURIComponent(id)}&select=updated_at,run:payload->run,lines:payload->lines,buyShots:payload->buyShots&limit=1`, { timeoutMs: 8000 });
+  const row = full.ok && Array.isArray(full.json) ? full.json[0] : null;
+  if (!full.ok) return { state: "failed", payload: null };
+  if (!row || !row.run || !BUY_LIVE.includes(row.run.status) || laptopStaleness(row.updated_at, Date.now())) return got;
+  return { state: "live", payload: { run: row.run, lines: Array.isArray(row.lines) ? row.lines : [], buyShots: row.buyShots || null } };
+}
+// B-2965: the open snapshot viewer can follow a buy on the OTHER computer. Read-only, the same signed-in read as this phone's own computer, on the page's own poll
+// (no timer of its own), and only while the viewer is open, visible and live (Pin, hidden or closed = no read). This phone's computer comes first; a computer
+// once followed is kept until its run ends. deviceId, the Run-on pick and every command are untouched.
+let otherBuy = null; // { payload: { run, lines, buyShots }, computer, deviceName, stale, staleMin } | null
+let otherBuySeq = 0;
+const BUY_LIVE = ["running", "paused", "collecting_urls", "aborting"];
+async function followOther() {
+  const V = self.ShopperBuyShotsPhone;
+  const drop = () => { otherBuySeq++; if (otherBuy) { otherBuy = null; return true; } return false; };
+  if (!V || !V.wantsRun || !session || !deviceId) { drop(); return; }
+  if (!V.isOpen()) { drop(); return; } // closed: forget it, the next opening starts from what is true then
+  if (!V.wantsRun()) return; // pinned or hidden: nothing is read; what is shown stays
+  const own = lastPayload && lastPayload.run && BUY_LIVE.includes(lastPayload.run.status) && !laptopStaleness(lastUpdatedAt, Date.now());
+  // opened for one named computer's run: only that computer is read, and only that run counts
+  const only = typeof V.only === "function" ? V.only() : null;
+  if (own && !otherBuy && !only) return;
+  const mine = ++otherBuySeq, me = deviceId;
+  let list = (phoneRegistry || []).filter((c) => c.id !== me && c.online);
+  if (otherBuy) list = list.filter((c) => c.id === otherBuy.computer).concat(own ? [] : list.filter((c) => c.id !== otherBuy.computer));
+  if (only) list = [{ id: only.id, name: only.name }];
+  let found = null;
+  for (const c of list.slice(0, 3)) {
+    const got = await readBuyOf(c.id).catch(() => ({ state: "failed", payload: null }));
+    if (mine !== otherBuySeq || me !== deviceId || !V.wantsRun()) return; // asked for another screen by now
+    if (only) {
+      if ((V.only() || {}).id !== only.id || (V.only() || {}).runId !== only.runId) return;
+      if (got.state === "failed" && otherBuy && !otherBuy.lost && Date.now() - otherBuy.at < 30000) return; // one missed read keeps what is shown
+      const p = got.payload, lost = !p; // not read, quiet, or it left no note: said so, never another run in its place
+      const right = !!p && (!only.runId || String((p.run && p.run.queueId) || "") === only.runId);
+      found = { payload: right ? p : { run: lost ? null : { status: "done" }, lines: [], buyShots: null }, computer: c.id, deviceName: c.name, stale: false, staleMin: 0, lost, at: Date.now() };
+      break;
+    }
+    if (got.state === "failed") { if (otherBuy && c.id === otherBuy.computer) return; continue; } // a missed read keeps what is shown
+    if (got.state !== "live") continue;
+    found = { payload: got.payload, computer: c.id, deviceName: c.name, stale: false, staleMin: 0 };
+    break;
+  }
+  if (!found && !otherBuy) return;
+  otherBuy = found;
+  if (lastPayload) V.render(lastPayload, bsDeps());
 }
 let bsAgeTimer = null;
 function bsAgeStart() {

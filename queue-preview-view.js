@@ -20,7 +20,7 @@
   // opus review G4 (L3): the computer's order reason codes in plain words (buyqueue.js ORDER_REASON_TEXT, short).
   const ORDER_WHY = { regenerated: "the buy list was made again since you arranged it", "no-generation": "no finished buy list yet", version: "your saved order was from an older Shopper", shape: "your saved order could not be read" };
   const LIVE = new Set(["running", "paused", "collecting_urls", "aborting"]);
-  const st = { res: null, loading: false, tried: false, failed: false, offline: false, failSig: null, msg: "", loadedAt: 0, autoTimes: [], seenVisible: false, sending: false, pendingOrder: null, moveGen: 0, reloadNext: false, orderAckAt: 0, heldAt: 0 };
+  const st = { res: null, loading: false, tried: false, failed: false, offline: false, failSig: null, msg: "", loadedAt: 0, autoTimes: [], seenVisible: false, sending: false, pendingOrder: null, moveGen: 0, reloadNext: false, orderAckAt: 0, heldAt: 0, listFor: "" };
   let host = null, drawnKey = "";
 
   const money = (n) => (typeof n === "number" && Number.isFinite(n) ? "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
@@ -41,6 +41,7 @@
     if (res && res.ok === false) return { ok: false, reason: String(res.reason || res.error || "The computer refused.").slice(0, 200), result: res };
     return { ok: true, result: res };
   }
+  const runOnPick = () => { const s = document.getElementById("runOnSelect"); return String((s && s.value) || ""); }; // B-2965: whose list this is
   const visible = () => {
     try {
       const pane = document.getElementById("runPane");
@@ -56,6 +57,7 @@
     if (!o.tapped) { st.autoTimes.push(now()); }
     st.loading = true; st.tried = true;
     const gen0 = st.moveGen;
+    const pick0 = runOnPick();
     const sig0 = (pl() || {}).buylistSig || null;
     draw();
     let r;
@@ -72,7 +74,7 @@
       // B-1987 (v2.0.150): a load nobody tapped that put OTHER lines on the screen holds Start for a moment - a tap that was
       // already on its way would sign lines that only just appeared.
       const was = shownNow();
-      st.res = res; st.failed = false; st.msg = ""; st.orderAckAt = now();
+      st.res = res; st.listFor = pick0; st.failed = false; st.msg = ""; st.orderAckAt = now();
       if (!o.tapped && shownNow() !== was) st.heldAt = now();
     }
     else if (!r.ok && !(res && res.truncated && !res.thin)) { st.failed = true; st.msg = r.reason || "Could not read the buy lines."; }
@@ -305,7 +307,7 @@
       head.appendChild(el("h3", "", "Buy lines (" + lines().length + ") · " + money(total)));
       head.appendChild(el("span", "muted small", "as of " + clock(res.at)));
       box.appendChild(head);
-      if (res.spendTargetNote) box.appendChild(el("p", "muted small", res.spendTargetNote));
+      if (res.spendTargetNote) box.appendChild(el("p", "muted small qpv-note", res.spendTargetNote));
       const ord = el("div", "l-actions qpv-order");
       const hand = res.order && res.order.source === "manual";
       const why = res.order && ORDER_WHY[res.order.reason];
@@ -331,6 +333,7 @@
     if (st.failed && st.msg) box.appendChild(el("p", "qpv-warn", st.msg));
     if (!res && !st.loading && !st.failed && !st.tried) box.appendChild(el("p", "muted small", "Tap Preview to see the approved buy lines."));
     host.appendChild(box);
+    if (self.ShopperBuyQueueV2) self.ShopperBuyQueueV2.render(); // B-2965: the totals above the list
   }
 
   function tick() { const p = pl(); if (p) { pickRefTick(p); draw(); if (!LIVE.has(p.run && p.run.status)) maybeAuto(p); } }

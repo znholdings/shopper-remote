@@ -132,13 +132,28 @@
   slim.id = "pnSlim";
   slim.className = "pn-slim";
   slim.setAttribute("aria-hidden", "true");
+  // B-2965: with the V2 look the thin bar is the same sky, with the page name and Shoppy (copies of the full bar's, so screen readers skip them).
+  var slimName = doc.createElement("span");
+  slimName.className = "pn-slim-name";
+  var slimShoppy = doc.createElement("img");
+  slimShoppy.className = "pn-slim-shoppy";
+  slimShoppy.alt = "";
+  slim.append(slimName, slimShoppy);
   doc.body.appendChild(slim);
+  function slimSync() {
+    var n = doc.getElementById("tbPage"), sh = doc.querySelector("#topBar .s-tb-shoppy");
+    if (n) slimName.textContent = n.textContent;
+    if (sh && slimShoppy.getAttribute("src") !== sh.getAttribute("src")) slimShoppy.setAttribute("src", sh.getAttribute("src"));
+  }
   var bar = doc.getElementById("topBar");
   if (bar && typeof IntersectionObserver === "function") {
     new IntersectionObserver(function (entries) {
       var e = entries[entries.length - 1];
+      if (e && !e.isIntersecting) slimSync();
       doc.body.classList.toggle(FLOAT, !!e && !e.isIntersecting);
     }).observe(bar);
+    var pageName = doc.getElementById("tbPage");
+    if (pageName && typeof MutationObserver === "function") new MutationObserver(slimSync).observe(pageName, { childList: true, characterData: true, subtree: true });
   }
 
   self.ShopperPhoneNav = Object.freeze({ open: open, close: close, isOpen: isOpen, swipeStart: swipeStart, swipeMove: swipeMove, scrolledSidewaysAt: scrolledSidewaysAt, EDGE: EDGE, PULL: PULL });

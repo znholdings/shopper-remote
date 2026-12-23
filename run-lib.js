@@ -1010,11 +1010,18 @@ function boardCounts(tiles) {
 // Builds the board into `host` (default document.body).
 //   opts: { onApprove(changes), onCancel(), touch, logo(retailer) -> Element|null, doc }
 // -> { close(), changes() }. Esc / Cancel = onCancel; Approve = onApprove(destChanges). Focus stays inside.
+// B-2965 (V2 Buy Queue) - all optional; without them the board is the B-2194 one, unchanged:
+//   title, approveLabel ("Start on Optiplex"), facts [[label, value]] (the footer: computer, approval, target, stop rule), emptyNote (no lines to place)
+//   recheck() -> { ok:true } | { ok:false, said, lines?, facts?, approveLabel? } (or a promise of it), asked at the press, BEFORE onApprove. Not ok = nothing
+//     is sent: the board says what changed, shows the new lines / facts, keeps his moves for the lines that are still there, and he presses again.
+//     An error in it counts as "not ok". Cancel while it runs = Cancel.
+//   onPress() - called in the press itself, before any wait (Chrome opens a side panel only from a click). It decides nothing about the Start.
+//   -> also update({ said, lines, facts, approveLabel }) for a change seen while the board is open.
 function renderDestBoard(host, lines, opts = {}) {
   const doc = opts.doc || (typeof document !== "undefined" ? document : null);
   if (!doc) return null;
   const root = host || doc.body;
-  const tiles = tilesOf(lines);
+  let tiles = tilesOf(lines);
   const touch = !!opts.touch;
   const el = (tag, cls, text) => {
     const e = doc.createElement(tag);
@@ -1029,7 +1036,7 @@ function renderDestBoard(host, lines, opts = {}) {
   board.setAttribute("aria-modal", "true");
   board.setAttribute("aria-label", "Confirm house or prep center for each buy line");
   const head = el("div", "bq-dest-head");
-  head.appendChild(el("div", "bq-dest-title", "Where does each line ship?"));
+  head.appendChild(el("div", "bq-dest-title", opts.title || "Where does each line ship?"));
   const summary = el("div", "bq-dest-summary");
   head.appendChild(summary);
   head.appendChild(el("div", "bq-dest-hint", touch ? "Tap a tile to move it to the other column." : "Drag a tile to the other column, or use its arrow button."));
@@ -1049,22 +1056,43 @@ function renderDestBoard(host, lines, opts = {}) {
   cols.appendChild(colHouse);
   cols.appendChild(colPrep);
   board.appendChild(cols);
+  const emptyEl = el("p", "bq-dest-none", opts.emptyNote || "");
+  emptyEl.hidden = true;
+  if (opts.emptyNote) board.appendChild(emptyEl);
 
+  const factsEl = el("dl", "bq-dest-facts");
+  const said = el("p", "bq-dest-said");
+  said.setAttribute("role", "alert");
+  said.hidden = true;
+  if (opts.facts || opts.recheck) { board.appendChild(factsEl); board.appendChild(said); }
+  function drawFacts(facts) {
+    factsEl.textContent = "";
+    for (const f of Array.isArray(facts) ? facts : []) {
+      if (!Array.isArray(f) || f[1] == null || f[1] === "") continue;
+      const row = el("div", "bq-dest-fact");
+      row.appendChild(el("dt", "", String(f[0] || "")));
+      row.appendChild(el("dd", "", String(f[1])));
+      factsEl.appendChild(row);
+    }
+    factsEl.hidden = !factsEl.childNodes.length;
+  }
   const foot = el("div", "bq-dest-foot");
   const cancelBtn = el("button", "s-btn-quiet bq-dest-cancel", "Cancel");
   cancelBtn.type = "button";
-  const approveBtn = el("button", "s-btn-primary bq-dest-approve primary", "Approve and start");
+  const approveBtn = el("button", "s-btn-primary bq-dest-approve primary", opts.approveLabel || "Approve and start");
   approveBtn.type = "button";
   foot.appendChild(cancelBtn);
   foot.appendChild(approveBtn);
   board.appendChild(foot);
   overlay.appendChild(board);
 
+  let label = opts.approveLabel || "Approve and start";
   let dragAsin = null;
   let done = false;
-  const byAsin = new Map(tiles.map((t) => [t.asin, t]));
+  let checking = false;
+  let byAsin = new Map(tiles.map((t) => [t.asin, t]));
   const move = (t, toPrep) => {
-    if (t.locked || t.prep === toPrep) return;
+    if (t.locked || t.prep === toPrep || checking) return;
     t.prep = toPrep;
     draw();
   };
@@ -1110,6 +1138,26 @@ function renderDestBoard(host, lines, opts = {}) {
     for (const t of tiles) (t.prep ? listPrep : listHouse).appendChild(tileEl(t));
     if (!listHouse.childNodes.length) listHouse.appendChild(el("div", "bq-dest-empty", "Nothing here"));
     if (!listPrep.childNodes.length) listPrep.appendChild(el("div", "bq-dest-empty", "Nothing here"));
+    const none = !tiles.length && !!opts.emptyNote;
+    cols.hidden = none;
+    emptyEl.hidden = !none;
+  }
+  // The lines under the board changed: his moves stay on the lines that are still there (never on a locked one).
+  function setLines(next) {
+    const moved = new Map(tiles.filter((t) => t.prep !== t.orig).map((t) => [t.asin, t.prep]));
+    lines = next;
+    tiles = tilesOf(next);
+    byAsin = new Map(tiles.map((t) => [t.asin, t]));
+    for (const t of tiles) if (!t.locked && moved.has(t.asin)) t.prep = moved.get(t.asin);
+    draw();
+  }
+  function update(u) {
+    if (done || !u) return;
+    if (Array.isArray(u.lines)) setLines(u.lines);
+    if (u.facts) drawFacts(u.facts);
+    if (u.approveLabel) label = u.approveLabel;
+    if (!checking) approveBtn.textContent = label;
+    if (u.said != null) { said.textContent = String(u.said); said.hidden = !u.said; }
   }
 
   const wireDrop = (col, toPrep) => {
@@ -1158,15 +1206,32 @@ function renderDestBoard(host, lines, opts = {}) {
   }
   // review (v2.0.175): each answers once - a second press after the board closed sends nothing.
   cancelBtn.addEventListener("click", () => { if (done) return; close(); if (opts.onCancel) opts.onCancel(); });
-  approveBtn.addEventListener("click", () => { if (done) return; const ch = changes(); close(); if (opts.onApprove) opts.onApprove(ch); });
+  const approve = () => { if (done) return; const ch = changes(); close(); if (opts.onApprove) opts.onApprove(ch); };
+  approveBtn.addEventListener("click", async () => {
+    if (done || checking) return;
+    if (opts.onPress) { try { opts.onPress(); } catch (_) { /* the Start does not depend on it */ } }
+    if (!opts.recheck) { approve(); return; }
+    checking = true;
+    approveBtn.disabled = true;
+    approveBtn.textContent = "Checking...";
+    let r = null;
+    try { r = await opts.recheck(); } catch (_) { r = null; }
+    checking = false;
+    if (done) return; // Cancel was pressed while it was checking
+    if (r && r.ok === true) { approve(); return; }
+    approveBtn.disabled = false;
+    update({ said: "Could not check the list. Nothing was started - try again.", ...(r || {}) });
+  });
   overlay.addEventListener("click", (ev) => { if (done) return; if (ev.target === overlay) { close(); if (opts.onCancel) opts.onCancel(); } });
 
   const prevFocus = doc.activeElement;
+  drawFacts(opts.facts);
   draw();
   root.appendChild(overlay);
   doc.addEventListener("keydown", onKey, true);
-  approveBtn.focus();
-  return { close, changes };
+  if (opts.approveLabel) { board.tabIndex = -1; board.focus(); } // a named Start is never the thing a held Enter key lands on
+  else approveBtn.focus();
+  return { close, changes, update };
 }
 __m["dest-board.js"] = { DEST_CHANGES_MAX, validDestChanges, destChangesProblem, presetBoard, diffBoard, boardCounts, renderDestBoard };
 })();

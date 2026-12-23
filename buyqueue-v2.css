@@ -1,0 +1,187 @@
+/* remote/buyqueue-v2.css - B-2965 (V2 Stage 2, Buy Queue, phone). Every rule starts :root[data-v2] except the first one (the board hides its two columns when no line needs a
+   choice; a grid does not follow the hidden attribute by itself). remote/buyqueue-v2-view.js sets #runPane[data-bq-view] = live | preview | results and never touches
+   the hidden attributes app.js owns. Without that attribute (V2 off, or the view gave up) everything shows, as before.
+   Phone rules: 44 px tap areas, a figure is never cut, text is the body face, no colour outside the tokens. :not(#bq-x) only adds weight over the older Retro sheets. */
+.bq-dest-cols[hidden] { display: none; }
+
+/* ---- which parts each view shows ---- */
+:root[data-v2] #runPane[data-bq-view="live"] > :is(#bqpRecover, #bqpAsk, #bqpTabs, #bqpSetup, #bqpResult, #queuePreviewHost),
+:root[data-v2] #runPane[data-bq-view="preview"] > :is(#bqpResult, .statline, .money-band, #tDefaultNote, #runHero, h2.section-head, #buyShotsHint, #lines, #reportCard),
+:root[data-v2] #runPane[data-bq-view="results"] > :is(#bqpAsk, #bqpSetup, #runHero, #goalBox, #queuePreviewHost),
+:root[data-v2] #runPane[data-bq-view="results"][data-bq-run="0"] > :is(.statline, .money-band, #tDefaultNote, h2.section-head, #buyShotsHint, #lines) { display: none !important; }
+:root[data-v2] #runPane[data-bq-view="results"] #runStatus { display: none; } /* the title above says it */
+:root[data-v2] #runPane .qpv-note { display: none; } /* it is behind the (i) by "Run target" */
+
+/* ---- cards ---- */
+:root[data-v2] body #runPane .bqp-card { margin: 10px 0; padding: 14px; }
+:root[data-v2] body #runPane .bqp-card[hidden] { display: none; }
+:root[data-v2]:not([data-theme="retro"]) body #runPane :is(.bqp-card, .run-hero, .prompt-card, .qpv-box, .report-card) { border: 1px solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); }
+:root[data-v2] body #runPane :is(.run-hero, .prompt-card, .qpv-box, .report-card) { margin: 10px 0; padding: 14px; }
+:root[data-v2]:not([data-theme="retro"]) body #runPane .prompt-card { border: 2px solid var(--s-yellow); }
+:root[data-v2] body #runPane #promptTitle { margin: 0 0 6px; font: 700 18px/24px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body #runPane .prompt-actions > button { flex: 1 1 auto; min-height: 44px; }
+:root[data-v2] body #runPane .bqp-say { margin: 0 0 10px; font: 600 14px/20px var(--s-font); color: var(--s-v2-ink); overflow-wrap: anywhere; }
+:root[data-v2]:not([data-theme="retro"]) body #runPane :is(.bqp-recover, .bqp-ask) { background: var(--s-yellow-bg); border-color: var(--s-yellow); }
+:root[data-v2]:not([data-theme="retro"]) body #runPane :is(.bqp-recover, .bqp-ask) .bqp-say { color: var(--s-yellow-ink); }
+:root[data-v2] body #runPane .bqp-row { display: flex; flex-wrap: wrap; gap: 10px; }
+:root[data-v2] body #runPane .bqp-row > button { flex: 1 1 auto; min-height: 44px; margin: 0; }
+:root[data-v2] body #runPane .bqp-title { margin: 0; font-size: 18px; line-height: 24px; }
+:root[data-v2] body #runPane #bqpResult .bqp-row { margin-top: 10px; }
+
+/* ---- Next preview / Results ---- */
+:root[data-v2] body #runPane .bqp-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+:root[data-v2] body #runPane .bqp-tabs[hidden] { display: none; }
+:root[data-v2] body #runPane .bqp-tab { min-height: 44px; }
+:root[data-v2]:not([data-theme="retro"]) body #runPane .bqp-tab[aria-pressed="true"] { background: var(--s-v2-action-bg); color: var(--s-v2-action); border-color: var(--s-v2-action); }
+
+/* ---- the big figures: two across, whole, cents smaller ---- */
+:root[data-v2] body #runPane .bqp-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+:root[data-v2] body #runPane .bqp-stat { container-type: inline-size; min-width: 0; }
+:root[data-v2] body #runPane .bqp-stat + .bqp-stat { padding-left: 14px; border-left: 1px solid var(--s-v2-rule); }
+:root[data-v2] body #runPane .bqp-label { display: flex; align-items: center; gap: 4px; min-height: 30px; font: 600 13px/18px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #runPane .bqp-label > .it-btn { min-width: 44px; min-height: 44px; margin: -10px 0 -10px -6px; border-color: transparent !important; background: transparent !important; }
+:root[data-v2][data-theme="retro"] body #runPane :is(.bqp-card, .qpv-box, .run-hero, .prompt-card, .report-card) { background-color: var(--s-v2-panel) !important; }
+:root[data-v2] body #runPane .bqp-num { display: block; white-space: nowrap; font-family: var(--s-font); font-weight: 700; font-size: clamp(14px, calc(100cqi / (var(--bqp-len, 8) * .56)), 26px) !important; line-height: 34px !important; font-variant-numeric: tabular-nums; color: var(--s-v2-ink); }
+:root[data-v2] body #runPane :is(.bqp-num, #tSpent, #tRunLeft) .s-v2-fraction:not(#bq-x) { font-size: .71em !important; }
+:root[data-v2] body #runPane .bqp-sub { display: block; margin: 0; font: 500 13px/18px var(--s-font); color: var(--s-v2-muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+:root[data-v2] body #runPane .bqp-split { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--s-v2-rule); }
+
+/* ---- computer, approval, the one button ---- */
+:root[data-v2] body #runPane #startRow:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin: 10px 0 0; }
+:root[data-v2] body #runPane #startRow > .mode-row { grid-column: 1 / -1; display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 0 8px; margin: 0; font: 600 13px/18px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #runPane #startRow > .mode-row > select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 8px 10px; font-size: 16px; text-overflow: ellipsis; }
+:root[data-v2] body #runPane #startRow > .mode-row > #runOnNote:not([hidden]) { grid-column: 1 / -1; padding-top: 6px; color: var(--s-orange-ink); }
+:root[data-v2] body #runPane #startRow > :is(#bqpModeSaid, #bqpSaid, .pr-start-line) { grid-column: 1 / -1; }
+:root[data-v2] body #runPane #startRow > #startBtns { grid-row: 5; grid-column: 2; }
+:root[data-v2] body #runPane #startRow > #previewBtn { grid-row: 5; grid-column: 1; min-height: 52px; padding-left: 12px !important; padding-right: 12px !important; }
+:root[data-v2] body #runPane #startRow .start-on-btn { width: 100%; min-height: 52px; }
+:root[data-v2] body #runPane .bqp-said { margin: 0; font: 600 14px/20px var(--s-font); color: var(--s-v2-ink); overflow-wrap: anywhere; }
+:root[data-v2] body #runPane .bqp-said[hidden] { display: none; }
+:root[data-v2] body #runPane.bqp-other-list .qpv-line { opacity: .55; }
+
+/* ---- run spend: two big figures and the bar, the rest small under it ---- */
+:root[data-v2] body #runPane .money-band { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 10px 0; padding: 14px; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); }
+:root[data-v2] body #runPane .money-band .total:not(#bq-x) { container-type: inline-size; min-width: 0; padding: 0 !important; border: 0 !important; border-image: none !important; background: transparent !important; box-shadow: none !important; }
+:root[data-v2] body #runPane .money-band .t-label { font: 600 13px/18px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #runPane .money-band .t-value { white-space: nowrap; font-family: var(--s-font); font-size: 16px; line-height: 22px; font-weight: 700; color: var(--s-v2-ink); }
+:root[data-v2] body #runPane .money-band :is(#tSpent, #tRunLeft) { font-size: clamp(14px, calc(100cqi / (var(--bqp-len, 8) * .56)), 26px) !important; line-height: 34px !important; }
+:root[data-v2] body #runPane .money-band .t-left.is-met .t-value { color: var(--s-green-ink); }
+:root[data-v2] body #runPane .money-band .t-sub { font: 500 12px/16px var(--s-font); color: var(--s-v2-muted); }
+:root[data-v2] body #runPane .money-band > .s-v2-meter { grid-column: 1 / -1; margin: 2px 0 6px; }
+:root[data-v2] body #runPane .s-v2-meter[hidden] { display: none; }
+
+/* ---- the buy on now, and its pinned controls ---- */
+:root[data-v2] body #runPane .run-hero .rh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+:root[data-v2] body #runPane .run-hero .bqp-watch { margin: 0 0 0 auto; min-height: 44px; }
+:root[data-v2] body #runPane .run-hero .bqp-watch[hidden] { display: none; }
+:root[data-v2] body #runPane .run-hero .rh-title { font: 700 17px/23px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body #runPane .run-hero .s-v2-meter { margin: 8px 0; }
+/* pinned while it would leave the screen, at the bottom and under the thin top bar; the page scrolls past it, so nothing stays under it */
+:root[data-v2] body #runPane > #controlRow:not([hidden]) { position: sticky; z-index: 20; top: var(--s-v2-sticky-top); bottom: env(safe-area-inset-bottom, 0px); display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; padding: 8px; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); }
+:root[data-v2][data-theme="retro"] body #runPane > #controlRow:not([hidden]) { border-color: var(--s-v2-ink); }
+:root[data-v2] body #runPane > #controlRow > button { flex: 1 1 auto; min-height: 44px; margin: 0; padding-left: 10px; padding-right: 10px; }
+:root[data-v2]:has(#runPane:not([hidden]) > #controlRow:not([hidden])) { scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 128px); } /* a focused box in the question lands above the pinned row */
+
+/* ---- the lines, before and during / after a run ---- */
+:root[data-v2] body #runPane h2.section-head { flex-wrap: wrap; align-items: center; margin: 14px 0 6px; }
+:root[data-v2] body #runPane #densityRow { margin-left: auto; }
+:root[data-v2] body #runPane #densityRow .density-btn { min-height: 44px; }
+:root[data-v2] body #runPane .lines:not(#bq-x) { gap: 0; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); overflow: hidden; }
+:root[data-v2] body #runPane .lines:not(#bq-x):empty { display: none; }
+:root[data-v2] body #runPane .lines .line:not(#bq-x) { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 12px 14px !important; border: 0 !important; border-bottom: 1px solid var(--s-v2-rule) !important; border-left: 4px solid transparent !important; border-image: none !important; border-radius: 0; box-shadow: none !important; opacity: 1; }
+:root[data-v2] body #runPane .lines .line:not(#bq-x):last-child { border-bottom: 0 !important; }
+:root[data-v2] body #runPane .lines .line.dest-prep:not(#bq-x) { border-left-color: var(--s-dest-prep) !important; }
+:root[data-v2] body #runPane .lines .line.oc-inProgress:not(#bq-x) { border-left-color: var(--s-v2-action) !important; background: var(--s-v2-action-bg); }
+:root[data-v2] body #runPane[data-bq-view="results"] .lines .line:is(.oc-partial, .oc-outOfStock):not(#bq-x) { background: var(--s-orange-bg); }
+:root[data-v2] body #runPane[data-bq-view="results"] .lines .line.oc-failed:not(#bq-x) { background: var(--s-red-bg); }
+:root[data-v2] body #runPane .lines .l-title { order: -1; font: 600 15px/20px var(--s-font); color: var(--s-v2-ink); overflow-wrap: anywhere; }
+:root[data-v2] body #runPane .lines .line.dest-prep:not(.oc-inProgress) .l-title { color: var(--s-dest-ink); }
+:root[data-v2] body #runPane .lines .l-actions { margin-top: 8px; flex-wrap: wrap; }
+:root[data-v2] body #runPane .lines .l-actions :is(button, .qty-input) { min-height: 44px; min-width: 44px; margin: 0; }
+:root[data-v2] body #runPane .lines .l-group { margin: 0; padding: 10px 14px 6px; border-bottom: 1px solid var(--s-v2-rule); background: var(--s-v2-paper); font: 700 13px/18px var(--s-font); letter-spacing: 0; text-transform: none; color: var(--s-v2-ink-2); }
+:root[data-v2] body #runPane .qax-clear { min-height: 44px !important; }
+:root[data-v2] body #runPane .qpv-box h3 { font-size: 16px; line-height: 22px; }
+:root[data-v2] body #runPane .qpv-btn { min-height: 44px; min-width: 44px; }
+
+/* ---- the steps and + Add ASIN: one row ---- */
+:root[data-v2] body #runPane .buy-tabbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; margin: 0 0 8px; }
+:root[data-v2] body #runPane .buy-tabbar > .buy-add-host { display: contents; }
+:root[data-v2] body #runPane .buy-tabbar .buy-add-btn { align-self: center; min-height: 44px; margin: 0; padding-left: 8px !important; padding-right: 8px !important; font-size: 13px !important; white-space: nowrap; }
+:root[data-v2] body #runPane .buy-tabbar .buy-add-panel { grid-column: 1 / -1; }
+:root[data-v2] body #runPane .buy-tabbar .buy-add-panel[hidden] { display: none; }
+:root[data-v2] body #runPane .buy-tabbar .bl-stage-btn { padding-left: 2px; padding-right: 2px; }
+:root[data-v2] body #runPane[data-bq-view="live"] .buy-tabbar .bl-stage-btn { min-height: 44px; justify-content: center; }
+:root[data-v2] body #runPane[data-bq-view="live"] .buy-tabbar .bl-stage { flex: 1 1 auto; } /* each step as wide as its words */
+:root[data-v2] body #runPane[data-bq-view="live"] .buy-tabbar .bl-stage-label { font-size: 12px; line-height: 16px; white-space: nowrap; }
+:root[data-v2] body #runPane[data-bq-view="live"] .buy-tabbar .bl-stage:not(.bl-stage-alert) .bl-stage-sub { display: none; } /* the cards under it say it */
+
+/* ---- during a run: the buy, its buttons and the next lines on the first screen ---- */
+:root[data-v2] body #runPane[data-bq-view="live"] :is(.money-band, .run-hero) { margin: 8px 0; padding: 10px 14px; }
+:root[data-v2] body #runPane[data-bq-view="live"] .money-band { gap: 2px 14px; }
+:root[data-v2] body #runPane[data-bq-view="live"] .money-band:not(.is-open) > .bqp-minor, :root[data-v2] body #runPane:not([data-bq-view="live"]) .bqp-day { display: none !important; }
+:root[data-v2] body #runPane[data-bq-view="live"] .money-band :is(#tSpent, #tRunLeft) { line-height: 28px !important; }
+:root[data-v2] body #runPane[data-bq-view="live"] .money-band > .s-v2-meter { grid-column: 1; align-self: center; margin: 0; }
+:root[data-v2] body #runPane .bqp-day { grid-column: 2; justify-self: end; min-height: 44px; margin: -4px 0 -8px; padding: 0 4px !important; font: 600 13px/18px var(--s-font) !important; color: var(--s-v2-action) !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+:root[data-v2] body #runPane .bqp-day::before, :root[data-v2] body #runPane .bqp-day::after { content: none !important; }
+:root[data-v2] body #runPane[data-bq-view="live"] .money-band > .s-v2-meter[hidden] + .bqp-day { grid-column: 1 / -1; }
+:root[data-v2] body #runPane .run-hero .rh-stage { flex: 1 1 0; min-width: 0; margin: 0; font: 600 14px/20px var(--s-font); color: var(--s-v2-ink-2); }
+:root[data-v2] body #runPane .run-hero .rh-head:has(.rh-stage:not(:empty)) .rh-eyebrow { display: none; }
+:root[data-v2] body #runPane .run-hero .rh-head { flex-wrap: nowrap; }
+:root[data-v2] body #runPane .run-hero .bqp-watch { flex: none; margin: -6px 0 -6px auto; }
+:root[data-v2] body #runPane[data-bq-view="live"] .run-hero .s-v2-meter { margin: 4px 0; }
+:root[data-v2] body #runPane[data-bq-view="live"] #runTracker { margin-top: 4px; }
+:root[data-v2] body #runPane[data-bq-view="live"] > #controlRow:not([hidden]) { margin: 8px 0; padding: 6px; }
+:root[data-v2] body #runPane[data-bq-view="live"] .statline { margin: 6px 0; gap: 4px 8px; }
+:root[data-v2] body #runPane[data-bq-view="live"] .statline .run-outcomes { gap: 4px; margin: 0; }
+:root[data-v2] body #runPane[data-bq-view="live"] .statline .oc-chip { padding: 1px 7px; font-size: 12px; line-height: 18px; }
+:root[data-v2] body #runPane[data-bq-view="live"][data-bq-said] .statline > :is(#runStatus, #currentStep) { display: none; }
+:root[data-v2] body #runPane[data-bq-view="live"] h2.section-head { margin: 4px 0; }
+:root[data-v2] body #runPane[data-bq-view="live"] .lines .l-group { padding: 5px 14px 4px; }
+:root[data-v2] body #runPane .lines .line.bqp-fold:not(#bq-x) { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 0 8px; align-items: center; padding: 6px 6px 6px 12px !important; }
+:root[data-v2] body #runPane .lines .line.bqp-fold > * { grid-column: 1 / -1; }
+:root[data-v2] body #runPane .lines .line.bqp-fold > .l-title { grid-column: 1; grid-row: 1; }
+:root[data-v2] body #runPane .lines .line.bqp-fold > .l-top { display: contents; }
+:root[data-v2] body #runPane .lines .line.bqp-fold > .l-top > .l-asin { display: none; }
+:root[data-v2] body #runPane .lines .line.bqp-fold.is-open > .l-top > .l-asin { display: block; grid-column: 1 / -1; }
+:root[data-v2] body #runPane .lines .line.bqp-fold > .l-top > .l-status { grid-column: 2; grid-row: 1; }
+:root[data-v2] body #runPane .lines .line.bqp-fold > .l-meta { grid-column: 1 / 3; grid-row: 2; }
+:root[data-v2] body #runPane .lines .line.bqp-fold > .bqp-more { grid-column: 3; grid-row: 1 / 3; width: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 0 !important; font-size: 18px !important; }
+:root[data-v2] body #runPane .lines .line.bqp-fold:not(.is-open) > .l-actions { display: none; }
+
+/* ---- Review destinations (the board is outside the pane) ---- */
+:root[data-v2] body .bq-dest-board { padding: 14px; border-radius: var(--s-v2-radius); outline: 0; }
+:root[data-v2] body .bq-dest-title { font: 700 18px/24px var(--s-font); color: var(--s-v2-ink); }
+:root[data-v2] body .bq-dest-cols { flex: 1 1 auto; min-height: 96px; }
+:root[data-v2] body .bq-dest-board:has(.bq-dest-cols[hidden]) .bq-dest-hint { display: none; }
+:root[data-v2] body .bq-dest-tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; }
+:root[data-v2] body .bq-dest-tile > :is(.bq-dest-tile-top, .bq-dest-tile-meta) { grid-column: 1; }
+:root[data-v2] body .bq-dest-move { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-height: 44px; min-width: 88px; }
+:root[data-v2] body .bq-dest-tile { cursor: pointer; }
+:root[data-v2] body .bq-dest-tile.is-locked { cursor: default; }
+:root[data-v2] body .bq-dest-none { margin: 0; padding: 14px 0; font: 500 14px/20px var(--s-font); color: var(--s-v2-muted); }
+:root[data-v2] body .bq-dest-facts { flex: none; display: grid; gap: 2px; margin: 0; padding-top: 10px; border-top: 1px solid var(--s-v2-rule); }
+:root[data-v2] body .bq-dest-facts[hidden] { display: none; }
+:root[data-v2] body .bq-dest-fact { display: flex; justify-content: space-between; gap: 12px; font: 500 13px/19px var(--s-font); }
+:root[data-v2] body .bq-dest-fact dt { flex: none; color: var(--s-v2-muted); }
+:root[data-v2] body .bq-dest-fact dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; font: 600 13px/19px var(--s-font) !important; color: var(--s-v2-ink); }
+:root[data-v2] body .bq-dest-said { flex: none; margin: 0; padding: 8px 10px; border-left: 4px solid var(--s-orange); background: var(--s-orange-bg); color: var(--s-orange-ink); font: 600 14px/20px var(--s-font) !important; }
+:root[data-v2] body .bq-dest-said[hidden] { display: none; }
+:root[data-v2] body .bq-dest-foot { flex: none; flex-wrap: nowrap; }
+:root[data-v2] body .bq-dest-foot > button { min-height: 48px; min-width: 0; overflow-wrap: anywhere; }
+:root[data-v2] body .bq-dest-foot > .bq-dest-approve { flex: 1 1 auto; }
+
+:root[data-v2] body :is(#runPane, .bq-dest-board) :is(button, select, input, summary, a):focus-visible { outline: 3px solid var(--s-v2-action); outline-offset: 2px; }
+:root[data-v2] body #runPane .lines :is(button, input, a):focus-visible { outline-offset: -3px; }
+
+:root[data-v2] body #runPane .bqp-watch-other { width: 100%; min-height: 44px; margin: 8px 0 0; }
+:root[data-v2] body #runPane .bqp-watch-other[hidden] { display: none; }
+/* House | Prep side by side at every phone width; a tile is its name, its units and the way to move it */
+:root[data-v2] body .bq-dest-cols:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+:root[data-v2] body .bq-dest-col { min-width: 0; padding: 6px; border: 0 !important; border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-paper); }
+:root[data-v2] body .bq-dest-col.is-prep { background: var(--s-v2-action-bg); }
+:root[data-v2] body .bq-dest-tile { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 8px; border: 1px solid var(--s-v2-rule) !important; border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-panel) !important; color: var(--s-v2-ink); }
+:root[data-v2] body .bq-dest-tile .bq-dest-tile-title { font: 600 13px/17px var(--s-font); color: var(--s-v2-ink); overflow-wrap: anywhere; }
+:root[data-v2] body .bq-dest-tile .bq-dest-tile-meta { font: 500 12px/16px var(--s-font); color: var(--s-v2-muted); overflow-wrap: anywhere; }
+:root[data-v2] body .bq-dest-tile .bq-dest-move.bq-dest-move.bq-dest-move:not(#bq-x) { min-width: 0; width: 100%; min-height: 44px; padding: 0; text-align: right; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--s-v2-action) !important; font: 700 13px/18px var(--s-font) !important; }
+:root[data-v2] body .bq-dest-tile .bq-dest-move:not(#bq-x)::before, :root[data-v2] body .bq-dest-tile .bq-dest-move:not(#bq-x)::after { content: none !important; }
+:root[data-v2] body #runPane .run-hero .rh-title:not(#bq-x#bq-x) { font: 700 17px/23px var(--s-font) !important; text-transform: none !important; letter-spacing: 0 !important; } /* a product name is never in the pixel face */
