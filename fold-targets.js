@@ -33,7 +33,7 @@
     "bank:recent", "bank:manual", "bank:underwater", "leads:listing", "leads:source", "leads:pricing", "asinscore:best", "asinscore:worst", "helper:out", "helper:send", "helper:pay" /* B-2827 */,
     "reimb:ready", "reimb:needs", "reimb:paperwork", "reimb:waiting", "reimb:filed", "reimb:paid", "reimb:denied", "reimb:skipped", "reimb:dismissed"]; // B-2748: Money > Reimbursements
   // Folds whose keys are built from the view's own card id / title (the Margin / Goal / Books-actions cards): "<prefix>:<slug>" - not listed above.
-  const DYNAMIC_PREFIXES = ["margin:", "goal:", "books:"];
+  const DYNAMIC_PREFIXES = ["margin:", "goal:", "books:", "fixed:" /* B-2962 */];
   const GROUP_KEYS = ["run:reportDetail", "dashboard:checks", "dashboard:sustainWhy", "cash:claudeMore", "cash:dsbDetails", "fba:claudeMore", "cash:claudeAnswers", "fba:claudeAnswers"];
 
   const slug = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 3).map((w, i) => (i ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join("");
@@ -58,6 +58,7 @@
     $$("#cashFlowPane section.dsb-card").forEach((c) => secRow(c, "cash:disbursement", ".cfm-card-head", null)); // the Disbursement card (B-2657), if drawn
     $$("#cfmMarginHost > section.cfm-card").forEach((c) => secRow(c, "margin:" + (c.dataset.card || c.id || slug(((c.querySelector("h3") || {}).firstChild || {}).textContent)), ".cfm-card-head", null));
     $$("#cfmGoalHost > section.cfm-card").forEach((c) => secRow(c, "goal:" + (c.dataset.q || slug(((c.querySelector("h3") || {}).firstChild || {}).textContent)), ".cfm-card-head", null));
+    $$("#cfmFixedHost > section.cfm-card[data-fixed]").forEach((c) => secRow(c, "fixed:" + c.dataset.fixed, ".cfm-card-head", null)); // B-2962 (V2)
     // FBA Inventory (no desktop twin folds these, so the keys are the phone's own)
     el = $("#fbaNowSec"); secRow(el, "fba:now", ".fba-head-row", null);
     sec($("#fbaSplitSec"), "fba:split", null);

@@ -10,6 +10,7 @@
   const VIEW_KEY = "shopperMarginPhoneView";
   const view = { mode: "cash" };
   try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch (e) { /* defaults */ }
+  if (view.mode === "fixed" && !self.ShopperMarginV2) view.mode = "cash"; // B-2962: the Fixed costs & worth view is V2 only
   let block = null;
   let sbStyle = null; // B-2878 part A: the proof table's block (cashFlow.sbStyle - the laptop words it, lib/sb-style-view.js)
   let drawn = "";
@@ -70,7 +71,10 @@
     host.append(head);
     if (!block) { host.append(el("p", "muted small", "The laptop has not worked out the margin yet - it does every night, or tap Recompute.")); return; }
     host.append(el("p", "muted small", block.line || ""));
-    for (const c of block.cards || []) {
+    const V2 = self.ShopperMarginV2; // B-2962 (V2 Stage 2): undefined with V2 off
+    if (V2) head.prepend(host.lastChild); // the status line and Recompute share one row
+    const v2 = !!V2 && V2.top(host, block); // outlook, buy weeks, buy months - in place of the three cards below
+    for (const c of v2 ? [] : block.cards || []) {
       const d = el("section", "cfm-card mgm-answer");
       d.dataset.card = c.id;
       const h = el("div", "cfm-card-head");
@@ -247,6 +251,7 @@
       d.append(ul);
       host.append(d);
     }
+    if (v2) V2.finish(host, block);
     if (visible() && view.mode === "margin") for (const f of draws) { try { f(); } catch (e) { /* one chart never breaks the view */ } }
   }
 
@@ -258,7 +263,7 @@
   function shown() { draw(true); }
   function wire() {
     for (const b of document.querySelectorAll("#cfmMode button")) b.addEventListener("click", () => {
-      view.mode = b.dataset.mode === "margin" || b.dataset.mode === "goal" ? b.dataset.mode : "cash"; // B-2560: + the Goal view (remote/goal-view.js)
+      view.mode = b.dataset.mode === "margin" || b.dataset.mode === "goal" || b.dataset.mode === "fixed" ? b.dataset.mode : "cash"; // B-2560: + the Goal view (remote/goal-view.js)
       try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* fine */ }
       draw(true);
     });

@@ -41,6 +41,7 @@
     const b = el("button", "secondary-btn gvm-apply", a.label);
     b.type = "button";
     b.dataset.cents = String(a.cents);
+    b.setAttribute("data-v2-figure", "");
     if (sent[a.cents] && Date.now() - sent[a.cents] < SENT_MS) { b.disabled = true; b.textContent = "Sent to the laptop"; }
     b.addEventListener("click", async () => {
       if (b.disabled) return;
@@ -132,6 +133,7 @@
     const c = el("section", "cfm-card gvm-card gvm-q " + (Q_TONE[q.tone] || ""));
     c.dataset.q = q.id;
     c.append(el("h3", "cfm-h", q.title), el("p", "gvm-answer", q.answer));
+    c.firstChild.setAttribute("data-v2-figure", ""); // B-2962: the title carries a live figure
     for (const t of q.lines) c.append(note(t));
     if (q.applies.length) { const row = el("div", "gvm-apply-row"); for (const a of q.applies) row.append(applyBtn(a)); c.append(row); }
     for (const t of q.after) c.append(note(t));

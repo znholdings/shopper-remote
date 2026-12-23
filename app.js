@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.325";
+const APP_BUILD = "v2.0.326";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -904,6 +904,7 @@ function renderPayload() {
   if (self.ShopperCashFlowView) self.ShopperCashFlowView.render(p.cashFlow);
   if (self.ShopperMarginView) self.ShopperMarginView.render(p.cashFlow); // B-2397 (v2.0.210)
   if (self.ShopperGoalView) self.ShopperGoalView.render(p); // B-2560 (v2.0.232)
+  if (self.ShopperFixedView) self.ShopperFixedView.render(p); // B-2962 (V2)
   // B-1058 / B-1059 (v2.0.53): Claude's box on the FBA and Cash tabs (remote/claude-screens.js).
   if (self.ShopperClaudeScreens) self.ShopperClaudeScreens.render(p, { offline: !!laptopStaleness(lastUpdatedAt, Date.now()) || !!(p.liveness && p.liveness.status === "offline"), offlineText: offlineWords("Claude can't be asked now.") });
   // B-1023 (v2.0.49): the Catalog tab.
@@ -3048,6 +3049,7 @@ function switchTab(which) {
   if (which === "cashflow" && self.ShopperCashFlowView) self.ShopperCashFlowView.shown();
   if (which === "cashflow" && self.ShopperMarginView) self.ShopperMarginView.shown(); // B-2397 (v2.0.210)
   if (which === "cashflow" && self.ShopperGoalView) self.ShopperGoalView.shown(); // B-2560 (v2.0.232)
+  if (which === "cashflow" && self.ShopperFixedView) self.ShopperFixedView.shown(); // B-2962 (V2)
   // B-1023 (v2.0.49): the Catalog tab.
   els.catalogPane.hidden = which !== "catalog";
   els.tabCatalog.classList.toggle("active", which === "catalog");
