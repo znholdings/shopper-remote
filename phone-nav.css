@@ -41,7 +41,6 @@ body.pn-open .pn-drawer { transform: none; visibility: visible; transition: tran
 .pn-drawer::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--s-brand); opacity: .8; }
 .pn-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 14px 10px 10px 14px; }
 .pn-brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.pn-logo { width: 30px; height: 30px; object-fit: contain; flex: none; }
 .pn-word { font-weight: 800; font-size: 15px; white-space: nowrap; background: var(--s-brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pn-drawer .pn-close { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--s-r-sm); background: transparent; color: var(--s-text-muted); box-shadow: none; flex: none; }
 .pn-drawer .pn-close svg { flex: none; width: 20px; height: 20px; }

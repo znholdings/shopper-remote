@@ -19,7 +19,7 @@
   border: 0; border-bottom: 1px solid var(--s-v2-rule); border-radius: 0; box-shadow: none;
   background: var(--s-v2-panel); color: var(--s-v2-ink);
 }
-:root[data-v2] body #app > #topBar.s-topbar:not(.tb-open):not([data-shoppy="on"]) { height: 63px; }
+:root[data-v2] body #app > #topBar.s-topbar:not(.tb-open) { height: 63px; }
 :root[data-v2] body #topBar.s-topbar > .s-tb-main { grid-area: main; min-width: 0; align-self: center; padding: 0; margin-left: 6px; }
 :root[data-v2] body #topBar.s-topbar > .s-tb-actions { display: contents; }
 :root[data-v2] body #topBar.s-topbar #navBtn { grid-area: nav; }
@@ -28,7 +28,7 @@
 :root[data-v2] body:has(#mainView[hidden]) #topBar #bellBtn { display: none; }
 :root[data-v2] body:has(#mainView[hidden]) #topBar #navBtn { display: none; } /* before sign-in there is no menu button (phone-nav.css), the V2 button box must not bring it back */
 :root[data-v2] body #topBar.s-topbar > .s-tb-shoppy {
-  grid-area: shoppy; margin-left: 6px; position: static; width: 38px; height: 35px; object-fit: contain; image-rendering: pixelated; pointer-events: none; align-self: center;
+  grid-area: shoppy; margin-left: 6px; position: static; width: 38px; height: 35px; object-fit: contain; align-self: center;
 }
 /* the two bar buttons: 44 x 44 */
 :root[data-v2] body #topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn:not([hidden])) {
@@ -63,22 +63,11 @@
   display: inline-flex; align-items: center; justify-content: center; font: 600 12px/1 var(--s-font); color: inherit; background: none; border: 0; box-shadow: none;
 }
 :root[data-v2] body #topBar.s-topbar .s-tb-line > .s-tb-more::before { content: none; }
-/* lane: the bottom edge of the bar, 4 px; the rider (20 px) stays */
+/* lane: the bottom edge of the bar, 4 px */
 :root[data-v2] body #topBar.s-topbar > .s-tb-lane { left: 0; right: 0; bottom: 0; height: 24px; }
 :root[data-v2] body #topBar.s-topbar .s-tb-track { height: 4px; border-radius: 0; }
-:root[data-v2] body #topBar.s-topbar .s-tb-ride { height: 20px; bottom: 4px; transform: translateX(calc((100% - 20px) * var(--s-tb-p))); }
-:root[data-v2] body #topBar.s-topbar .s-tb-rider { width: 20px; height: 20px; }
-:root[data-v2] body #topBar.s-topbar[data-indeterminate="1"] .s-tb-ride { animation-name: s-v2p-roll; }
-@keyframes s-v2p-roll { from { transform: translateX(0); } to { transform: translateX(calc(100% - 20px)); } }
 :root[data-v2] body #topBar.s-topbar:is([data-state="run"], [data-state="stalled"]) { padding-bottom: 0; }
 :root[data-v2] body #topBar.s-topbar[data-state="stalled"] .s-tb-fill { opacity: .55; }
-/* queue Shoppy (Buy tabs): a second row under the bar, only while a visual shows (S3) */
-:root[data-v2] body #app > #topBar.s-topbar[data-shoppy="on"] {
-  grid-template-rows: 63px auto; grid-template-areas: "nav main shoppy bell theme" "q q q q q"; height: auto; padding-bottom: 8px; padding-left: 8px;
-}
-:root[data-v2] body #topBar.s-topbar[data-shoppy="on"] > .s-tb-qgroup { grid-area: q; flex: none; min-width: 0; }
-:root[data-v2] body #topBar.s-topbar[data-shoppy="on"] > .s-tb-shoppy { display: none; }
-
 /* Retro: the supplied header art behind the bar; text on an opaque ink plate; the art is dropped under 360 px */
 :root[data-v2][data-theme="retro"] body #app > #topBar.s-topbar {
   --s-tb-ink: var(--s-v2-on-action); --s-tb-dim: var(--s-console-muted); --s-tb-em: var(--s-v2-on-action); --s-tb-track: var(--s-v2-panel); --s-tb-fill: var(--s-yellow-soft); --s-tb-line: var(--s-v2-ink);
@@ -260,9 +249,7 @@
 :root[data-v2] .pn-drawer.pn-drawer .pn-head { position: relative; padding: 18px 12px 16px 16px; }
 :root[data-v2] .pn-drawer.pn-drawer .pn-head::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: var(--s-v2nav-divider); }
 :root[data-v2] .pn-drawer.pn-drawer::before { display: none; } /* the decorative colour strip is not drawn under V2 (same as the desktop rail) */
-:root[data-v2] .pn-drawer.pn-drawer .pn-brand { gap: 10px; }
-:root[data-v2] .pn-drawer.pn-drawer .pn-logo { width: 36px; height: 36px; padding: 3px; box-sizing: border-box; border-radius: 10px; background: var(--s-v2nav-tile); border: 1px solid var(--s-v2nav-tile-line); }
-:root[data-v2][data-theme="retro"] .pn-drawer.pn-drawer .pn-logo { border-radius: 0; border-width: 2px; }
+:root[data-v2] .pn-drawer.pn-drawer .pn-brand { gap: 10px; min-height: 37px; } /* B-2980: the word alone; Shoppy is in the header */
 :root[data-v2] .pn-drawer.pn-drawer .pn-word { font-size: 21px; line-height: 1.1; letter-spacing: -.01em; }
 :root[data-v2][data-theme="retro"] .pn-drawer.pn-drawer .pn-word { font-size: 22px !important; letter-spacing: 0; color: var(--s-v2nav-text-on); }
 :root[data-v2] .pn-drawer.pn-drawer .pn-list { padding-top: 10px; }
@@ -333,8 +320,6 @@
 :root[data-v2] body :is(.mp-row-btn, .inv-pk-btn)::before { content: ""; position: absolute; inset: calc((100% - 44px) / 2); background: transparent; } /* R5-5: exactly 44 x 44 around the face, whatever the border */
 :root[data-v2] body .hx-chip.hx-add::before { content: ""; position: absolute; inset: -10px -2px; background: transparent; }
 :root[data-v2][data-theme="retro"] body .hx-chip.hx-add::before { inset: -7px -2px; }
-/* R4-3: Shoppy on the busy Retro skyline sits on an opaque ink backing, as on the desktop bar (same 38 x 35 box; his states and animation are untouched) */
-:root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-shoppy { background: var(--s-v2-ink); padding: 2px 3px; box-sizing: border-box; }
 
 /* ---------------------------------------------------------------------------------------------------------------
    B-2796 r5 (R5-1, R5-2): narrow phones.
@@ -402,7 +387,6 @@
 :root[data-v2][data-theme="retro"] body #topBar.s-topbar #navBtn.pn-burger:focus-visible { outline: 3px solid var(--s-v2-on-action); outline-offset: -4px; }
 /* R7-2 (Retro only): menu | Shoppy | title + status | bell | theme. Visual order only - the DOM and tab order are unchanged (Shoppy is a decorative image). */
 :root[data-v2][data-theme="retro"] body #app > #topBar.s-topbar { grid-template-columns: 44px auto minmax(0, 1fr) auto 44px; grid-template-areas: "nav shoppy main bell theme"; }
-:root[data-v2][data-theme="retro"] body #app > #topBar.s-topbar[data-shoppy="on"] { grid-template-areas: "nav shoppy main bell theme" "q q q q q"; }
 :root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-shoppy { margin-left: -10px; }
 :root[data-v2][data-theme="retro"] body #topBar.s-topbar > .s-tb-main { margin-left: 4px; }
 
@@ -483,9 +467,10 @@
 :root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn):not(#v2-sky) svg { filter: drop-shadow(0 1px 1px var(--s-v2-sky-edge)); }
 :root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn):not(#v2-sky):active { background: rgb(255 255 255 / .2) !important; }
 :root[data-v2] body #app > #topBar#topBar.s-topbar :is(#navBtn, #themeBtn, #bellBtn):not(#v2-sky):focus-visible { outline: 3px solid var(--s-v2-sky-ink); outline-offset: -4px; }
-:root[data-v2] body #app > #topBar#topBar.s-topbar > .s-tb-shoppy { width: 54px; height: 43px; padding: 0; margin: 0 0 3px 2px; align-self: end; background: none; image-rendering: auto; animation: none; }
-@media (max-width: 374px) { :root[data-v2] body #app > #topBar#topBar.s-topbar > .s-tb-shoppy { width: 48px; height: 38px; margin-left: 2px; } }
+:root[data-v2] body #app > #topBar#topBar.s-topbar > .s-tb-shoppy { width: 60px; height: 52.5px; padding: 0; margin: 0 -3px -2px -2px; align-self: end; background: none; image-rendering: auto; animation: none; }
+@media (max-width: 374px) { :root[data-v2] body #app > #topBar#topBar.s-topbar > .s-tb-shoppy { width: 54px; height: 47.25px; margin-left: -1px; } }
 :root[data-v2] body #app > #topBar#topBar.s-topbar .s-tb-line .live-banner:not(#v2-sky) { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0; } /* the state word stands on the sky like the rest */
+/* B-2980: his picture is a 192 x 168 frame with room for badges and sparkles around the cart; the negative margins give that empty room back to the row. */
 /* the thin bar after scrolling: the same sky, menu | page name | Shoppy */
 :root[data-v2] .pn-slim.pn-slim { display: flex; align-items: flex-end; background: url("v2-sky-stars.svg") center bottom / 540px 70px repeat-x, var(--s-v2-sky); border-bottom: 1px solid var(--s-v2-sky-edge);
   padding: 0 calc(12px + max(0px, (100vw - 640px) / 2)) 0 calc(env(safe-area-inset-left, 0px) + max(0px, (100vw - 640px) / 2) + 58px); }
@@ -493,6 +478,4 @@
 .pn-slim-name, .pn-slim-shoppy { display: none; }
 :root[data-v2] .pn-slim-name { display: block; flex: 1 1 auto; min-width: 0; height: var(--s-v2-slim-h); font: 700 18px/var(--s-v2-slim-h) var(--s-font); color: var(--s-v2-sky-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 0 var(--s-v2-sky-edge), 0 1px var(--s-v2-sky-edge), -1px 0 var(--s-v2-sky-edge), 0 -1px var(--s-v2-sky-edge); }
 :root[data-v2][data-theme="retro"] .pn-slim-name { font: 400 18px/var(--s-v2-slim-h) var(--s-pixel); text-transform: uppercase; }
-:root[data-v2] .pn-slim-shoppy { display: block; flex: none; width: 48px; height: 38px; margin: 0 0 2px 8px; }
-/* the drawer's brand: Shoppy stands free, no tile */
-:root[data-v2] .pn-drawer.pn-drawer.pn-drawer .pn-logo { width: 46px; height: 37px; padding: 0; border: 0; border-radius: 0; background: none; }
+:root[data-v2] .pn-slim-shoppy { display: block; flex: none; width: 54px; height: 47.25px; object-fit: contain; margin: 0 -3px -2px 4px; }

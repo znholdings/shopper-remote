@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.333">
+<html lang="en" data-build="v2.0.334">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -261,7 +261,7 @@
          Shoppy, "SHOPPER <tab>", the status line from payload.activity and,
          while a job runs, the floor lane (remote/topbar.css, topbar-view.js). -->
     <header id="topBar" class="topbar s-topbar" data-state="idle">
-      <img src="v2-shoppy.svg" alt="" class="s-tb-shoppy" aria-hidden="true" />
+      <img src="shoppy-idle-still.webp" alt="" class="s-tb-shoppy" aria-hidden="true" />
       <div class="s-tb-main">
         <h1 class="s-tb-title"><span class="s-tb-brand">Shopper </span><em id="tbPage">Buy Queue</em></h1>
         <div class="s-tb-line" role="status" aria-live="polite" data-v2-figure><span id="liveBanner" class="live-banner" hidden></span><b class="s-tb-state">READY</b><span class="s-tb-text"></span><span class="s-tb-warn"></span></div>
@@ -273,7 +273,7 @@
         <button id="bellBtn" class="ghost-btn theme-btn" type="button" aria-label="Notifications" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 004 0"/></svg></button><!-- B-2804: the notification bell (remote/notifs-view.js); hidden until its table has answered once -->
         <button id="themeBtn" class="ghost-btn theme-btn" type="button" aria-label="Switch light / dark / retro"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
       </div>
-      <div class="s-tb-lane" aria-hidden="true"><div class="s-tb-track"><div class="s-tb-fill"></div></div><div class="s-tb-ride"><img src="v2-shoppy.svg#still" alt="" class="s-tb-rider" /></div></div>
+      <div class="s-tb-lane" aria-hidden="true"><div class="s-tb-track"><div class="s-tb-fill"></div></div></div>
     </header>
 
     <!-- The liveness banner is the first thing on screen on purpose:
@@ -323,7 +323,7 @@
       <div id="pnScrim" class="pn-scrim" aria-hidden="true"></div>
       <nav id="phoneNav" class="pn-drawer" aria-label="Shopper pages">
         <div class="pn-head">
-          <span class="pn-brand"><img src="v2-shoppy.svg#still" alt="" class="pn-logo" /><span class="pn-word">Shopper</span></span>
+          <span class="pn-brand"><span class="pn-word">Shopper</span></span>
           <button id="pnClose" class="pn-close" type="button" aria-label="Close navigation"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
         <div class="pn-list"><!-- B-1791 (v2.0.135): built by phone-nav-list.js from nav-lib.js (= lib/sidenav.js NAV) --></div>
@@ -910,6 +910,7 @@
   <!-- B-874 (v2.0.24): the top bar's wording (generated from lib/activity-view.js) and the bar. -->
   <script src="activity-view.js"></script>
   <script src="shoppy-queue-state.js"></script><!-- B-2361 (v2.0.205): = lib/shoppy-queue-state.js -->
+  <script src="shoppy-show.js"></script><!-- B-2980: = lib/shoppy-show.js, the one animated Shoppy in the header -->
   <script src="shoppy-queue-view.js"></script><!-- B-2361: the queue Shoppy in the header (before topbar-view.js, which calls its tab()) -->
   <script src="topbar-view.js"></script>
   <script src="phone-shell.js"></script><!-- B-2068 (v2.0.158) -->
