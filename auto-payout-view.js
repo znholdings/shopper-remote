@@ -45,7 +45,7 @@
     const part = si.lastAt != null && Number.isFinite(at) ? " \u00b7 last auto sign-in " + absWhen(at) + " - " + (si.lastOk ? "OK" : "failed: " + String(si.lastWhy || "").slice(0, 140)) : "";
     return "Sign-in: saved on the Payout copy" + part;
   }
-  const ui = { testing: false, testNote: "", busy: false, confirm: false, pullAsk: false, pulling: false, warn: "", note: "", want: null, wantAt: 0 };
+  const ui = { testing: false, testNote: "", busy: false, confirm: false, pullAsk: false, pulling: false, warn: "", note: "", want: null, wantAt: 0, skipWant: null, skipAt: 0 };
   let last = { card: null, ap: null };
 
   function ensureStyle() {
@@ -66,7 +66,9 @@
         let cur = undefined;
         try { cur = V.readValue ? await V.readValue(KEY) : undefined; } catch (e) { cur = undefined; }
         const base = cur && typeof cur === "object" && !Array.isArray(cur) ? cur : {};
-        saved = await V.writeValue(KEY, Object.assign({}, base, { on: on, startTime: base.startTime || "19:00", changedAt: Date.now() }));
+        const next = Object.assign({}, base, { on: on, startTime: base.startTime || "19:00", changedAt: Date.now() });
+        delete next.skipNight; // B-2960: turning the switch off or on clears a skip
+        saved = await V.writeValue(KEY, next);
       }
     } catch (e) { saved = false; }
     let sent = false;
@@ -75,9 +77,56 @@
     if (!saved && !sent) ui.warn = "Not saved - the phone could not reach Shopper's store. Try again.";
     else {
       ui.want = on; ui.wantAt = Date.now();
+      ui.skipWant = ""; ui.skipAt = Date.now(); // B-2960
       ui.note = on ? "On - the computers take it within a minute." : "Off - Shopper will not pull a payout" + (saved ? "." : " (sent to the main computer).");
     }
     remount();
+  }
+
+  // B-2960: "Skip tonight" / "Undo skip" (night null). The shared setting first (works with the Main off), then autoPayoutSkip.
+  async function skipTonight(night) {
+    if (ui.busy) return;
+    const V = self.ShopperSettingsView;
+    const R = self.ShopperRemote;
+    ui.busy = true; ui.warn = ""; ui.note = "";
+    remount();
+    let saved = false;
+    try {
+      if (V && V.writeValue && V.readValue) {
+        const cur = await V.readValue(KEY);
+        // only onto a row that reads ON - a skip must never write the switch back on
+        if (cur && typeof cur === "object" && cur.on === true) {
+          const next = Object.assign({}, cur);
+          if (night) next.skipNight = night; else delete next.skipNight;
+          saved = await V.writeValue(KEY, next);
+        }
+      }
+    } catch (e) { saved = false; }
+    let sent = false;
+    try { if (R && R.sendCommand && (!R.laptopOnline || R.laptopOnline())) sent = !!(await R.sendCommand("autoPayoutSkip", { night: night })); } catch (e) { sent = false; }
+    ui.busy = false;
+    if (!saved && !sent) ui.warn = "Not saved - the phone could not reach Shopper's store. Try again.";
+    else { ui.skipWant = night || ""; ui.skipAt = Date.now(); }
+    remount();
+  }
+  // lib/auto-payout.js autoPayoutLines' skip rules (the same words): -> { button, send, next, warn }
+  function skipLines(d, on, now) {
+    const out = { button: "", send: null, next: "", warn: "" };
+    if (!on || !d || !d.payoutCopy) return out;
+    const today = ct(now).day;
+    const skipNight = ui.skipWant != null && now - ui.skipAt < 120000 ? ui.skipWant : String(d.skipNight || "");
+    const night = d.night && typeof d.night === "object" ? d.night : null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(skipNight) && skipNight >= today) {
+      let t = night && night.key === skipNight && Number(night.nextAt) > 0 ? Number(night.nextAt) : null;
+      if (t == null && Number(d.nextAt) > 0 && ct(Number(d.nextAt)).day > skipNight) t = Number(d.nextAt);
+      out.next = "Skipping tonight - next pull: " + (t != null ? absWhen(t) : "worked out on the Payout copy");
+      out.button = "Undo skip";
+    } else if (night && night.key === today) {
+      out.button = "Skip tonight";
+      out.send = night.key;
+      if (night.at != null && Number(night.at) - now <= 10 * 60 * 1000) out.warn = "The pull is due now or within 10 minutes - a skip may not arrive in time.";
+    }
+    return out;
   }
 
   // Round 3: Pull now -> autoPayoutNow (the Main hands it to the Payout copy).
@@ -89,7 +138,7 @@
     let sent = false;
     try { if (R && R.sendCommand && (!R.laptopOnline || R.laptopOnline())) sent = !!(await R.sendCommand("autoPayoutNow", {})); } catch (e) { sent = false; }
     ui.pulling = false;
-    if (sent) ui.note = "Sent - the Payout copy pulls within a minute and pushes the result.";
+    if (sent) { ui.note = "Sent - the Payout copy pulls within a minute and pushes the result."; ui.skipWant = null; } // B-2960: Pull now clears a skip
     else ui.warn = "Not sent - the main computer is not reachable. Try again.";
     remount();
   }
@@ -128,6 +177,12 @@
         }
       }
     }
+    const sk = skipLines(d, on, now); // B-2960
+    if (sk.button && !ui.confirm && !ui.pullAsk) {
+      const s = el("button", "s-btn apo-skip", sk.button); s.type = "button"; s.disabled = ui.busy;
+      s.addEventListener("click", () => skipTonight(sk.send));
+      btns.append(s);
+    }
     row.append(btns);
     w.append(row);
     if (ui.confirm) w.append(el("p", "cfm-note cfm-keep", CONFIRM));
@@ -140,7 +195,8 @@
       if (!pc) next = "Nothing runs until the Payout copy is set up";
       else if (d && Number.isFinite(Number(d.nextAt)) && Number(d.nextAt) > 0) next = (d.lastKind === "waiting" ? "Next check: " : "Next pull: ") + whenText(Number(d.nextAt), now) + (pc.name ? " (" + pc.name + ")" : ""); // B-2805: waiting on a greyed-out button = the next CHECK (lib/auto-payout.js autoPayoutLines)
       else next = "Next pull: worked out on the Payout copy";
-      w.append(el("p", "cfm-note cfm-keep apo-next", next));
+      w.append(el("p", "cfm-note cfm-keep apo-next", sk.next || next));
+      if (sk.warn) w.append(el("p", "cfm-note cfm-keep apo-warn apo-skip-warn", sk.warn));
     }
     if (d && d.lastText) w.append(el("p", "cfm-note cfm-keep apo-last", "Last: " + (d.lastAt != null && Number.isFinite(Number(d.lastAt)) ? absWhen(Number(d.lastAt)) + " - " : "") + d.lastText));
     if (on && d && d.invoiced && d.invoiced.line) w.append(el("p", "cfm-note cfm-keep apo-invoiced", d.invoiced.line)); // B-2807: worded by lib/auto-payout.js phoneAutoPayout (invoicedLines)

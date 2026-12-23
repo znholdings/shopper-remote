@@ -53,7 +53,7 @@
         if (b.rest) { const e = el("i", "dsm-est"); e.style.flexGrow = String(b.rest); bar.append(e); }
         if (b.solid) { const s = el("i", "dsm-solid"); s.style.flexGrow = String(b.solid); bar.append(s); }
         const area = el("div", "dsm-area"); area.append(bar);
-        col.append(area, el("span", b.isTonight ? "dsm-day dsm-pill" : "dsm-day", b.isTonight ? "Tonight" : String(b.label || "").slice(0, 1)));
+        col.append(area, el("span", b.isTonight ? "dsm-day dsm-pill" : "dsm-day", b.isTonight ? b.pill || "Tonight" : String(b.label || "").slice(0, 1)));
         chart.append(col);
       });
       box.append(chart);

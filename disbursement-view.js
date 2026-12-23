@@ -102,7 +102,7 @@
       bar.style.height = Math.round((Math.max(0, cents) / max) * 100) + "%";
       const first = n.unknown ? `${wd(n.day)} ${md(n.day)}: not read` : `${wd(n.day)} ${md(n.day)}: ${money(cents)}`;
       col.title = [first].concat(n.isTonight ? (n.tip || []).map((p) => `${p[0]}: ${money(p[1])}`) : Object.entries(n.parts || {}).filter((p) => p[1]).map((p) => `${PART_LABEL[p[0]] || p[0]}: ${money(p[1])}`)).join("\n");
-      if (n.isTonight) col.append(el("span", "dsb-tonight", "Tonight")); // B-2714 / B-2722: only tonight's own column
+      if (n.isTonight) col.append(el("span", "dsb-tonight", n.pill || "Tonight")); // B-2714 / B-2722: only tonight's own column
       col.append(el("span", "dsb-amt", n.unknown ? "—" : short(cents).replace("$", "")), bar, // no "$" on the bar labels: "$3.2k" clipped at 390 px (B-2657 review)
         el("span", "dsb-day", md(n.day)));
       chart.append(col);
