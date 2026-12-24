@@ -4,11 +4,13 @@
    the plain reason beside the button when it was not.
    The grey + strike go on every part of the row EXCEPT the Done button and the
    boxes holding it (a strike set on a parent cannot be taken off its child),
-   so "Done - drops off" itself stays sharp and green. */
+   so "Done - drops off" itself stays sharp and green. Those boxes carry
+   .press-done-path (B-2983: a :has() here made the browser restyle the whole
+   page every time anything on it was added - about 120 ms a time on the phone). */
 .press-saving { opacity: 0.85; }
 .press-busy { cursor: progress; }
-.press-done > :not(:has(.press-done-btn)):not(.press-done-btn),
-.press-done :has(.press-done-btn) > :not(:has(.press-done-btn)):not(.press-done-btn) {
+.press-done > :not(.press-done-path):not(.press-done-btn),
+.press-done .press-done-path > :not(.press-done-path):not(.press-done-btn) {
   opacity: 0.45;
   text-decoration: line-through;
 }

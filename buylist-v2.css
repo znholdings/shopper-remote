@@ -193,6 +193,16 @@
 :root[data-v2] body #buylistItems:not(#bl-x) .bl-more-chip { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12px 0; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer; }
 :root[data-v2] body #buylistItems:not(#bl-x) .bl-more-chip .bl-chip { background: var(--s-v2-action-bg); border-color: transparent; color: var(--s-v2-action); }
 
+/* B-2985: the Prep Center box, first in the chips row: a real control (>= 44 px), and ticked it is as easy to spot as the old badge was */
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pc-cell { flex: none; display: inline-flex; margin-right: 4px; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pc-toggle {
+  display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 0 12px 0 10px !important; border: 1px solid var(--s-v2-rule) !important; border-radius: var(--s-v2-radius);
+  background: var(--s-v2-panel) !important; color: var(--s-v2-ink) !important; font: 700 13px/16px var(--s-font); white-space: nowrap; cursor: pointer; -webkit-user-select: none; user-select: none;
+}
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pc-toggle input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--s-v2-action); }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-pc-toggle.is-on { background: var(--s-v2-action-bg) !important; border-color: var(--s-v2-action) !important; color: var(--s-v2-action) !important; }
+:root[data-v2][data-theme="retro"] body #buylistItems:not(#bl-x) .bl-pc-toggle { border-width: 2px !important; border-radius: 0; font-size: 14px !important; }
+
 /* the three margin bars: ONE button, >= 44 px; its dollars open under it */
 :root[data-v2] body #buylistItems:not(#bl-x) .bl-stats.bl-meters { display: block; margin: 6px 0 4px; padding: 0; }
 :root[data-v2] body #buylistItems:not(#bl-x) .bl-pct-btn {

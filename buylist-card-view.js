@@ -120,10 +120,13 @@
     return cell;
   }
 
+  // one element or a list of them (B-2983: only the cards about to be redrawn). Several calls before endSnapshot() add up.
   function snapshot(listEl) {
-    var map = new Map();
-    if (listEl) {
-      var cells = listEl.querySelectorAll(".bl-pct-cell[data-key]");
+    var map = snap || new Map();
+    var from = !listEl ? [] : listEl.nodeType ? [listEl] : listEl;
+    for (var f = 0; f < from.length; f++) {
+      if (from[f].nodeType !== 1) continue;
+      var cells = from[f].querySelectorAll(".bl-pct-cell[data-key]");
       for (var k = 0; k < cells.length; k++) {
         var c = cells[k], m = c.querySelector(".s-v2-meter");
         var line = c.closest(".line[data-asin]");
@@ -270,6 +273,7 @@
 
   // ---- after the cards are in the page ----
   function fit(rootEl) {
+    if (rootEl && !rootEl.nodeType) { for (var q = 0; q < rootEl.length; q++) fit(rootEl[q]); return; } // B-2983: only the redrawn cards
     var scope = rootEl || document;
     // chips: at most two lines; the rest become "+N" (a button >= 44 px that opens Why)
     var rows = scope.querySelectorAll(".bl-chips");
@@ -280,12 +284,14 @@
       var kids = Array.prototype.slice.call(row.querySelectorAll(".bl-chip"));
       kids.forEach(function (k) { k.hidden = false; });
       if (!kids.length || !row.getClientRects().length) continue;
+      // B-2985: a line = the same middle, not the same top (the Prep Center box on line one is taller than a chip). The box counts as line one, it is never folded.
+      var mid = function (k) { return Math.round(k.offsetTop + k.offsetHeight / 2); };
       var tops = [];
-      kids.forEach(function (k) { var t = k.offsetTop; if (tops.indexOf(t) < 0) tops.push(t); });
+      [].concat(row.querySelector(".bl-pc-cell") || [], kids).forEach(function (k) { var t = mid(k); if (!tops.some(function (x) { return Math.abs(x - t) <= 4; })) tops.push(t); });
       tops.sort(function (a, b) { return a - b; });
       if (tops.length <= 2) continue;
-      var limit = tops[1];
-      var hidden = kids.filter(function (k) { return k.offsetTop > limit; });
+      var limit = tops[1] + 4;
+      var hidden = kids.filter(function (k) { return mid(k) > limit; });
       hidden.forEach(function (k) { k.hidden = true; });
       var more = el("button", "bl-more-chip");
       more.type = "button";
@@ -302,7 +308,7 @@
       row.appendChild(more);
       // the "+N" button itself may start a third line: take one more chip off
       var guard = 0;
-      while (more.offsetTop > limit && guard++ < 6) {
+      while (mid(more) > limit && guard++ < 6) {
         var vis = kids.filter(function (k) { return !k.hidden; });
         if (!vis.length) break;
         vis[vis.length - 1].hidden = true;

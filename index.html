@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.336">
+<html lang="en" data-build="v2.0.337">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -291,7 +291,7 @@
       <button id="pushBtn" class="primary-btn">Turn on notifications</button>
     </div>
 
-    <div id="progress" class="progress" hidden>
+    <div id="progress" data-sl-unit class="progress" hidden>
       <span class="spinner" aria-hidden="true"></span>
       <span id="progressText">Working...</span>
     </div>
@@ -481,7 +481,7 @@
 
       <div id="buylistPane" hidden>
         <div id="buyTabsHostBuylist"></div><!-- B-2359 (v2.0.205): remote/buy-tabs-view.js -->
-        <div id="blGoalHost" hidden></div><!-- B-2859 (V2 Stage 2): the goal card, drawn by remote/buylist-goal-view.js (V2 only; empty and hidden otherwise) -->
+        <div id="blGoalHost" data-sl-unit hidden></div><!-- B-2859 (V2 Stage 2): the goal card, drawn by remote/buylist-goal-view.js (V2 only; empty and hidden otherwise) -->
         <div class="controls">
           <!-- B-2359 (v2.0.205): Generate is the tab bar's "1" (remote/buy-tabs-view.js) - the one place. -->
           <button id="approveAllBtn" class="secondary-btn">Approve Adjusted</button>
@@ -489,9 +489,9 @@
         <p id="blMatchLine" class="muted small" hidden></p>
 
         <!-- B-2360 (v2.0.205): "Add an ASIN" is the tab bar's one + Add ASIN now (remote/buy-tabs-view.js; buylist or live queue by state). -->
-        <p id="buylistMeta" class="muted"></p>
+        <p id="buylistMeta" data-sl-unit class="muted"></p>
         <!-- P-43 (2026-09-09): "I need to know how much $ approved we have" -->
-        <p id="buylistApproved" class="approved-total"></p>
+        <p id="buylistApproved" data-sl-unit class="approved-total"></p>
         <!-- P-47 (2026-09-09): "a horizontal version of what's on the desktop"
              (the buylist's approved-spend tube). JS sets the fill width. -->
         <div id="buylistApprovedBar" class="approved-progress" hidden>
@@ -840,7 +840,7 @@
       </div>
     </div>
 
-    <div id="toast" class="toast" hidden></div>
+    <div id="toast" data-sl-unit class="toast" hidden></div>
 
     <!-- iOS: web push does nothing at all in Safari until the app is on
          the home screen, and a missed prompt means a run sits paused. -->
@@ -933,6 +933,8 @@
   <script src="push-subs-lib.js"></script><!-- B-2924: GENERATED from lib/push-subs.js (test/_push-subs-bundle.mjs); before app.js, which saves the phone's subscription tagged -->
   <script src="menu-kinds.js"></script><!-- B-2280b: group a sheet's moves by kind (before app.js) -->
   <script src="pipeline-v2-view.js"></script><!-- B-2958 (V2 Stage 2): the Pipeline tiles, Needs you tile and Arriving today bars (V2 only) - before app.js -->
+  <script src="pane-flag.js"></script><!-- B-2983: <body data-pane-on> -->
+  <script src="buylist-patch.js"></script><!-- B-2983 = lib/buylist-patch.js (byte copy): only the tapped Buy list card is redrawn -->
   <script src="app.js"></script>
   <!-- B-1233 (v2.0.73): the sidebar navigation (after app.js, which wires each tab button). -->
   <script src="pages-view.js"></script><!-- B-1792 (v2.0.135): the registry the new pages hang on -->

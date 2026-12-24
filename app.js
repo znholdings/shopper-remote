@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.336";
+const APP_BUILD = "v2.0.337";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -243,7 +243,7 @@ async function sendCommand(name, payload = {}, opts = {}) {
     if (name === "resumeSaved") inFlight.get(row.id).payload = payload; // B-2838 review H: a Resume's own payload, to send again after "Yes"
     renderInFlight();
   }
-  if (name !== "buylistAction") toast("Sent"); // B-2739: Approve is already on the card (with its saving dot) - no toast on top
+  if (name !== "buylistAction" && name !== "buylistSetPrepCenter" && name !== "hazmatSet") toast("Sent"); // B-2739: Approve is already on the card (with its saving dot) - no toast on top
   // Poll straight away so the effect shows without waiting a full tick.
   setTimeout(poll, 400);
   // v4.74: the row id, so remote/parity.js can wait for the laptop's answer
@@ -389,6 +389,7 @@ async function pollCommandOutcomes() {
     if (row.status === "pending" || row.status === "running") continue;
 
     inFlight.delete(row.id);
+    readFresh(!BUYLIST_ONLY_COMMANDS.has(pending.name)); // B-2984: the next look reads the state again, whatever its stamp says
     settleWaiter(row.id, row.status);
     const label = (REMOTE_LABELS[pending.name] || pending.name);
     const fmt = OUTCOME_LABEL[row.status];
@@ -396,6 +397,7 @@ async function pollCommandOutcomes() {
       buylistOutcome(row, pending);
       if (row.status !== "done") continue;
     }
+    if (pending.name === "buylistSetPrepCenter" || pending.name === "hazmatSet") { flagOutcome(row, pending); continue; } // B-2985
     if (row.status === "done") {
       // B-1569 (v2.0.115): an approve that was saved but could not resume the
       // run says so - otherwise the phone looked like nothing happened.
@@ -554,18 +556,51 @@ function fillStartBtns(list) {
 els.runOnSelect.addEventListener("change", () => fillRunOn(lastPayload && lastPayload.startTargets));
 
 // ------------------------------------------------------------- polling
+// B-2984: the computer's row is 1.9 MB. While the Buylist is open only the parts that page shows are read (about a tenth of it), the whole row once a minute,
+// on every page change, after any other command's answer and when the run's state or a question changed. A row that has not been written since the last read
+// comes back empty (updated_at=neq.), so an unchanged state costs next to nothing.
+const BUYLIST_PARTS = ["buylist", "buylistGen", "day", "liveness", "run", "prompt", "activity"];
+const WHOLE_READ_MS = 60 * 1000;
+const BUYLIST_ONLY_COMMANDS = new Set(["buylistAction", "buylistSetPrepCenter", "buylistApproveAll", "hazmatSet", "recordDecision"]);
+const readState = { device: "", whole: "", any: "", wholeAt: 0, asked: 0, shown: 0 }; // the stamps of the last whole read and of the last read of any kind
+function readFresh(whole) { readState.any = readState.whole = ""; if (whole) readState.wholeAt = 0; }
+const runSig = (p) => JSON.stringify([p && p.run ? p.run.status : null, (p && p.prompt) || null]);
+async function readComputerRow() {
+  if (readState.device !== String(deviceId)) { readState.device = String(deviceId); readFresh(true); }
+  const part = currentTab === "buylist" && !!lastPayload && !!readState.wholeAt && Date.now() - readState.wholeAt < WHOLE_READ_MS;
+  const since = part ? readState.any : readState.whole;
+  const select = part ? BUYLIST_PARTS.map((k) => `${k}:payload->${k}`).join(",") : "payload";
+  const asked = Date.now(), seq = ++readState.asked;
+  const res = await sb(`device_state?device_id=eq.${encodeURIComponent(readState.device)}&select=${select},updated_at,device_name${since ? `&updated_at=neq.${encodeURIComponent(since)}` : ""}&limit=1`);
+  if (!res.ok || !Array.isArray(res.json) || readState.device !== String(deviceId)) return null;
+  if (seq < readState.shown) return null; // an older answer that came back late (by the order of asking: the stamp is the computer's own clock)
+  readState.shown = seq;
+  if (!part) readState.wholeAt = asked;
+  const row = res.json[0];
+  if (!row) return since ? { same: true, part } : null;
+  readState.any = String(row.updated_at || "");
+  if (!part) { readState.whole = readState.any; return { row, part, payload: row.payload || null }; }
+  const payload = { ...lastPayload };
+  for (const k of BUYLIST_PARTS) payload[k] = row[k] === undefined ? null : row[k];
+  if (runSig(payload) !== runSig(lastPayload)) readFresh(true); // the run moved on or asks something: everything is read at the next look
+  return { row, part, payload };
+}
+
 async function poll() {
   lastPollAt = Date.now();
   refreshPhoneRegistry().catch(() => {});
   if (!session || !deviceId) return;
-  const res = await sb(`device_state?device_id=eq.${encodeURIComponent(deviceId)}&select=payload,updated_at,device_name&limit=1`);
-  if (res.ok && Array.isArray(res.json) && res.json[0]) {
-    lastPayload = res.json[0].payload || null;
+  const got = await readComputerRow();
+  if (got && got.same) { if (lastPayload) { if (got.part) renderBuylistTab(); else renderPayload(); } }
+  else if (got) {
+    const res = { json: [got.row] };
+    lastPayload = got.payload;
     // B-2739: this row was published BEFORE the computer ran a just-tapped line - keep the tapped guess on top of it (display only).
     if (globalThis.ShopperPendingLines) globalThis.ShopperPendingLines.applyTo(lastPayload);
     deviceName = res.json[0].device_name || deviceName;
     lastUpdatedAt = res.json[0].updated_at || lastUpdatedAt;
-    renderPayload();
+    if (got.part) renderBuylistTab(); else renderPayload();
+    if (got.part && !readState.wholeAt) setTimeout(() => { poll().catch(() => {}); }, 0); // see readComputerRow: the run changed
   }
   // B-464: judged on EVERY tick, fetched or not, so a laptop that went
   // quiet cannot keep showing its last word ("Idle") forever.
@@ -822,6 +857,24 @@ function renderLiveness(live) {
     b.className = "live-banner tone-fresh";
     b.textContent = laptopFreshShort(lastUpdatedAt, Date.now());
   }
+}
+
+// B-2984: what the open Buylist page shows, drawn from a part read (the same calls as in renderPayload below; the other pages wait for the whole read).
+function renderBuylistTab() {
+  const p = lastPayload;
+  if (!p) return;
+  renderLiveness(p.liveness);
+  if (self.ShopperTopbar) self.ShopperTopbar.update(p.activity);
+  if (self.ShopperShoppyView) self.ShopperShoppyView.update(p, !!laptopStaleness(lastUpdatedAt, Date.now()));
+  els.tNeeded.textContent = money(p.day && p.day.neededToday);
+  els.tToday.textContent = money(p.day && p.day.spentToday);
+  if (self.ShopperBuyTabs) self.ShopperBuyTabs.render(p);
+  maybePlaySounds(p);
+  renderBuylistGen(p.buylistGen);
+  if (!isBeingEdited(els.buylistItems)) renderBuylist(p.buylist);
+  if (self.ShopperClaudeLearnView) self.ShopperClaudeLearnView.render(p.buylist);
+  if (self.ShopperTargetPlansView) self.ShopperTargetPlansView.render(p.buylist);
+  renderInFlight();
 }
 
 function renderPayload() {
@@ -1566,6 +1619,7 @@ function unpaintLine(e) {
     delete item.pendingLocal;
     if (!isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist);
   }
+  readFresh(false);
   poll().catch(() => {});
 }
 function buylistOutcome(row, pending) {
@@ -1642,7 +1696,12 @@ async function resolveSilentTap(e) {
 }
 function sweepPendingLines() {
   const PL = globalThis.ShopperPendingLines;
-  if (!PL || !PL.size()) return;
+  if (!PL) return;
+  for (const e of PL.flagSweep(Date.now())) {
+    untickFlag(e);
+    if (e.doneAt) toast(`Didn't take on the computer: ${BL_FLAG[e.field].name} on ${blShort(e.title, e.asin)}. Tap it again.`, true); // unanswered = the "no response" toast already said it
+  }
+  if (!PL.size()) return;
   for (const ev of PL.sweep(Date.now())) {
     const e = ev.entry;
     if (ev.kind === "silent") { resolveSilentTap(e); continue; }
@@ -1678,7 +1737,7 @@ async function buylistAction(asin, action, extra = {}) {
         entry = PL.add(asin, { action, decision: guessed ? item.decision : undefined, conditional: item.conditional, qty: action === "conditional" ? extra.qty : undefined, at: Date.now(), before, title });
         if (!guessed) delete item.pendingLocal;
       }
-      if (!isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist);
+      pressPaint(item);
     }
   }
   const target = commandTarget("buylistAction", { asin, action, ...extra });
@@ -1699,27 +1758,39 @@ async function buylistAction(asin, action, extra = {}) {
 // own command - SHOPPER_BUYLIST_SET_PREP_CENTER is a dedicated message,
 // not a SHOPPER_BUYLIST_ACTION case (see remote-protocol.js's comment on
 // why: it doesn't touch budget allocation, just where the line ships).
-function buylistSetPrepCenter(asin, prepCenter) {
-  if (lastPayload && lastPayload.buylist && Array.isArray(lastPayload.buylist.items)) {
-    const item = lastPayload.buylist.items.find((x) => x.asin === asin);
-    if (item) {
-      item.prepCenter = prepCenter;
-      if (!isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist);
-    }
-  }
-  sendCommand("buylistSetPrepCenter", { asin, prepCenter });
+// B-2985: the tick stays as tapped until the computer's own state agrees (remote/pending-lines.js), the way Approve does.
+const BL_FLAG = { prepCenter: { cmd: "buylistSetPrepCenter", key: "prepCenter", name: "Prep Center" }, hazmat: { cmd: "hazmatSet", key: "on", name: "Hazmat" } };
+const blFlagItem = (asin) => ((lastPayload && lastPayload.buylist && lastPayload.buylist.items) || []).find((x) => x.asin === asin) || null;
+function untickFlag(e) {
+  const item = blFlagItem(e.asin);
+  if (item) item[e.field] = e.before;
+  const box = els.buylistItems.querySelector(`.line[data-asin="${CSS.escape(e.asin)}"] ${e.field === "hazmat" ? ".bl-sheet-moves .pc-toggle" : ".bl-pc-toggle"} input`);
+  if (box) { box.checked = !!e.before; box.parentElement.classList.toggle("is-on", box.checked); } // the browser ticked it itself: nothing else may differ for a redraw
+  redrawBuylistSoon();
+  readFresh(false);
 }
-
-// B-2435: hazmat on / off - same optimistic-then-confirm pattern as Prep Center (the next push brings the list's own answer).
-function buylistSetHazmat(asin, on) {
-  if (lastPayload && lastPayload.buylist && Array.isArray(lastPayload.buylist.items)) {
-    const item = lastPayload.buylist.items.find((x) => x.asin === asin);
-    if (item) {
-      item.hazmat = on;
-      if (!isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist);
-    }
-  }
-  sendCommand("hazmatSet", { asin, on });
+async function buylistSetFlag(asin, field, value) {
+  const PL = globalThis.ShopperPendingLines, F = BL_FLAG[field], item = blFlagItem(asin);
+  const e = PL ? PL.flag(asin, field, { value, before: item ? item[field] : !value, title: item && item.title, at: Date.now() }) : null;
+  if (item) { item[field] = value; redrawBuylistSoon(); }
+  const payload = { asin, [F.key]: value };
+  const target = commandTarget(F.cmd, payload);
+  const id = await sendCommand(F.cmd, payload);
+  if (!e) return;
+  if (!id) { if (PL.flagDrop(e)) untickFlag(e); return; } // sendCommand said why
+  PL.flagBind(e, id, target);
+  const f = inFlight.get(id);
+  if (f) f.line = { asin, action: field, title: item ? item.title : "" };
+}
+const buylistSetPrepCenter = (asin, on) => buylistSetFlag(asin, "prepCenter", on);
+const buylistSetHazmat = (asin, on) => buylistSetFlag(asin, "hazmat", on); // B-2435
+function flagOutcome(row, pending) {
+  const PL = globalThis.ShopperPendingLines;
+  const e = PL ? PL.flagSettle(row.id, row.status, { now: Date.now(), deviceId }) : null;
+  if (row.status === "done") return;
+  if (e) untickFlag(e);
+  const L = pending.line || {};
+  toast(`Didn't take: ${(BL_FLAG[L.action] || { name: "the tick" }).name} on ${blShort(L.title, L.asin)} - ${String(row.reason || "no reason given").slice(0, 200)}`, true);
 }
 
 // ⚠ The prompt renderer relays an answer. It never picks one, never
@@ -1983,10 +2054,11 @@ function renderBuylist(bl) {
   // the Approved line and its bar above the list change, so their own height change is put back too.
   const keepPlace = window.ShopperKeepPlace ? window.ShopperKeepPlace.capture(els.buylistItems, ".line[data-asin]", "asin") : null;
 
-  els.buylistMeta.textContent =
+  const metaText =
     `${bl.itemCount} line(s)${bl.truncated ? ` (showing first ${(bl.items || []).length})` : ""}` +
     `${bl.generatedAt ? ` · generated ${centralText(bl.generatedAt)}` : ""}` +
     `${bl.excludedCount ? ` · ${bl.excludedCount} other ASIN${bl.excludedCount === 1 ? "" : "s"} left out` : ""}`;
+  if (els.buylistMeta.textContent !== metaText) els.buylistMeta.textContent = metaText;
 
   // P-43: "I need to know how much $ approved we have when I approve a buy
   // but we've lost that whole part of the desktop UI." Same math as the
@@ -2023,88 +2095,98 @@ function renderBuylist(bl) {
   }
 
   const blCard = blV2() ? self.ShopperBlCard : null; // B-2859 (V2 Stage 2): the V2 card parts; null = today's card
-  if (blCard) { blCard.setContext({ sbPeriods: bl.sbPeriods }); blCard.snapshot(els.buylistItems); } // the bars keep their placement across this redraw
-  els.buylistItems.innerHTML = "";
-
+  if (blCard) blCard.setContext({ sbPeriods: bl.sbPeriods });
+  // B-2983: only what changed is drawn again (remote/buylist-patch.js). A card is rebuilt when its own line changed, or when something every card reads did
+  // (the V2 switch, the Sellerboard dates, the scorecard, the complaint verdicts); every other card keeps its node, its open parts and a half-typed number.
+  const patch = self.ShopperBuylistPatch;
+  const shared = JSON.stringify([!!blCard, bl.sbPeriods || null, lastScorecardAt, lastTroubleAt]);
+  const snap = blCard ? { before: (nodes) => blCard.snapshot(nodes) } : null; // the bars keep their placement across a redraw
+  const made = [];
+  const cardPlan = (i) => ({ key: `line:${i.asin || JSON.stringify(i)}`, sig: shared + JSON.stringify(i), make: () => { const c = buylistCard(i); c.setAttribute("data-sl-unit", ""); return c; } });
+  const headPlan = (html, text) => ({
+    key: "head", sig: `${!!blCard}|${html || text}`,
+    make: () => {
+      const head = document.createElement("h2");
+      head.className = "section-head bl-section-head";
+      if (html) head.innerHTML = html; else head.textContent = text;
+      if (blCard) head.setAttribute("data-v2-figure", ""); // B-2859 A4: a heading with a live count and money takes the body face whole
+      head.setAttribute("data-sl-unit", "");
+      return head;
+    },
+  });
   // P-41: "I want confirmed, contingency, and old meat divided up into
   // sections like the desktop." Grouped in the desktop's own fixed order
   // (SECTION_META), each with a line count and $ total.
+  const sections = [];
   for (const sec of BUYLIST_SECTIONS) {
     const items = (bl.items || []).filter((i) => (sec.key === "list" ? i.section !== "offbeat" : i.section === sec.key));
     if (!items.length) continue;
     const counted = sec.key === "list" ? items.filter((i) => !i.pastGoal) : items; // the header counts the adjusted list itself
     const total = counted.reduce((sum, i) => sum + lineCostPhone(i), 0);
-    // P-48: "a bold yellow line around each section... to make it more
-    // obvious." One wrapper per section so the border can go around the
-    // whole group, not just the heading.
-    const sectionWrap = document.createElement("div");
-    sectionWrap.className = "bl-section";
-    const head = document.createElement("h2");
-    head.className = "section-head bl-section-head";
-    head.innerHTML =
-      `${escapeHtml(sec.title)} <span class="count">${counted.length} line${counted.length === 1 ? "" : "s"} · ${blCard ? blMoney(total) : money(total)}</span>`;
-    if (blCard) head.setAttribute("data-v2-figure", ""); // B-2859 A4: a heading with a live count and money takes the body face whole
-    sectionWrap.appendChild(head);
-
-    // P-45: Claude's plain-English read on the Old Meat pool - shown on
-    // the desktop (buylist.js's renderOldMeatAssessment()), never sent to
-    // the phone before. Only ever set alongside the Old Meat section.
-    if (sec.key === "offbeat" && bl.poolAssessment) {
-      const box = document.createElement("div");
-      box.className = "old-meat-box";
-      // B-2085 (v2.0.161): first sentence + "more"; the open state is the shared fold buylist:oldMeatNote.
-      const mm = /^(.*?[.!?])\s+([\s\S]+)$/.exec(bl.poolAssessment);
-      const lead = document.createElement("span"); lead.textContent = "🥩 Old Meat pool: " + (mm ? mm[1] : bl.poolAssessment);
-      if (mm && self.ShopperWhy) {
-        const rest = document.createElement("div"); rest.textContent = mm[2];
-        box.append(lead, rest); // wrap MOVES its nodes, so both must be in the box first
-        const w = self.ShopperWhy.wrap([rest], { label: "more", headline: lead, id: "bl-oldmeat" });
-        if (w) {
-          w.open(!!(self.ShopperFold && self.ShopperFold.get("buylist:oldMeatNote", false)));
-          w.button.addEventListener("click", () => { if (self.ShopperFold) self.ShopperFold.set("buylist:oldMeatNote", w.isOpen()); });
-          omWhy = w;
-          if (!omFoldWired && self.ShopperFold && typeof self.ShopperFold.onChange === "function") { omFoldWired = true; self.ShopperFold.onChange(() => { if (omWhy && omWhy.root.isConnected) omWhy.open(!!self.ShopperFold.get("buylist:oldMeatNote", false)); }); }
-        }
-      } else box.append(lead, mm ? " " + mm[2] : "");
-      sectionWrap.appendChild(box);
-    }
-
+    const kids = [headPlan(`${escapeHtml(sec.title)} <span class="count">${counted.length} line${counted.length === 1 ? "" : "s"} \u00b7 ${blCard ? blMoney(total) : money(total)}</span>`)];
+    // P-45: Claude's plain-English read on the Old Meat pool - shown on the desktop (buylist.js's renderOldMeatAssessment()). Only ever set alongside the Old Meat section.
+    if (sec.key === "offbeat" && bl.poolAssessment) kids.push({ key: "oldMeat", sig: bl.poolAssessment, make: () => oldMeatBox(bl.poolAssessment) });
     let dividerDone = sec.key !== "list";
     for (const i of items) {
       if (!dividerDone && i.pastGoal) {
-        const divider = document.createElement("div");
-        divider.className = "list-divider";
         const mult = Number(bl.adjustedMultiple) > 0 ? Number(bl.adjustedMultiple) : 3;
-        divider.textContent = `Past ${mult}\u00d7 goal from here - every other line, best rank first, at adjusted 0. Nothing below is bought unless you approve it. Rank 0 lines sit at the bottom.`;
-        sectionWrap.appendChild(divider);
+        const words = `Past ${mult}\u00d7 goal from here - every other line, best rank first, at adjusted 0. Nothing below is bought unless you approve it. Rank 0 lines sit at the bottom.`;
+        kids.push({ key: "divider", sig: words, make: () => { const d = document.createElement("div"); d.className = "list-divider"; d.textContent = words; return d; } });
         dividerDone = true;
       }
-      sectionWrap.appendChild(buylistCard(i));
+      kids.push(cardPlan(i));
     }
-    els.buylistItems.appendChild(sectionWrap);
+    sections.push({ key: sec.key, kids });
   }
-
-  // A grouped view must never silently DROP a line. shapeBuylistItem()
-  // always sets one of the three keys above, so this should stay empty -
+  // A grouped view must never silently DROP a line. shapeBuylistItem() always sets one of the three keys above, so this should stay empty -
   // it exists so a future section value doesn't just vanish from the UI.
   // B-1770: the list section draws every non-Old-Meat line whatever its stored section word, so a list saved by an older version is already drawn above.
   const grouped = { has: (section) => section === "offbeat" || BUYLIST_SECTIONS.some((s) => s.key === "list") };
   const ungrouped = (bl.items || []).filter((i) => !grouped.has(i.section));
-  if (ungrouped.length) {
-    const sectionWrap = document.createElement("div");
-    sectionWrap.className = "bl-section";
-    const head = document.createElement("h2");
-    head.className = "section-head bl-section-head";
-    head.textContent = `Other (${ungrouped.length})`;
-    if (blCard) head.setAttribute("data-v2-figure", ""); // B-2859 A4
-    sectionWrap.appendChild(head);
-    for (const i of ungrouped) sectionWrap.appendChild(buylistCard(i));
-    els.buylistItems.appendChild(sectionWrap);
+  if (ungrouped.length) sections.push({ key: "other", kids: [headPlan("", `Other (${ungrouped.length})`), ...ungrouped.map(cardPlan)] });
+  // P-48: "a bold yellow line around each section... to make it more obvious." One wrapper per section so the border can go around the whole group, not just the heading.
+  const wraps = new Map([...els.buylistItems.querySelectorAll(":scope > .bl-section")].map((w) => [w.dataset.section, w]));
+  const top = patch.apply(els.buylistItems, sections.map((s) => ({ key: s.key, sig: "", make: () => { const w = document.createElement("div"); w.className = "bl-section"; w.dataset.section = s.key; wraps.set(s.key, w); return w; } })), snap);
+  for (const s of sections) made.push(...patch.apply(wraps.get(s.key), s.kids, snap).made);
+  if (blCard) { // B-2859: chips to two lines, Approve never clipped
+    blCard.endSnapshot();
+    if (top.first) blCard.fit(els.buylistItems); else blCard.fit(made.filter((n) => n.dataset.asin));
+    blCard.watch(els.buylistItems);
   }
-  if (blCard) { blCard.endSnapshot(); blCard.fit(els.buylistItems); blCard.watch(els.buylistItems); } // B-2859: chips to two lines, Approve never clipped
-  if (self.ShopperStarlight && blV2()) self.ShopperStarlight.scan(els.buylistItems); // B-2859 A4: the tagged labels take the body face
+  if (self.ShopperStarlight && blV2() && top.first) self.ShopperStarlight.scan(els.buylistItems); // B-2859 A4: the tagged labels take the body face (a single redrawn card is judged by the helper itself: data-sl-unit)
   if (self.ShopperHelperSend && self.ShopperHelperSend.paintBuylistStars) self.ShopperHelperSend.paintBuylistStars(); // B-2957
   if (keepPlace) window.ShopperKeepPlace.restore(keepPlace, { focus: false }); // B-2407
+}
+// B-2085 (v2.0.161): first sentence + "more"; the open state is the shared fold buylist:oldMeatNote.
+function oldMeatBox(text) {
+  const box = document.createElement("div");
+  box.className = "old-meat-box";
+  const mm = /^(.*?[.!?])\s+([\s\S]+)$/.exec(text);
+  const lead = document.createElement("span"); lead.textContent = "🥩 Old Meat pool: " + (mm ? mm[1] : text);
+  if (mm && self.ShopperWhy) {
+    const rest = document.createElement("div"); rest.textContent = mm[2];
+    box.append(lead, rest); // wrap MOVES its nodes, so both must be in the box first
+    const w = self.ShopperWhy.wrap([rest], { label: "more", headline: lead, id: "bl-oldmeat" });
+    if (w) {
+      w.open(!!(self.ShopperFold && self.ShopperFold.get("buylist:oldMeatNote", false)));
+      w.button.addEventListener("click", () => { if (self.ShopperFold) self.ShopperFold.set("buylist:oldMeatNote", w.isOpen()); });
+      omWhy = w;
+      if (!omFoldWired && self.ShopperFold && typeof self.ShopperFold.onChange === "function") { omFoldWired = true; self.ShopperFold.onChange(() => { if (omWhy && omWhy.root.isConnected) omWhy.open(!!self.ShopperFold.get("buylist:oldMeatNote", false)); }); }
+    }
+  } else box.append(lead, mm ? " " + mm[2] : "");
+  return box;
+}
+// B-2983: a press shows at once - the card's colour, its button word and the "saving" dot (about 10 ms); the whole card follows after the next frame.
+const redrawBuylistSoon = self.ShopperBuylistPatch.later(() => { if (lastPayload && lastPayload.buylist && !isBeingEdited(els.buylistItems)) renderBuylist(lastPayload.buylist); });
+function pressPaint(item) {
+  const card = els.buylistItems.querySelector(`.line[data-asin="${CSS.escape(String(item.asin || ""))}"]`);
+  if (card) {
+    for (const c of [...card.classList]) if (/^bl-(approved|undecided|blocked|pushed)$/.test(c)) card.classList.remove(c);
+    card.classList.add(`bl-${item.decision || "undecided"}`);
+    const b = card.querySelector(".bl-approve-btn");
+    if (b) b.textContent = item.decision === "approved" ? "Unapprove" : "Approve";
+  }
+  redrawBuylistSoon();
 }
 // B-2859: what the goal card draws, from the latest payload. approved = the approved lines + today's Target plans (the Approved line's own number).
 function blGoalArgs(bl, approvedTotal, neededToday, hasTarget, tpToday) {
@@ -2193,8 +2275,6 @@ function buylistCard(i) {
   const statusText = [i.pastGoal ? "past 3\u00d7 goal" : i.section === "offbeat" ? "Old Meat" : "", (i.decision === "approved" ? "" : decisionSuffix(i)).replace(/^ \u00b7 /, "")].filter(Boolean).join(" \u00b7 ");
   headText.innerHTML =
     `<div class="l-top"><span class="l-asin">${escapeHtml(i.asin)}</span>` +
-    // P-40: "there's no indication if something is prep center or not."
-    `${i.prepCenter ? `<span class="pc-badge">Prep Center</span>` : ""}` +
     `${statusText ? `<span class="l-status">${statusText}</span>` : ""}${okBadge}</div>` +
     `<div class="l-title">${escapeHtml(i.title)}</div>` +
     `${i.vacChip ? `<div class="l-meta vac-chip">${escapeHtml(i.vacChip)}</div>` : ""}` + // B-2179: Walmart vacation mode chip
@@ -2205,6 +2285,24 @@ function buylistCard(i) {
     const chips = self.ShopperBlCard.chipsRow(i);
     const t = headText.querySelector(".l-title");
     if (chips && t) t.after(chips);
+  }
+  { // B-2985 (Zach 12/23): the Prep Center box is on the card, first in the chips row, on every line (it was in the More sheet, with a badge up here)
+    let chips = headText.querySelector(".bl-chips");
+    if (!chips) { chips = document.createElement("div"); chips.className = "bl-chips"; headText.querySelector(".l-title").after(chips); }
+    const cell = document.createElement("span");
+    cell.className = "bl-pc-cell";
+    if (chips.getAttribute("role") === "list") cell.setAttribute("role", "listitem");
+    const pcLabel = document.createElement("label");
+    pcLabel.className = `pc-toggle bl-pc-toggle${i.prepCenter ? " is-on" : ""}`;
+    pcLabel.title = "Ship this item to the Prep Center warehouse instead of Home.";
+    const pcCheckbox = document.createElement("input");
+    pcCheckbox.type = "checkbox";
+    pcCheckbox.checked = !!i.prepCenter;
+    // blur: a box that keeps the cursor counts as being edited (isBeingEdited) and would hold back every redraw of the list
+    pcCheckbox.addEventListener("change", () => { pcCheckbox.blur(); pcLabel.classList.toggle("is-on", pcCheckbox.checked); buylistSetPrepCenter(i.asin, pcCheckbox.checked); });
+    pcLabel.append(pcCheckbox, document.createTextNode("Prep Center"));
+    cell.appendChild(pcLabel);
+    chips.prepend(cell);
   }
   { // B-2701: the small Top / Bottom #n pill sits INLINE in the top line, before the status / Approved badge (display only - no buy list logic reads it)
     const sb = self.ShopperAsinScorecardView ? self.ShopperAsinScorecardView.badge(i.asin, scorecardOf()) : null;
@@ -2344,19 +2442,6 @@ function buylistCard(i) {
   moves.appendChild(sheetMove("Push", "push")); moves.lastChild.dataset.menuKind = "action";
   moves.appendChild(sheetMove("Block", "block")); moves.lastChild.dataset.menuKind = "danger"; moves.lastChild.classList.add("danger-btn"); // B-2280b: Block is last, behind a divider, red (no confirm today - none added)
 
-  // P-49: the write half of the Prep Center badge above - mirrors the
-  // desktop's own .prep-center-toggle checkbox (buylist.js), same
-  // optimistic-then-confirm pattern every other action here uses.
-  const pcLabel = document.createElement("label");
-  pcLabel.className = "pc-toggle";
-  pcLabel.title = "Ship this item to the Prep Center warehouse instead of Home.";
-  const pcCheckbox = document.createElement("input");
-  pcCheckbox.type = "checkbox";
-  pcCheckbox.checked = !!i.prepCenter;
-  pcCheckbox.addEventListener("change", () => buylistSetPrepCenter(i.asin, pcCheckbox.checked));
-  pcLabel.append(pcCheckbox, document.createTextNode("Prep Center"));
-  pcLabel.dataset.menuKind = "setting";
-  moves.appendChild(pcLabel);
   // B-2435: the hand toggle for the hazmat ring + the prep-center note (same list as the desktop's row menu).
   const hzLabel = document.createElement("label");
   hzLabel.className = "pc-toggle";
@@ -2364,11 +2449,11 @@ function buylistCard(i) {
   const hzCheckbox = document.createElement("input");
   hzCheckbox.type = "checkbox";
   hzCheckbox.checked = !!i.hazmat;
-  hzCheckbox.addEventListener("change", () => buylistSetHazmat(i.asin, hzCheckbox.checked));
+  hzCheckbox.addEventListener("change", () => { hzCheckbox.blur(); buylistSetHazmat(i.asin, hzCheckbox.checked); });
   hzLabel.append(hzCheckbox, document.createTextNode("Hazmat"));
   hzLabel.dataset.menuKind = "setting";
   moves.appendChild(hzLabel);
-  if (window.ShopperMenuKinds) window.ShopperMenuKinds.group(moves); // B-2280b: Prep Center | Promote, Push | Block
+  if (window.ShopperMenuKinds) window.ShopperMenuKinds.group(moves); // B-2280b: Hazmat | Promote, Push | Block
   sheetBox.append(moves, more); if (ownEl) sheetBox.append(ownEl); // B-2072: the Owned formula under More
   if (V2) { const dl = document.createElement("div"); dl.className = "bl-pct-detail bl-pct-sheet"; dl.appendChild(self.ShopperBlCard.pctLines(i, "all")); sheetBox.append(dl); } // B-2859 A3: all six, always open
   if (i.v3Note) { const vn = document.createElement("div"); vn.className = "bl-owned muted"; vn.textContent = i.v3Note; sheetBox.append(vn); } // v2.0.172 B-2167/B-2168: why v3 shows this number
@@ -3108,6 +3193,7 @@ function switchTab(which) {
   if (self.ShopperPhoneNavList) self.ShopperPhoneNavList.setActive(which);
   // B-2285 items 1 + 4: a real page change opens at the top (so the header and its menu button stay on screen); the header follows the page at once.
   if (currentTab !== was && which !== "bank") scrollAppTop();
+  if (currentTab !== was && was === "buylist" && session && deviceId && lastPayload) { readFresh(true); poll().catch(() => {}); } // B-2984: the other pages were last read up to a minute ago
   renderLiveness(lastPayload && lastPayload.liveness);
 }
 

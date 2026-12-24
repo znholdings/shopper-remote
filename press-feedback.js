@@ -235,6 +235,7 @@
       if (typeof opts.onDone === "function") { try { opts.onDone(res, row); } catch (e) { /* the press is saved either way */ } }
       if (drop && row) {
         if (row.classList) row.classList.add("press-done");
+        for (var box = button.parentNode; box && box !== row && box.classList; box = box.parentNode) box.classList.add("press-done-path"); // the boxes holding the Done button
         var counts = opts.counts || [];
         var countIds = [];
         for (var i = 0; i < counts.length; i++) {

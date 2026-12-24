@@ -70,12 +70,15 @@
       var s = storeOf(payload);
       var old = doc.getElementById("atrBar");
       var reds = s ? Object.keys(s.byAsin).filter(function (a) { return s.byAsin[a].level === "red"; }) : [];
+      var words = !s ? "Complaint check: not read yet" : reds.length ? reds.length + " listing" + (reds.length === 1 ? "" : "s") + " with a complaint problem" : "No listing with a complaint problem";
+      if (old && old.dataset.words === words + (typeof send === "function" ? "+" : "")) return old; // B-2983: nothing new to say
       var el = doc.createElement("div");
       el.id = "atrBar";
+      el.dataset.words = words + (typeof send === "function" ? "+" : "");
       el.className = reds.length ? "atr-bar atr-bar-red" : "atr-bar";
       var t = doc.createElement("span");
       t.className = "atr-bar-text";
-      t.textContent = !s ? "Complaint check: not read yet" : reds.length ? reds.length + " listing" + (reds.length === 1 ? "" : "s") + " with a complaint problem" : "No listing with a complaint problem";
+      t.textContent = words;
       el.appendChild(t);
       if (typeof send === "function") {
         var b = doc.createElement("button");

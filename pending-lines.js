@@ -10,7 +10,7 @@
 // grace window (see sweep).
 (function (root) {
   "use strict";
-  const DONE_GRACE_MS = 20 * 1000; // a command that says "done" while the state still disagrees: say so after this long
+  const DONE_GRACE_MS = 60 * 1000; // a command that says "done" while the state still disagrees: say so after this long (B-2984: "done" no longer waits for the upload)
   const SILENT_MS = 60 * 1000; // no answer at all after this long: the computer did not answer
   const entries = new Map(); // asin -> entry
   const seen = new WeakSet(); // payload items whose real values were already noted by applyTo
@@ -58,6 +58,7 @@
     const items = payload && payload.buylist && Array.isArray(payload.buylist.items) ? payload.buylist.items : null;
     if (!items) return 0;
     let n = 0;
+    applyFlags(items);
     for (const [asin, e] of [...entries.entries()]) {
       if (!overlays(e)) continue;
       const item = items.find((x) => x && x.asin === asin);
@@ -133,10 +134,47 @@
     return out;
   }
 
+  // B-2985: a tick (Prep Center, Hazmat) on its way to the computer. Kept apart from the entries above: a line can have an approve AND a tick under way.
+  const flags = new Map(); // "field|asin" -> { asin, field, value, before, title, cmdId, target, at, doneAt }
+  const FLAG_GRACE_MS = 90 * 1000; // "done" can come back while two uploads of the state (each up to a minute) are still ahead
+  const FLAG_SILENT_MS = 5 * 60 * 1000; // the same 5 minutes after which the app stops waiting for any command
+  function flag(asin, field, o) {
+    const key = field + "|" + asin, prev = flags.get(key) || null;
+    const e = { asin: String(asin), field: field, value: !!o.value, before: prev ? prev.before : !!o.before, title: String(o.title || ""), cmdId: null, target: "", at: Number(o.at) || 0, doneAt: 0, replaced: !!prev, agrees: false };
+    flags.set(key, e);
+    return e;
+  }
+  function flagBind(e, cmdId, target) { e.cmdId = cmdId == null ? null : String(cmdId); e.target = target == null ? "" : String(target); }
+  function flagDrop(e) { const key = e.field + "|" + e.asin; if (flags.get(key) !== e) return false; flags.delete(key); return true; } // false = a newer tick took its place
+  function applyFlags(items) {
+    for (const e of [...flags.values()]) {
+      const item = items.find((x) => x && x.asin === e.asin);
+      if (!item) { if (e.doneAt) flagDrop(e); continue; }
+      if (!seen.has(item)) e.agrees = !!item[e.field] === e.value;
+      // a tick that replaced another one (on, then off) may agree with a state from before both: it stays on top for the whole grace time
+      if (e.doneAt && !e.replaced && e.agrees) { flagDrop(e); continue; }
+      item[e.field] = e.value;
+    }
+  }
+  // -> null (not ours, or replaced by a newer tick) or the entry; a refused one is taken out, the caller puts the box back
+  function flagSettle(cmdId, status, ctx) {
+    const c = ctx || {};
+    const e = [...flags.values()].find((x) => x.cmdId != null && x.cmdId === String(cmdId));
+    if (!e) return null;
+    if (status === "done") { e.doneAt = Number(c.now) || 1; if (e.target && c.deviceId && e.target !== String(c.deviceId)) flagDrop(e); }
+    else flagDrop(e);
+    return e;
+  }
+  function flagSweep(now) { // the ticks that ran out of road, taken out
+    const out = [];
+    for (const e of [...flags.values()]) if (e.doneAt ? now - e.doneAt >= FLAG_GRACE_MS : now - e.at >= FLAG_SILENT_MS) { flagDrop(e); if (!e.doneAt || !e.agrees) out.push(e); }
+    return out;
+  }
+
   function clear(asin) { const e = entries.get(String(asin)); entries.delete(String(asin)); return e || null; }
   function get(asin) { return entries.get(String(asin)) || null; }
   function size() { return entries.size; }
-  function reset() { entries.clear(); }
+  function reset() { entries.clear(); flags.clear(); }
 
-  root.ShopperPendingLines = Object.freeze({ add, bind, applyTo, settle, confirm, sweep, clear, get, size, reset, DONE_GRACE_MS, SILENT_MS });
+  root.ShopperPendingLines = Object.freeze({ add, bind, applyTo, settle, confirm, sweep, clear, get, size, reset, flag, flagBind, flagDrop, flagSettle, flagSweep, DONE_GRACE_MS, SILENT_MS });
 })(typeof globalThis !== "undefined" ? globalThis : this);

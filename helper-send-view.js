@@ -103,13 +103,16 @@
     if (!box) return;
     var s = sug();
     var line = $("blHelperShort");
-    if (!line) { line = el("p", "muted small"); line.id = "blHelperShort"; box.parentNode.insertBefore(line, box); }
-    line.textContent = (s && s.shortText) || "";
-    line.hidden = !line.textContent;
+    if (!line) { line = el("p", "muted small"); line.id = "blHelperShort"; line.setAttribute("data-sl-unit", ""); box.parentNode.insertBefore(line, box); }
+    var short = (s && s.shortText) || ""; // B-2983: written only when it changed (a write re-judges the page's labels)
+    if (line.textContent !== short) line.textContent = short;
+    if (line.hidden !== !short) line.hidden = !short;
     Array.prototype.forEach.call(box.querySelectorAll(".line[data-asin]"), function (row) {
       var old = row.querySelector(".bl-helper-star");
-      if (old) old.parentNode.removeChild(old);
       var st = s && s.buylist && s.buylist[up(row.getAttribute("data-asin"))];
+      if (!old && !st) return;
+      if (old && st && old.getAttribute("aria-label") === st[1] && old.textContent === (st[0] ? "\u2605? " : "\u2605 ")) return;
+      if (old) old.parentNode.removeChild(old);
       var title = st && row.querySelector(".l-title");
       if (!title) return;
       var star = el("span", "bl-helper-star", st[0] ? "\u2605? " : "\u2605 ");

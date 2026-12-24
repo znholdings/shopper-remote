@@ -22,6 +22,7 @@
   var CONTROLS = "button, summary, [role=tab], [role=button], .s-btn, .s-tab, .s-pagetab, .pp-tab, .cfm-tab";
   var ROWS = STRIP + ", [role=toolbar], .s-tb-actions, .s-pagebar";
   var MARK = "s-sl-body";
+  var UNIT = "data-sl-unit"; // B-2983: a page marks a self-contained piece (one Buylist line, the goal card, the toast): a change inside it re-judges that piece only, not the whole page
   var FACE = /^\s*["']?Shopper Starlight/i;
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, TEXTAREA: 1, OPTION: 1, SELECT: 1 };
 
@@ -221,6 +222,15 @@
       });
       if (!changed) break;
     }
+    // B-2983: one redrawn line is judged alone; its label still follows the lines beside it (their labels of the same kind already in the body face)
+    if (top.hasAttribute(UNIT)) {
+      var outMemo = new Map();
+      peers.forEach(function (list, key) {
+        list.forEach(function (el) {
+          if (!fail.has(el) && peersOf(el, key, outMemo).some(function (p) { return !top.contains(p) && p.classList.contains(MARK); })) drop(el);
+        });
+      });
+    }
     fail.forEach(function (el) { el.classList.add(MARK); });
   }
 
@@ -233,18 +243,48 @@
     if (running.has(doc)) return running.get(doc);
     if (!doc.documentElement.hasAttribute("data-v2")) return null;   // the switch is off: no observer, no body attribute - the page is as before
     var win = doc.defaultView, timer = 0, stopped = false, mo = null, last = -1e9;
+    var whole = false, units = new Set(); // what the next scan has to judge: the page, or only these pieces
     function onResize() { later(); }
     function now() { return win.performance && win.performance.now ? win.performance.now() : Date.now(); }
-    function run() { timer = 0; last = now(); if (!stopped) { try { scan(doc); } catch (e) { /* a failed scan leaves the pixel face as drawn */ } } }
+    function run() {
+      timer = 0; last = now();
+      var some = whole || !units.size || units.size > 6 ? null : Array.from(units);
+      whole = false; units.clear();
+      if (stopped) return;
+      try { if (some) some.forEach(function (u) { if (u.isConnected) scan(u); }); else scan(doc); } catch (e) { /* a failed scan leaves the pixel face as drawn */ }
+    }
+    // The pieces a set of changes is inside of; false = something outside every piece changed (judge the page). A change that is no longer on the page is skipped.
+    function note(records) {
+      if (!records || !records.length) return false;
+      for (var i = 0; i < records.length; i++) {
+        var t = records[i].target, el = t.nodeType === 1 ? t : t.parentElement;
+        if (!el || !el.isConnected) continue;
+        var up = records[i].type === "attributes" ? el.parentElement : el;
+        if (up && up.closest("[hidden]")) continue; // drawn where nobody sees it (another tab, a closed sheet): judged when that opens
+        var u = el.closest("[" + UNIT + "]");
+        if (u) { units.add(u); continue; }
+        if (records[i].type !== "childList") return false;
+        var add = records[i].addedNodes, gone = records[i].removedNodes;
+        for (var j = 0; j < add.length + gone.length; j++) {
+          var n = j < add.length ? add[j] : gone[j - add.length];
+          if (n.nodeType !== 1 || !n.hasAttribute(UNIT)) return false;
+          if (n.isConnected) units.add(n);
+        }
+      }
+      return true;
+    }
     // Text ticks: at most one scan per 300 ms (a page that changes text every 100 ms still gets a scan every 300 ms, coalesced).
     // New elements: the scan runs at once in the mutation callback (50 ms apart at least), before the next frame - so a page that draws and then
     // restores a scroll spot in its next frame (the phone, B-1074) restores it on the final layout, not 30 px off.
     function later(records) {
       if (stopped) return;
+      if (!note(records)) whole = true;
+      else if (!whole && !units.size) return; // nothing on screen changed
       var drawn = false;                       // the page drew new elements (not a text tick): 50 ms is enough of a gap
       if (records && records.length) for (var i = 0; i < records.length && !drawn; i++) {
         var add = records[i].addedNodes;
         for (var j = 0; add && j < add.length; j++) if (add[j].nodeType === 1) { drawn = true; break; }
+        if (records[i].attributeName === "hidden" && !records[i].target.hidden) drawn = true; // something opened: judged before it is seen
       }
       var wait = (drawn ? 50 : 300) - (now() - last);
       if (wait <= 0) { if (timer) win.clearTimeout(timer); run(); }
@@ -268,7 +308,7 @@
     }
     var ctl = {
       settled: settled,
-      scan: run,
+      scan: function () { whole = true; run(); },
       stop: function () { stopped = true; if (timer) win.clearTimeout(timer); if (mo) mo.disconnect(); win.removeEventListener("resize", onResize); try { doc.fonts.removeEventListener("loadingdone", onResize); } catch (e) { /* no font set */ } running["delete"](doc); if (doc.body) doc.body.removeAttribute("data-starlight"); }
     };
     running.set(doc, ctl);
@@ -278,7 +318,7 @@
       mo.observe(doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-v2-figure", "data-theme", "data-v2", "hidden", "open"] }); // a menu / dialog that opens is re-judged with its fit
     }
     win.addEventListener("resize", onResize);
-    var ready = function () { gate = true; if (!stopped) run(); };
+    var ready = function () { gate = true; whole = true; if (!stopped) run(); };
     try {
       if (doc.fonts && doc.fonts.load) doc.fonts.load("16px \"Shopper Starlight\"").then(ready, ready);
       else ready();

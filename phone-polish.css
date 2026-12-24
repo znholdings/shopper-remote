@@ -51,3 +51,8 @@
 
 #cashPane .cfm-stat-spark, .cfm-stat .cfm-stat-spark { margin: 2px 0; max-width: 100%; overflow: hidden; } /* B-2717 */
 [hidden] { display: none !important; }
+
+/* 9. B-2986: an iPhone zooms the whole page (and leaves it zoomed) when a box with text under 16 px gets the cursor, so every box that takes text is 16 px in every
+   look (the #-x part outranks the pages' own sizes and retro-core.css). A quick second tap does not zoom either; pinch zoom stays. */
+:root body:not(#zoom-x) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="color"], .rc-input, .wz-input, .po-input), select, textarea:not(.wz-textarea)):not(#zoom-x):not(#zoom-y) { font-size: 16px !important; }
+html { touch-action: manipulation; }

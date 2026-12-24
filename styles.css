@@ -371,9 +371,6 @@ button { font: inherit; cursor: pointer; }
 /* P-40/P-41/P-43/P-45 (2026-09-09): mobile buylist desktop-parity pass. */
 .bl-section-head { margin-top: 16px; }
 .bl-section-head:first-of-type { margin-top: 0; }
-.pc-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
-  font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--s-yellow) 18%, transparent); color: var(--warn);
-  vertical-align: middle; }
 .approved-total { font-size: 14px; font-weight: 700; margin: 2px 0 8px; }
 .old-meat-box { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--panel); font-size: 12px; line-height: 1.5; color: var(--muted); }

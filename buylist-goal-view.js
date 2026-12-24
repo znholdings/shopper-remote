@@ -181,16 +181,16 @@
 
   function applyMode() {
     if (!host || !hero) return;
-    host.setAttribute("data-pin", mode);
+    if (host.getAttribute("data-pin") !== mode) host.setAttribute("data-pin", mode);
     hero.setAttribute("data-open", pinOpen ? "1" : "0");
     var showLine = mode === "compact" && !pinOpen && lineWanted && !!(last && last.hasList);
-    line.hidden = !showLine;
+    if (line.hidden !== !showLine) line.hidden = !showLine;
     line.setAttribute("aria-expanded", String(pinOpen));
     var h = 0;
     if (mode === "full") h = 128;
     else if (pinOpen) h = Math.round(hero.getBoundingClientRect().height) || 128;
     else if (showLine) h = 56;
-    document.documentElement.style.setProperty("--bl-pin-h", h + "px");
+    if (document.documentElement.style.getPropertyValue("--bl-pin-h") !== h + "px") document.documentElement.style.setProperty("--bl-pin-h", h + "px");
     fitLine();
   }
 
@@ -205,8 +205,11 @@
 
   function paintStats(a, m) {
     var day = a.day || {};
-    statsEl.textContent = "";
     var goalText = a.hasTarget || (Number(a.goal) > 0) ? usd(Number(a.goal)) : "-";
+    var key = JSON.stringify([goalText, day.month, day.cushion, a.monthlyGoal, m.monthPct, m.monthFill]);
+    if (key === statsKey && statsEl.firstChild) return; // B-2983: an Approve changes none of the three
+    statsKey = key;
+    statsEl.textContent = "";
     statsEl.appendChild(stat("Daily goal", figure(el("div", "s-stat-value", goalText))));
     var month = Number(day.month);
     var mExtra = null;
@@ -250,8 +253,13 @@
   }
 
   // measured pairs: when a figure does not fit its third of the row, the three stats stack as rows (label left, figure right) - never a clipped or wrapped number
+  var statsKey = "", fitKey = "";
   function fitStats() {
     if (!statsEl) return;
+    // B-2983: the same figures at the same width keep the answer (every measure here makes the browser lay the page out again)
+    var k = [statsKey, statsEl.clientWidth, document.documentElement.getAttribute("data-theme"), document.fonts ? document.fonts.status : ""].join("|");
+    if (k === fitKey && statsEl.clientWidth > 0) return;
+    fitKey = k;
     var was = statsEl.getAttribute("data-stack");
     statsEl.removeAttribute("data-stack");
     if (!(statsEl.clientWidth > 0)) return; // not laid out yet (the tab is hidden): remeasure() asks again when it shows
@@ -318,9 +326,7 @@
     paintBreakdown(a);
     lastKey = JSON.stringify([a.approved, a.goal, a.hasTarget, a.day, a.monthlyGoal, a.sections, a.cushionLabel, pill ? pill.textContent : ""]);
     syncFold(root.ShopperFold ? root.ShopperFold.get(FOLD_KEY, false) : (bdBody && !bdBody.hidden));
-    remeasure();
-    fitStats();
-    if (root.ShopperStarlight && typeof root.ShopperStarlight.scan === "function") root.ShopperStarlight.scan(host);
+    remeasure(); // fits the stats and the pill too; the labels are re-judged by the Starlight helper (the goal card is one data-sl-unit)
   }
 
   // the 2-second tick: the day numbers (cushion, month) move with the payload without the list changing
