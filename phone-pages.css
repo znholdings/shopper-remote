@@ -64,6 +64,13 @@
 .pg-rw-box { flex-basis: 100%; text-align: left; } /* B-2633: the "Why is this not a good lead?" box (source + lead Reject) */
 .pg-rw-box textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; padding: 8px 10px; line-height: 1.3; }
 .pg-rw-box .pg-rw-save { align-self: flex-start; }
+.pg-rw-choices { display: flex; flex-direction: column; gap: 8px; } /* B-3000 */
+.pg-rw-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.pg-rw-box .pg-rw-pick { min-height: 44px; }
+.pg-cp-rejected > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.pg-cp-rej { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--s-line); min-width: 0; overflow-wrap: anywhere; }
+.pg-cp-rej > div { min-width: 0; }
+.pg-cp-rej button { flex: none; min-height: 44px; }
 /* B-2242 (v2.0.182): the phone Leads band (Source / Cost / Profit / Margin % + ROI bars / Sold) and the Buy Box / Lowest FBA table. Tokens only. */
 .pg-lt-band { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 6px 10px; min-width: 0; padding: 4px 0; }
 .pg-lt-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

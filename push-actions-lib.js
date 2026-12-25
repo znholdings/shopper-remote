@@ -99,7 +99,7 @@ function pushActionFor(row) {
   if (tag === "shopper-voc-first" || tag === "shopper-voc-more") return act("voc", "voc:summary", true, "Open Voice of the Customer", "voc");
   if ((m = /^shopper-voc-([A-Z0-9]{10})-([a-z-]+)$/.exec(tag))) {
     const kind = m[2];
-    return act("voc", "voc:" + m[1], kind === "new-poor" || kind === "worse" || kind === "ncx-rose" || kind === "hrra-risk", "Open Voice of the Customer", "voc", { asin: m[1] });
+    return act("voc", "voc:" + m[1], kind === "new-poor" || kind === "worse" || kind === "ncx-rose" || kind === "hrra-risk" || kind === "hrra-on", "Open Voice of the Customer", "voc", { asin: m[1] });
   }
 
   // B-2871: the complaint early warning - a listing turned red / Amazon opened a case / the first fill's summary. All need him; the buy list shows them red.

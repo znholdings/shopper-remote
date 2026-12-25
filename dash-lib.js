@@ -1760,12 +1760,12 @@ function vocRows(input) {
     const c = ch.get(x.asin);
     let badge = null;
     if (c) {
-      if (c.kind === "new-poor" || c.kind === "first-read" || c.kind === "hrra-risk") badge = NEW;
+      if (c.kind === "new-poor" || c.kind === "first-read" || c.kind === "hrra-risk" || c.kind === "hrra-on") badge = NEW;
       else if (c.kind === "worse") badge = changed(c.from ? gradeWords(c.from) : "?", gradeWords(c.to || x.grade), "worse");
       else if (c.kind === "ncx-rose") badge = changed("NCX", "up", "worse");
       else badge = { kind: "changed", text: "CHANGED", dir: null };
       if (c.kind === "new-poor" && c.from) badge = changed(gradeWords(c.from), gradeWords(c.to || x.grade), "worse");
-      if (badge && !badge.dir && (c.kind === "new-poor" || c.kind === "hrra-risk")) badge = { ...badge, dir: "worse" };
+      if (badge && !badge.dir && (c.kind === "new-poor" || c.kind === "hrra-risk" || c.kind === "hrra-on")) badge = { ...badge, dir: "worse" };
     }
     const pct = num(x.ncxPct);
     return line({

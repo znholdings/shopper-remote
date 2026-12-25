@@ -56,12 +56,29 @@
   function label(id) { var s = data && (data.sellers || []).filter(function (x) { return x.id === id; })[0]; return s && s.name ? s.name : id; }
   function link(text, href) { var a = U.el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
 
-  // B-2633: the lead's own Reject opens the "Why is this not a good lead?" box (Save with it empty rejects as before; "Reject all" stays one press). -> { button, box }
+  // B-3000: the source listing a lead row shows (the same rule as sourcing/reject-why-box.js sourceUrlOf). "" = no listing to reject.
+  function sourceUrlOf(it) {
+    var m = it && it.match;
+    if (!m || m.status !== "found") return "";
+    var picks = [m.best].concat(m.more || []).filter(function (c) { return c && c.url && !c.notSource; });
+    var u = (it.leadInfo && it.leadInfo.url) || "";
+    var hit = u ? picks.filter(function (c) { return c.url === u; })[0] || picks.filter(function (c) { return c.url.indexOf(u) === 0; })[0] : null; // the phone cuts long strings
+    return hit ? hit.url : picks[0] ? picks[0].url : "";
+  }
+  // B-2633: the lead's own Reject opens the "Why is this not a good lead?" box ("Reject all ASINs" stays one press). -> { button, box }
+  // B-3000: with a source listing it asks "This source only" (matchReject) or "The whole ASIN" (compSeen), and the note goes with either. With none it is "Reject ASIN" + Save.
   function rejectBox(it) {
     var M = root.ShopperMatchBlock;
-    var box = M && M.whyBox ? M.whyBox({ title: "Why is this not a good lead?", placeholder: "Why is this not a good lead? (optional)", taps: [], textRequired: false,
-      onSave: function (text, b) { return U.send("compSeen", { asins: [it.asin], note: text }, b).then(function (res) { U.say(res, "Rejected"); return res; }); } }) : null;
-    var btn = U.btn("Reject", "mini-btn", function () {
+    var url = M && M.whyBox ? sourceUrlOf(it) : "";
+    function whole(text, b) { return U.send("compSeen", { asins: [it.asin], note: text }, b).then(function (res) { U.say(res, "Rejected"); return res; }); }
+    var o = { title: "Why is this not a good lead?", placeholder: "Why is this not a good lead? (optional)", taps: [], textRequired: false };
+    if (url) o.choices = [
+      { label: "This source only", help: "Shopper looks for another source tomorrow morning", onPick: function (text, b) { return U.send("matchReject", { asin: it.asin, url: url, reason: "", note: text }, b).then(function (res) { U.say(res, (res && res.result && res.result.text) || "Rejected this source."); return res; }); } },
+      { label: "The whole ASIN", help: "Never shown again, from any source", onPick: whole }
+    ];
+    else o.onSave = whole;
+    var box = M && M.whyBox ? M.whyBox(o) : null;
+    var btn = U.btn(url ? "Reject lead" : "Reject ASIN", "mini-btn", function () {
       if (!box) { U.send("compSeen", { asins: [it.asin] }, btn).then(function (res) { U.say(res, "Rejected"); }); return; }
       box.hidden = !box.hidden; if (!box.hidden && box.focusBox) box.focusBox();
     });
@@ -157,6 +174,29 @@
     box.appendChild(head); box.appendChild(inp);
     return box;
   }
+  // B-3000: every ASIN rejected for good, with Un-reject (the same list as the desktop, at most 100 rows)
+  var rejectedOpen = false;
+  function rejectedFold() {
+    var R = data.rejected;
+    if (!R || !R.count) return null;
+    var det = U.el("details", "pg-cp-rejected"); det.open = rejectedOpen;
+    det.appendChild(U.el("summary", "", "Rejected ASINs (" + R.count + ")"));
+    det.addEventListener("toggle", function () { rejectedOpen = det.open; });
+    (R.rows || []).forEach(function (x) {
+      var row = U.el("div", "pg-cp-rej");
+      var main = U.el("div", "");
+      main.appendChild(U.el("div", "small", x.title || x.asin));
+      var meta = U.el("div", "muted small", [x.title ? x.asin : "", x.at ? "rejected " + dayWords(x.at) : ""].filter(Boolean).join(" \u00b7 ") + " ");
+      meta.appendChild(link("A", "https://www.amazon.com/dp/" + x.asin));
+      main.appendChild(meta);
+      row.appendChild(main);
+      var u = U.btn("Un-reject", "mini-btn", function () { U.send("compUnseen", { asins: [x.asin] }, u).then(function (res) { U.say(res, "Back to not rejected"); }); });
+      row.appendChild(u);
+      det.appendChild(row);
+    });
+    if (R.count > (R.rows || []).length) det.appendChild(U.el("p", "muted small", (R.count - R.rows.length) + " older ones are on the computer."));
+    return det;
+  }
   function leadsTab() {
     var s = U.section("Leads");
     var L = data.leads || { rows: [], hiddenGating: 0 };
@@ -183,6 +223,7 @@
     if (L.intakeOn) s.appendChild(U.el("p", "muted small", "New-source leads: " + ["sibling", "brand", "history"].map(function (o) { return ORIGIN_WORD[o] + " " + (L.intakeOn[o] ? "on" : "off"); }).join(" · ") + ". Switch them in Settings → Sourcing.")); // B-2597 (rest)
     if (L.hiddenGating) s.appendChild(U.el("p", "muted small", L.hiddenGating + " more are hidden: Amazon would not say whether you are gated. Shopper asks Amazon again each morning (up to 100 a day)."));
     s.appendChild(holder);
+    { var rf = rejectedFold(); if (rf) s.appendChild(rf); } // B-3000
     tabBtn = pane.querySelector("[data-leads-tab]");
     fill();
     return s;
@@ -309,7 +350,7 @@
       c.appendChild(U.el("div", "muted small", [r.name ? r.id : "", r.overlapPct + "% overlap", r.asins + " ASINs shared", r.fbaAsins + " FBA / " + r.fbmAsins + " FBM", r.bbDays + " Buy Box days", tracked, (r.unseenCandidates || 0) + " new to look at", (r.unseen != null ? r.unseen : r.unseenCandidates || 0) + " not rejected"].filter(Boolean).join(" · ")));
       if (r.res) c.appendChild(U.el("div", "muted small", "$" + r.res.p + " profit / " + r.res.l + " leads in 90 days")); // B-2607
       var acts = U.el("div", "pg-row");
-      if ((r.unseen != null ? r.unseen : r.unseenCandidates) > 0) { var m = U.btn("Reject all", "mini-btn", function () { U.confirmSend("Reject all " + (r.unseen != null ? r.unseen : r.unseenCandidates) + " not-rejected ASINs from " + (r.name || r.id) + "?", "compSeenAll", { seller: r.id }, m, "Rejected"); }); acts.appendChild(m); } // B-2461: asks first
+      if ((r.unseen != null ? r.unseen : r.unseenCandidates) > 0) { var m = U.btn("Reject all ASINs", "mini-btn", function () { U.confirmSend("Reject all " + (r.unseen != null ? r.unseen : r.unseenCandidates) + " not-rejected ASINs from " + (r.name || r.id) + "?", "compSeenAll", { seller: r.id }, m, "Rejected"); }); acts.appendChild(m); } // B-2461: asks first
       if (r.state !== "pinned") { var p = U.btn("Pin", "mini-btn", function () { U.send("compTrack", { seller: r.id, action: "pin" }, p).then(function (res) { U.say(res, "Pinned"); }); }); acts.appendChild(p); }
       if (r.state !== "dropped") { var d = U.btn("Drop", "danger-btn", function () { U.confirmSend("Stop tracking " + (r.name || r.id) + "?", "compTrack", { seller: r.id, action: "drop" }, d, "Dropped"); }); acts.appendChild(d); }
       if (r.state) { var cl = U.btn("Back to auto", "mini-btn", function () { U.send("compTrack", { seller: r.id, action: "clear" }, cl).then(function (res) { U.say(res, "Back to auto"); }); }); acts.appendChild(cl); }
@@ -358,9 +399,9 @@
     var rowsFor = (data.all || []).filter(function (x) { return !pick || (x.sellers || []).indexOf(pick) >= 0; });
     var unseenHere = rowsFor.filter(function (x) { return !x.seen && !x.watching; }).length; // the handler leaves the Watching pool alone
     var bulk = U.el("div", "pg-row");
-    if (pick && unseenHere) { var m = U.btn("Reject all (" + unseenHere + ")", "mini-btn", function () { U.confirmSend("Reject all " + unseenHere + " from " + label(pick) + "?", "compSeenAll", { seller: pick }, m, "Rejected"); }); bulk.appendChild(m); }
+    if (pick && unseenHere) { var m = U.btn("Reject all ASINs (" + unseenHere + ")", "mini-btn", function () { U.confirmSend("Reject all " + unseenHere + " from " + label(pick) + "?", "compSeenAll", { seller: pick }, m, "Rejected"); }); bulk.appendChild(m); }
     var everything = data.counts ? data.counts.all : (data.all || []).filter(function (x) { return !x.seen; }).length;
-    if (everything) { var ev = U.btn("Reject everything (" + everything + ")", "mini-btn", function () { U.confirmSend("Reject all " + everything + " not-rejected ASINs? (The Watching pool is left alone.)", "compSeenAll", { all: true }, ev, "Rejected"); }); bulk.appendChild(ev); }
+    if (everything) { var ev = U.btn("Reject every ASIN (" + everything + ")", "mini-btn", function () { U.confirmSend("Reject all " + everything + " not-rejected ASINs? (The Watching pool is left alone.)", "compSeenAll", { all: true }, ev, "Rejected"); }); bulk.appendChild(ev); }
     s.appendChild(bulk);
     var rows = rowsFor;
     rows.forEach(function (it) { s.appendChild(row(it, true)); });

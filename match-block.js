@@ -105,7 +105,15 @@
     function after(p) { if (p && p.then) p.then(function (res) { if (res && res.ok) { ta.value = ""; paused.hidden = true; if (!(o.keepOpen && o.keepOpen(res))) row.hidden = true; } sync(); }, sync); else sync(); } // a saved note clears and closes the box (the page redraw is held while a draft is typed)
     save = U.btn("Save", "mini-btn pg-rw-save", function () { if (o.textRequired && !text()) return; after(o.onSave && o.onSave(text(), save)); });
     ta.addEventListener("input", sync); sync();
-    row.appendChild(save);
+    if (o.choices) { // B-3000: [{ label, help, onPick(text, btn) }] takes the place of Save
+      var list = U.el("div", "pg-rw-choices");
+      o.choices.forEach(function (ch) {
+        var c = U.el("div", "pg-rw-choice");
+        var b = U.btn(ch.label, "mini-btn pg-rw-pick", function () { after(ch.onPick(text(), b)); });
+        c.appendChild(b); c.appendChild(U.el("div", "muted small", ch.help)); list.appendChild(c);
+      });
+      row.appendChild(list);
+    } else row.appendChild(save);
     if (o.taps && o.taps.length) {
       row.appendChild(U.el("div", "muted small", "Or one tap:"));
       var chips = U.el("div", "pg-sm-chips");
@@ -121,11 +129,11 @@
   function reasonRow(asin, c, opts) {
     function done(res) { U.say(res, said(res, "Rejected")); lead(res); }
     var out = null;
-    // B-2638: a "bad lead" note -> one button "Reject the whole lead too" (the lead's own Reject: one ASIN, no second note)
+    // B-2638: a "bad lead" note -> one button "Reject the whole ASIN too" (B-3000 words; the lead's own Reject: one ASIN, no second note)
     function lead(res) {
       if (!out || !res || !res.ok || kindOf(res) !== "lead" || !(opts && opts.leadReject)) return;
       out.textContent = ""; out.appendChild(U.el("div", "muted small", "Rejected this listing."));
-      var b = U.btn("Reject the whole lead too", "mini-btn pg-rw-lead", function () { U.send("compSeen", { asins: [asin] }, b).then(function (r2) { U.say(r2, "Rejected"); }); });
+      var b = U.btn("Reject the whole ASIN too", "mini-btn pg-rw-lead", function () { U.send("compSeen", { asins: [asin] }, b).then(function (r2) { U.say(r2, "Rejected"); }); });
       out.appendChild(b); out.hidden = false;
     }
     var box = whyBox({
@@ -155,7 +163,7 @@
     var acts = U.el("div", "pg-row");
     var ok = U.btn("Confirm", "mini-btn", function () { U.send("matchConfirm", { asin: asin, url: c.url }, ok).then(function (res) { U.say(res, said(res, "Saved")); }); });
     var why = reasonRow(asin, c, opts);
-    var no = U.btn("Reject", "mini-btn", function () { why.hidden = !why.hidden; });
+    var no = U.btn("Reject this source", "mini-btn", /* B-3000 */ function () { why.hidden = !why.hidden; });
     var undo = U.btn("Undo", "mini-btn", function () { U.send("matchUndo", { asin: asin }, undo).then(function (res) { U.say(res, said(res, "Undone")); }); }); // B-2240: Confirm becomes Undo
     if (c.confirmed) acts.appendChild(undo);
     else if (!c.notSource && !c.dead && (c.size === undefined || (c.size && c.size.ok))) acts.appendChild(ok); // B-2238: a pick that failed the size check has no Confirm
