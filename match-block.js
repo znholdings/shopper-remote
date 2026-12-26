@@ -203,7 +203,7 @@
   root.ShopperMatchBlock = { boxBusy: boxBusy, whyBox: whyBox, block: function (asin, m, opts) {
     if (!m) return null;
     var w = U.el("div", "pg-sm-block");
-    if (m.status === "confirmed") { w.appendChild(U.el("div", "muted small", "Source saved - Shopper asks once on the first buy")); return w; }
+    if (m.status === "confirmed") { w.appendChild(U.el("div", "muted small", "Source saved")); return w; }
     if (m.status === "searching") { w.appendChild(U.el("div", "muted small", "Looking for a source...")); return w; }
     if (m.status === "capped") { w.appendChild(U.el("div", "muted small", m.unusable && m.why ? "Auto-find: " + m.why : "Auto-find is waiting for tomorrow (today's matches are used).")); return w; } // B-2644: an unusable-answer row says its own reason
     if (m.status === "nokey") { w.appendChild(U.el("div", "muted small", "Auto-find needs the Anthropic key in the Settings tab.")); return w; }

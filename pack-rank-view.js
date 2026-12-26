@@ -65,8 +65,9 @@
     return !!(container && q && container.dataset.packRankAsk === String(q.askedAt) && container.querySelector(".prp-list"));
   }
 
-  /** container: the prompt's fields box; q: prompt.packRank; answer(choiceJson) sends approveOrder. */
-  function render(container, q, answer) {
+  /** container: the prompt's fields box; q: prompt.packRank; answer(choiceJson) sends approveOrder. opts.saveWords: B-3004, outside a buy the button buys nothing. */
+  function render(container, q, answer, opts) {
+    const saveWords = (opts && opts.saveWords) || "Save rank and buy";
     if (!container || !q) return;
     container.dataset.packRankAsk = String(q.askedAt);
     const vars = new Map((q.variations || []).map((v) => [v.key, v]));
@@ -250,7 +251,7 @@
       say("");
       renumber();
     });
-    const save = el("button", "primary-btn", "Save rank and buy");
+    const save = el("button", "primary-btn", saveWords);
     save.type = "button";
     save.addEventListener("click", () => {
       const entries = Array.from(list.children).map((r) => ({
@@ -268,7 +269,7 @@
       // A refused answer (the laptop says why in the command result) can be fixed and sent again.
       setTimeout(() => {
         save.disabled = false;
-        save.textContent = "Save rank and buy";
+        save.textContent = saveWords;
       }, 20000);
     });
     wrap.appendChild(save);

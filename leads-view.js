@@ -118,6 +118,7 @@
   }
   // the cost note under Cost/unit, the price-change line under the retailer, the Buy Box average under the table (the three lines the old facts line held)
   function costNote(r) {
+    if (r.costPlan) return "from the source you confirmed"; // B-3003
     if (!(r.costTyped || r.packNote || r.packNeeded || r.amzPack)) return "";
     return r.costTyped ? "typed by you" : [r.packNeeded ? "store pack not read (type it on the desktop)" : r.packNote, r.amzPack ? "×" + r.amzPack.n + (r.amzPack.src === "Pack Of" ? ": your Pack Of " + r.amzPack.n : ": Amazon " + r.amzPack.n + "-pk") : ""].filter(Boolean).join(" · ");
   }
@@ -129,7 +130,7 @@
     var rows = [{ name: "Buy Box", price: r.bb, profit: r.profitBB, roi: r.roiBB, margin: r.marginBB, note: W.bbNote(r), feesNote: noCost }, { name: "Lowest FBA", price: r.lowFba, profit: r.profitFBA, roi: r.roiFBA, margin: r.marginFBA, note: W.fbaNote(r), feesNote: noCost }];
     if (r.lowNew != null && r.lowNew !== r.bb && r.lowNew !== r.lowFba) rows.push({ name: "Lowest offer", price: r.lowNew, profit: alt.low.profit, roi: alt.low.roi, margin: alt.low.margin, feesNote: noCost }); // B-2290
     if (alt.avg.price != null) rows.push({ name: (alt.avg.days === 30 ? "30-day avg" : "90-day avg") + (alt.avg.ageDays >= 2 ? " (" + Math.floor(alt.avg.ageDays) + "\u00a0d\u00a0old)" : ""), price: alt.avg.price, profit: alt.avg.profit, roi: alt.avg.roi, margin: alt.avg.margin, feesNote: noCost }); // B-2290
-    if (r.salePrice != null) rows.push({ name: "At your price", price: r.salePrice, profit: r.profitSP, roi: r.roiSP, margin: r.marginSP, feesNote: noCost });
+    if (r.salePrice != null) rows.push({ name: r.saleAuto ? "At Shopper's price" : "At your price", price: r.salePrice, profit: r.profitSP, roi: r.roiSP, margin: r.marginSP, feesNote: noCost });
     else if (r.suggestedSalePrice && r.suggestedSalePrice.price != null) rows.push({ name: "At suggested price", price: r.suggestedSalePrice.price, profit: r.suggestedSalePrice.profit, roi: r.suggestedSalePrice.roi, margin: r.suggestedSalePrice.margin, feesNote: noCost }); // B-2413
     return rows;
   }
@@ -339,6 +340,7 @@
     var sp = U.btn("Save price", "mini-btn", function () { var v = sale.value.trim() || (hasSug ? String(dspS.price) : ""); U.send("leadsSetSalePrice", { asin: r.asin, salePrice: v || null }, sp).then(function (res) { if (res && res.ok) delete saleTyped[r.asin]; flash(psv, r.asin, "price", res, /^[\s$,]*$/.test(v)); U.say(res, /^[\s$,]*$/.test(v) ? "Price cleared" : "Price saved"); }); });
     enterSaves(sale, sp); // B-2434: Enter = Save price
     acts.appendChild(sale); acts.appendChild(sp); acts.appendChild(psv);
+    if (r.saleAuto) acts.appendChild(U.el("span", "muted small pg-ld-sale-auto", "Shopper's price")); // B-3003
     foot.appendChild(acts);
     dspLine(foot, r); // B-2413
     acts = U.el("div", "pg-ld-pair");
@@ -359,7 +361,7 @@
       go(n);
     });
     function go(n) {
-      var msg = { asin: r.asin, qty: n };
+      var msg = { asin: r.asin, qty: n, shownPrice: sale.value.trim() || null }; // B-3003: the price the box shows
       if (n === 0) msg.listingOnly = true; // B-2880: the background refuses 0 without it
       U.send("leadsSendToBuylist", msg, sb).then(function (res) {
         delete sendingNow[r.asin];
@@ -367,6 +369,7 @@
         if (res && res.ok && ans && ans.listingOnly === true) { var w = LO.words(ans); U.toast(w.text, w.warn); } // B-2880: never "Sent to the Buylist"
         else if (res && res.ok && ans && ans.offerWarn) U.toast(String(ans.offerWarn) + " Sent to the Buylist.", true); // B-2327: the warning leads the text, in the warning style
         else U.say(res, ans && ans.offerSku && ans.offerMade ? "Sent to the Buylist - offer " + ans.offerSku + " created" : "Sent to the Buylist");
+        if (res && res.ok && ans && ans.rankLine && ans.listingOnly !== true && root.ShopperLeadRankPhone) root.ShopperLeadRankPhone.afterSend(ans.rankLine); // B-3004
       });
     }
     sb.disabled = !!r.blocked || !!sendingNow[r.asin];
@@ -374,6 +377,7 @@
     acts.appendChild(sb);
     }
     foot.appendChild(acts);
+    if (r.sentAt && root.ShopperLeadRankPhone) foot.appendChild(root.ShopperLeadRankPhone.mark(r.asin)); // B-3004
     suggestLine(foot, r); // B-2289
     if (!arch()) offerBox(foot, r); // B-2433
     c.appendChild(foot);

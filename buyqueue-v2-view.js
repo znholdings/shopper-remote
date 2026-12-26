@@ -592,7 +592,7 @@
   const own = (q) => !!(q && (q.packRank || q.amazonAssist || q.kind === "cutQuestion")); // these keep or close themselves in renderPrompt
   function drawPrompt(q, paintIt) {
     if (dead || !q) { asked = { json: "", id: "", start: {} }; paintIt(q); return; }
-    const json = JSON.stringify(q), id = JSON.stringify([q.kind, q.asin, q.lineId, q.askedAt, q.doubt, q.doubtUrl, q.autoUrl]);
+    const json = JSON.stringify(q), id = JSON.stringify([q.kind, q.asin, q.lineId, q.askedAt, q.doubt, q.doubtUrl]);
     if (json === asked.json && !own(q) && !els.promptCard.hidden) {
       if (q.expiresAt) els.promptExpiry.textContent = `This one expires on its own in about ${Math.max(0, Math.round((Date.parse(q.expiresAt) - Date.now()) / 1000))}s - after that the line moves to the end of the queue.`;
       return;

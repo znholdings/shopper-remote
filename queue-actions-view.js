@@ -107,7 +107,7 @@
     rankOpen = line.asin;
     slot.textContent = "";
     if (!self.ShopperPackRankPhone) { say("The pack-rank editor is not loaded.", true); return; }
-    self.ShopperPackRankPhone.render(slot, q, async (choice) => {
+    self.ShopperPackRankPhone.render(slot, q.question || q, async (choice) => {
       const r = await act("packRankSave", { token: q.token, choice });
       if (r && r.ok) { say("Pack rank saved."); slot.textContent = ""; rankOpen = null; rankState = null; autoSig = null; drawnKey = ""; draw(); }
     });
