@@ -1,0 +1,26 @@
+/* lib/bag-page.css - B-3020: the Poly bags page (lib/bag-stock-view.js inside .bsk-page). Tokens only (--s-*). The phone has a byte copy, remote/bag-page.css. */
+.bsk-page { min-width: 0; container: bskpage / inline-size; }
+.bsk-page .bsk-box { gap: 12px; font-size: 14px; }
+.bsk-page .bsk-head { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--s-line-soft); font-size: 17px; }
+.bsk-page .bsk-size-row { padding: 6px 0; border-bottom: 1px solid var(--s-line-soft); }
+.bsk-todo { padding: 10px 0; border-bottom: 1px solid var(--s-line-soft); min-width: 0; }
+.bsk-todo-row { display: flex; align-items: center; gap: 8px 16px; min-width: 0; }
+.bsk-prod { display: flex; flex: 1 1 0; flex-direction: column; gap: 2px; min-width: 0; }
+.bsk-prod-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.bsk-prod .bsk-name { font-weight: 700; }
+.bsk-pack { color: var(--s-text-2); font-weight: 600; white-space: nowrap; }
+.bsk-prod > .bsk-hint, .bsk-needs { font-size: 12px; }
+.bsk-needs { color: var(--s-text); }
+.bsk-acts { display: flex; flex: none; align-items: center; gap: 8px; }
+.bsk-acts .bsk-sel { width: 140px; min-width: 0; }
+.bsk-form { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--s-line); border-radius: var(--s-r); background: var(--s-surface-2); }
+@container bskpage (min-width: 940px) {
+  .bsk-page .bsk-size-row { display: grid; grid-template-columns: 52px 180px 142px 204px 118px 90px auto minmax(0, 1fr); }
+  .bsk-page .bsk-size-row > .bsk-num { grid-column: 6; }
+  .bsk-page .bsk-size-row > button { grid-column: 7; }
+}
+@container bskpage (max-width: 620px) {
+  .bsk-todo-row { flex-direction: column; align-items: stretch; }
+  .bsk-prod { flex: none; }
+  .bsk-acts .bsk-sel { flex: 1 1 0; width: auto; }
+}

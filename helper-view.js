@@ -140,12 +140,6 @@
     pane.appendChild(f.note);
     f.outSec = U.section("Out with the helper"); f.outSec.id = "helperOutSec";
     f.outBody = el("div", "hlp-body"); f.outSec.appendChild(f.outBody);
-    f.stockSec = U.section("Poly bags"); f.stockSec.id = "helperStockSec"; // B-2973
-    f.stockBody = el("div", "hlp-body"); f.stockSec.appendChild(f.stockBody);
-    f.stock = root.ShopperBagView ? root.ShopperBagView.mount(doc, f.stockBody, { card: true, ticks: true, inputClass: "pg-input", buttonClass: "secondary-btn", send: function (action, payload) {
-      var name = { count: "bagStockCount", tick: "bagStockTick", refresh: "bagStockRefresh", prep: "helperPrepSet" }[action];
-      return U.send(name, payload, null).then(function (r) { return r && r.ok ? { ok: true } : { ok: false, error: (r && r.result && r.result.error) || (r && r.reason) || "" }; });
-    } }) : null;
     f.bagSec = U.section("Poly bags he has"); f.bagSec.id = "helperBagSec"; // B-2969
     f.bagSec.appendChild(el("p", "muted small", "Bags left over after everything he has now. If he runs low, type his count."));
     f.bagBody = el("div", "hlp-body"); f.bagSec.appendChild(f.bagBody);
@@ -153,7 +147,7 @@
     f.sendBody = el("div", "hlp-body"); f.sendSec.appendChild(f.sendBody);
     f.paySec = U.section("Pay"); f.paySec.id = "helperPaySec";
     f.payBody = el("div", "hlp-body"); f.paySec.appendChild(f.payBody);
-    pane.appendChild(f.outSec); pane.appendChild(f.stockSec); pane.appendChild(f.bagSec); pane.appendChild(f.sendSec); pane.appendChild(f.paySec);
+    pane.appendChild(f.outSec); pane.appendChild(f.bagSec); pane.appendChild(f.sendSec); pane.appendChild(f.paySec);
     f.foot = el("p", "hlp-foot muted small", "");
     pane.appendChild(f.foot);
     // the Send list's search box + the totals bar are persistent nodes (typing in them must never be thrown away)
@@ -708,7 +702,6 @@
   function render(p) {
     var d = U.pageData(p, "helper");
     var sh = U.pageData(p, "helperShipments");
-    if (f.stock) f.stock.update(U.pageData(p, "bagStock")); // B-2973 (its own redraw rules)
     var s = JSON.stringify([d, sh]);
     if (s === sig) return;
     if (editing()) { redrawLater = true; return; } // never throw away what is being typed

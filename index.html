@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.343">
+<html lang="en" data-build="v2.0.344">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -228,6 +228,7 @@
   <link rel="stylesheet" href="reimb.css" /><!-- B-2748: Money > Reimbursements -->
   <link rel="stylesheet" href="notifs.css" /><!-- B-2804: the notification bell + the Notifications page -->
   <link rel="stylesheet" href="helper.css" /><!-- B-2827: Inventory > Prep helper -->
+  <link rel="stylesheet" href="bag-page.css" /><!-- B-3020: = lib/bag-page.css (byte copy) -->
   <link rel="stylesheet" href="helper-send.css" /><!-- B-2852: the Pipeline's Prep Helper tile, House ticks and the send sheet -->
   <link rel="stylesheet" href="asin-scorecard.css" /><!-- B-2701: Money > ASIN Scorecard -->
   <link rel="stylesheet" href="phone-polish.css" /><!-- B-2713/B-2716: the phone's executive polish layer -->
@@ -556,6 +557,7 @@
       <div id="leadsPane" hidden></div><!-- B-2103 (v2.0.162): Sourcing - Tracked Leads -->
       <div id="asinScorePane" hidden></div><!-- B-2701: Money - ASIN Scorecard (remote/asin-scorecard-view.js) -->
       <div id="helperPane" hidden></div><!-- B-2827: Inventory - Prep helper (remote/helper-view.js) -->
+      <div id="bagsPane" hidden></div><!-- B-3020: Inventory - Poly bags (remote/bags-view.js) -->
       <div id="reimbPane" hidden></div><!-- B-2748: Money - Reimbursements (remote/reimb-view.js) -->
       <div id="notifsPane" hidden></div><!-- B-2804: the bell's page (remote/notifs-view.js) - not in the drawer -->
       <div id="runStatusPane" hidden></div>
@@ -998,6 +1000,7 @@
   <script src="asin-trouble-view.js"></script><!-- B-2871: the complaint early warning on the buy list (red card, second tap) -->
   <script src="helper-lib.js"></script><!-- B-2827: GENERATED from lib/helper-page-model.js + lib/helper-sheet-dom.js (test/_helper-bundle.mjs) -->
   <script src="bag-stock-view.js"></script><!-- B-2973: = lib/bag-stock-view.js (byte copy) -->
+  <script src="bags-view.js"></script><!-- B-3020: Inventory > Poly bags -->
   <script src="helper-view.js"></script><!-- B-2827: Inventory > Prep helper -->
   <script src="helper-send-view.js"></script><!-- B-2852: the Pipeline's Send to Prep Helper list (ticked House rows), phone form -->
   <script src="reimb-cost-view.js"></script><!-- B-2751: the cost line (before reimb-view.js draws it) -->

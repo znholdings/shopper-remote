@@ -1,10 +1,12 @@
-// lib/bag-stock-view.js - B-2973. Zach's poly bags on screen: the "Poly bags" card (stock by size, counts, products with no bag size) and the
-// "Bagged" column for the last shipments. ONE copy for the Prep Helper page, the Box contents panel and the phone (remote/bag-stock-view.js is a
+// lib/bag-stock-view.js - B-2973. Zach's poly bags on screen: the stock by size, the counts and the products missing info (B-3020), and the
+// "Bagged" column for the last shipments. ONE copy for the Poly bags page (bags/bags.html), the Box contents panel and the phone (remote/bag-stock-view.js is a
 // byte copy). Plain script: sets self.ShopperBagView. textContent only. Styled by .bsk-* (lib/helper-bag-view.css, lib/box-contents-panel.css,
 // wizard/wizard.css, remote/helper-send.css).
 (function () {
   function mount(doc, host, opts) {
-    // opts: { card: bool, ticks: bool, send(action, payload) -> Promise<{ ok, error? }>, inputClass, buttonClass }
+    // opts: { card: bool, ticks: bool, send(action, payload) -> Promise<{ ok, error? }>, inputClass, buttonClass,
+    //   fill(p, { host, next, saved, closed }) - B-3020: draws the packing form for one product. host = the box under its row; next = null when it is the last one.
+    //     saved(goNext) after a save, closed() when it goes away without one. fillInline false = the form opens over the page (the phone's sheet), host is null. }
     const inputClass = opts.inputClass || "s-input";
     const buttonClass = opts.buttonClass || "s-btn s-btn-sm";
     const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
@@ -13,6 +15,8 @@
     const when = (ms) => (ms ? new Date(ms).toLocaleString("en-US", { timeZone: "America/Chicago", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
     const n = (v) => Number(v || 0).toLocaleString("en-US");
     const open = new Map(); // batchId -> its list is open
+    const PART = 20; // products shown at once
+    let shown = PART, libOpen = false, formFor = "", formHost = null;
     let view = null, sig = "", note = "", noteBad = false, busy = false, asked = false, later = false;
 
     const sizeSelect = (sizes, first, label) => {
@@ -61,7 +65,7 @@
         row.append(el("span", "bsk-have", !s.counted ? "On hand: not counted yet" : "On hand: " + (s.short ? "0, about " + n(s.short) + " short" : n(s.onHand))));
         row.append(el("span", "bsk-fig", "With the helper: " + n(s.withHelper)));
         row.append(el("span", "bsk-fig", "Used in the last 30 days: " + n(s.used30)));
-        if (s.onTheWay) row.append(el("span", "bsk-fig", "On the way: " + n(s.onTheWay)));
+        if (s.onTheWay) row.append(el("span", "bsk-fig bsk-way", "On the way: " + n(s.onTheWay)));
         const input = numBox(s.size + ": bags you have now", null);
         input.placeholder = "Count";
         row.append(input, countRow(s.size, input));
@@ -78,29 +82,81 @@
         row.append(sel, input, countRow(() => sel.value, input));
         box.append(row);
       }
-      if (view.noSize.length) {
-        const k = view.noSize.length;
-        box.append(el("p", "bsk-warn", k + " product" + (k === 1 ? " has" : "s have") + " no bag size on file. Pick it here."));
-        for (const p of view.noSize) {
-          const row = el("div", "bsk-row");
-          const sel = sizeSelect(view.allSizes, "Pick a size", "Bag size for " + p.name);
-          const none = el("option", "", "No bag"); none.value = "none"; sel.append(none);
-          const save = btn("Save", (b) => {
-            if (!sel.value) { note = "Pick a size first."; noteBad = true; sig = ""; draw(); return; }
-            const rest = (p.prep || []).filter((x) => x !== "none" && x !== "polybag");
-            const prep = sel.value === "none" ? (rest.length ? rest : ["none"]) : rest.concat("polybag");
-            sel.blur();
-            act("prep", { asin: p.asin, prep: prep, polybag: sel.value === "none" ? "" : sel.value, prepNotes: p.prepNotes || "" }, b, p.name + ": saved.");
-          });
-          row.append(el("span", "bsk-name", p.name), el("span", "bsk-hint", n(p.units) + " units"), sel, save);
-          box.append(row);
-        }
-      }
       for (const x of view.problems) box.append(el("p", "bsk-err", "Order #" + x.order + ": a line could not be read, so those bags are not counted (" + x.text + "). Type your count for that size."));
       for (const e of view.status.errors || []) box.append(el("p", "bsk-err", e));
+      drawTodo(box);
       const foot = el("div", "bsk-row");
       foot.append(btn("Check bags", check), el("span", "bsk-hint", view.status.at ? "Checked " + when(view.status.at) : "Not checked yet"));
       box.append(foot);
+    }
+
+    // B-3020: name first, then the pack size; the ASIN is small print
+    function nameCell(p) {
+      const c = el("div", "bsk-prod");
+      const top = el("div", "bsk-prod-top");
+      top.append(el("span", "bsk-name", p.name && p.name !== p.asin ? p.name : "Name not found yet"));
+      if (p.packText) top.append(el("span", "bsk-pack", p.packText));
+      c.append(top);
+      return c;
+    }
+    const todoList = () => view.todo || (view.noSize || []).map((p) => ({ ...p, needs: ["bag size"] })); // a computer on the version before sends noSize only
+    function openForm(p) {
+      if (formFor && formHost && formHost.isConnected) { formHost.scrollIntoView({ block: "center" }); return; } // never throws away a form he is filling in
+      if (p.units) shown = Math.max(shown, todoList().filter((x) => x.units).findIndex((x) => x.asin === p.asin) + 1);
+      const list = todoList(), after = list.slice(list.findIndex((x) => x.asin === p.asin) + 1).filter((x) => !x.units === !p.units)[0] || null;
+      const saved = (goNext) => {
+        formFor = ""; formHost = null; sig = ""; note = (p.name || p.asin) + ": saved."; noteBad = false; draw();
+        if (goNext && after) { const n2 = todoList().find((x) => x.asin === after.asin); if (n2) openForm(n2); }
+      };
+      const closed = () => { formFor = ""; formHost = null; sig = ""; draw(); };
+      if (opts.fillInline === false) { opts.fill(p, { host: null, next: after, saved: saved, closed: closed }); return; }
+      formFor = p.asin; formHost = null; sig = ""; draw();
+      if (formHost) { opts.fill(p, { host: formHost, next: after, saved: saved, closed: closed }); const row = formHost.parentNode; if (row && row.scrollIntoView) row.scrollIntoView({ block: "start" }); }
+    }
+    function todoRow(p) {
+      const wrap = el("div", "bsk-todo");
+      wrap.dataset.asin = p.asin;
+      const row = el("div", "bsk-todo-row");
+      const c = nameCell(p);
+      c.append(el("span", "bsk-hint", p.asin + (p.units ? " - " + n(p.units) + " units shipped lately" : "")), el("span", "bsk-needs", "Missing: " + p.needs.join(", ")));
+      row.append(c);
+      const acts = el("div", "bsk-acts");
+      if (p.needs.includes("bag size") || p.needs.includes("prep")) {
+        const sel = sizeSelect(view.allSizes, "Bag size only", "Bag size for " + (p.name || p.asin));
+        const none = el("option", "", "No bag"); none.value = "none"; sel.append(none);
+        const save = btn("Save", (b) => {
+          if (!sel.value) { note = "Pick a size first."; noteBad = true; sig = ""; draw(); return; }
+          const rest = (p.prep || []).filter((x) => x !== "none" && x !== "polybag");
+          const prep = sel.value === "none" ? (rest.length ? rest : ["none"]) : rest.concat("polybag");
+          sel.blur();
+          act("prep", { asin: p.asin, prep: prep, polybag: sel.value === "none" ? "" : sel.value, prepNotes: p.prepNotes || "" }, b, (p.name || p.asin) + ": saved.");
+        });
+        acts.append(sel, save);
+      }
+      if (opts.fill) { const b = btn("Fill in", () => openForm(p)); b.classList.add("bsk-fill"); acts.append(b); }
+      row.append(acts);
+      wrap.append(row);
+      if (formFor === p.asin && opts.fillInline !== false) { formHost = el("div", "bsk-form"); wrap.append(formHost); }
+      return wrap;
+    }
+    function drawTodo(box) {
+      const list = todoList();
+      const sent = list.filter((p) => p.units), lib = list.filter((p) => !p.units);
+      if (!list.length) return;
+      box.append(el("h3", "bsk-head", "Products missing info"));
+      if (sent.length) {
+        box.append(el("p", "bsk-hint", n(sent.length) + " product" + (sent.length === 1 ? "" : "s") + " in your last shipments. Fill in saves the bag size, dimensions, weight and prep instructions together, for Plan boxes too."));
+        for (const p of sent.slice(0, shown)) box.append(todoRow(p));
+        if (sent.length > shown) { const m = el("div", "bsk-row"); m.append(btn("Show " + n(Math.min(PART, sent.length - shown)) + " more", () => { shown += PART; sig = ""; draw(); }), el("span", "bsk-hint", n(shown) + " of " + n(sent.length) + " shown")); box.append(m); }
+      }
+      if (lib.length) {
+        const d = el("details", "bsk-ship");
+        d.open = libOpen;
+        d.addEventListener("toggle", () => { libOpen = d.open; });
+        d.append(el("summary", "bsk-sum", "The rest of your library: " + n(lib.length + (view.todoMore || 0)) + " more"));
+        for (const p of lib) d.append(todoRow(p));
+        box.append(d);
+      }
     }
 
     function drawTicks(box) {
@@ -129,7 +185,7 @@
             num.blur();
             act("tick", { batchId: s.batchId, asin: l.asin, bagged: v }, num, "");
           });
-          row.append(lab, num, el("span", "bsk-name", l.name), el("span", "bsk-hint", "of " + n(l.units) + " - " + (l.size ? l.size + (l.size2 ? " + " + l.size2 : "") : "no bag size") + (l.fromHelper ? " - " + n(l.fromHelper) + " bagged by the helper" : "")));
+          row.append(lab, num, el("span", "bsk-name", l.name + (l.packText && !l.name.includes(l.packText) ? " (" + l.packText + ")" : "")), el("span", "bsk-hint", "of " + n(l.units) + " - " + (l.size ? l.size + (l.size2 ? " + " + l.size2 : "") : "no bag size") + (l.fromHelper ? " - " + n(l.fromHelper) + " bagged by the helper" : "")));
           d.append(row);
         }
         box.append(d);
@@ -141,7 +197,7 @@
       if (!view) return;
       const next = JSON.stringify([view, note, busy]);
       if (next === sig) return;
-      if (typing()) { later = true; return; } // never takes a box he is typing in
+      if (typing() || (formFor && formHost && formHost.isConnected)) { later = true; return; } // never takes a box he is typing in
       sig = next;
       host.textContent = "";
       const box = el("div", "bsk-box");
@@ -160,7 +216,7 @@
         }
         view = v;
         draw();
-        if (opts.card && !asked && !view.status.at) { asked = true; check(null); } // day one: the card fetches its own first data
+        if (opts.card && !asked && (!view.status.at || todoList().some((p) => !p.name || p.name === p.asin))) { asked = true; check(null); } // day one (and a product with no name yet): the card fetches it itself
       },
       has: () => !!view && !!view.shipments.length,
     };

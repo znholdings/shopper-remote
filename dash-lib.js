@@ -2618,7 +2618,7 @@ function booksNeedsItem(glance, now = Date.now()) {
 // B-2973: a line of the bag store's shipped mail that did not read - its bags are NOT counted until Zach counts that size.
 function bagMailItems(buys) {
   return Object.values(buys && typeof buys === "object" ? buys : {}).filter((b) => b && (b.bad || []).length).map((b) => mk("bagMail", `order:${b.order}`, {
-    severity: "medium", title: `Poly bag order #${b.order}: a line could not be read`, text: `${b.bad.join("; ").slice(0, 300)} - type your count for that size on Prep Helper.`, target: "helper", rowTitle: "Poly bags",
+    severity: "medium", title: `Poly bag order #${b.order}: a line could not be read`, text: `${b.bad.join("; ").slice(0, 300)} - type your count for that size on Poly bags.`, target: "bags", rowTitle: "Poly bags",
   }));
 }
 
@@ -2877,7 +2877,7 @@ function extraRowsFor(items) {
     out.push({ id: "listingIssues", severity: blocked ? "high" : "medium", title: t, short: t, detail: reasonLine(li.map((i) => ({ reasons: Array.isArray(i.reasons) ? i.reasons : [] }))) || li.slice(0, 3).map((i) => i.title).join(" · "), lines: li.map((i) => ({ id: i.key, text: i.title })), go: { label: "Listing problems", target: "listingproblems" }, count: li.length, itemIds: li.map((i) => i.id) });
   }
   const bag = by("bagMail"); // B-2973
-  if (bag.length) out.push({ id: "bagMail", severity: "medium", title: bag[0].title, short: "Poly bag order not read", detail: bag.map((i) => i.text).join(" · "), lines: bag.map((i) => ({ id: i.key, text: i.title })), go: { label: "Prep Helper", target: "helper" }, count: bag.length, itemIds: bag.map((i) => i.id) });
+  if (bag.length) out.push({ id: "bagMail", severity: "medium", title: bag[0].title, short: "Poly bag order not read", detail: bag.map((i) => i.text).join(" · "), lines: bag.map((i) => ({ id: i.key, text: i.title })), go: { label: "Poly bags", target: "bags" }, count: bag.length, itemIds: bag.map((i) => i.id) });
   const k = by("booksNeeds")[0];
   if (k) out.push({ id: "booksNeeds", severity: k.severity, title: k.title, short: k.title, detail: k.text, go: { label: "Books", target: "books" }, count: k.count, itemIds: [k.id] });
   return out;

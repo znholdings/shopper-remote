@@ -21,6 +21,7 @@
       { id: "wizard", label: "Ship to Amazon", path: "wizard/wizard.html", open: "SHOPPER_OPEN_WIZARD_TAB", quick: true },
       { id: "packing", label: "Plan boxes", path: "packing/packing.html", open: "SHOPPER_OPEN_PACKING_TAB", quick: true },
       { id: "helper", label: "Prep Helper", path: "helper/helper.html" }, // B-2827: send what the prep helper takes, mark it back, pay (no `quick`: opens by URL)
+      { id: "bags", label: "Poly bags", path: "bags/bags.html" }, // B-3020 (no `quick`: opens by URL)
       { id: "catalog", label: "Catalog", path: "catalog/catalog.html", open: "SHOPPER_OPEN_CATALOG_TAB", quick: true },
       { id: "fba", label: "Inventory Analysis", path: "amazon/inventory.html", open: "SHOPPER_OPEN_AMAZON_INVENTORY_TAB", quick: true },
     ] },

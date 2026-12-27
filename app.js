@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.343";
+const APP_BUILD = "v2.0.344";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -3104,7 +3104,7 @@ function maybePlaySounds(p) {
 // 30 minutes, where he had scrolled to) - remembered on THIS phone only
 // (localStorage through store, which is try/catch'd: private mode = default tab).
 const LAST_VIEW_KEY = "shopperLastView";
-const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "helper", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb", "notifs"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home) /* B-2804: + the bell's Notifications page (notifs). */
+const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "helper", "bags", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb", "notifs"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home) /* B-2804: + the bell's Notifications page (notifs). */
 const LAST_VIEW_SCROLL_MS = 30 * 60000;
 let currentTab = "run";
 let pendingScrollY = null;
@@ -4418,6 +4418,7 @@ function glGo(target, opts) {
     arrivals: () => openArrivals(),
     belowmin: () => switchTab("belowmin"),
     helper: () => switchTab("helper"), // B-2973
+    bags: () => switchTab("bags"), // B-3020
     listingproblems: () => switchTab("belowmin"), // B-2217 (v2.0.178): the Pricing tab's Listing problems group sits at the top
     runreviews: () => switchTab("runreviews"), // B-1792: its own page now
     daily: () => switchTab("daily"),

@@ -32,6 +32,7 @@
     wizard: { tab: "wizard", id: "tabWizard", legacy: true },
     packing: { tab: "", id: "tabPacking", legacy: true },
     helper: { tab: "helper", id: "tabHelper" }, // B-2827: Inventory > Prep helper
+    bags: { tab: "bags", id: "tabBags" }, // B-3020: Inventory > Poly bags
     catalog: { tab: "catalog", id: "tabCatalog", legacy: true },
     fba: { tab: "fba", id: "tabFba", legacy: true },
     belowmin: { tab: "belowmin", id: "tabBelowMin", legacy: true },

@@ -109,7 +109,7 @@
       if (!cur || !host.isConnected) return;
       host.textContent = "";
       if (!r || !r.ok || !r.row) { host.appendChild(el("div", "pk-msg pk-msg-bad", (r && r.error) || "Could not read this product's packing data.")); return; }
-      P.drawProductForm(host, { api: call, surface: "phone", doc: document, row: r.row, onSaved: () => { close(); if (typeof p.onSaved === "function") { try { p.onSaved(); } catch (e) { /* the badge refresh must never break the sheet */ } } }, onCancel: close });
+      P.drawProductForm(host, { api: call, surface: "phone", doc: document, row: r.row, onNext: typeof p.onNext === "function" ? () => { close(); p.onNext(); } : undefined, onSaved: () => { close(); if (typeof p.onSaved === "function") { try { p.onSaved(); } catch (e) { /* the badge refresh must never break the sheet */ } } }, onCancel: close });
     }).catch((err) => {
       host.textContent = "";
       host.appendChild(el("div", "pk-msg pk-msg-bad", String((err && err.message) || err)));
