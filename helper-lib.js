@@ -130,6 +130,15 @@ function bagPacksFor(lines, state, sent = null) {
   return out;
 }
 
+/** B-3019: a saved draft's packs: Shopper's plan with the boxes Zach typed over ({ "6x9|packs": "2" }). -> as checkBagPacks */
+function draftBagPacks(lines, state, edits = {}) {
+  const needs = {};
+  for (const l of lines || []) { const size = bagSizeOf(l.polybag); if (size) needs[size] = (needs[size] || 0) + (Number(l.units) || 0); }
+  const own = (size, k, v) => (Object.prototype.hasOwnProperty.call(edits || {}, `${size}|${k}`) ? edits[`${size}|${k}`] : v);
+  const c = checkBagPacks(Object.fromEntries(planBags(needs, state).map((p) => [p.size, { packs: own(p.size, "packs", p.packs), extra: own(p.size, "extra", p.extra) }])));
+  return c.ok ? { ok: true, packs: bagPacksFor(lines, state, c.packs) } : c;
+}
+
 /** Everything handed over with a batch (the send + its adds), or null when none of it was recorded. */
 function bagsGiven(batch) {
   if (batch && batch.bagsGiven !== undefined) return batch.bagsGiven; // a view already carries it
@@ -170,7 +179,7 @@ function sheetBagText(batch) {
   const use = sortSizes(new Set(((batch && batch.lines) || []).map((l) => bagSizeOf(l.polybag)).filter((s) => s && !got.includes(s))));
   return [got.length ? `Bags in this batch: ${got.map((k) => oneText(k, g[k], true)).join(", ")}.` : "", use.length ? `Use the bags you have: ${use.join(", ")}.` : ""].filter(Boolean).join(" ");
 }
-__m["helper-bags.js"] = { BAG_COUNTS_KEY, BAG_PACK, BAG_SPARE, BAG_PACKS_MAX, BAG_EXTRA_MAX, BAG_COUNT_MAX, bagSizeOf, BAG_START, readBagCounts, checkBagPacks, bagState, bagNeeds, planBags, bagPacksFor, bagsGiven, bagsStillCount, giveText, noSizeText, haveText, sheetBagText };
+__m["helper-bags.js"] = { BAG_COUNTS_KEY, BAG_PACK, BAG_SPARE, BAG_PACKS_MAX, BAG_EXTRA_MAX, BAG_COUNT_MAX, bagSizeOf, BAG_START, readBagCounts, checkBagPacks, bagState, bagNeeds, planBags, bagPacksFor, draftBagPacks, bagsGiven, bagsStillCount, giveText, noSizeText, haveText, sheetBagText };
 })();
 // ---- lib/helper-bag-view.js ----
 (function () {
@@ -1752,10 +1761,10 @@ function buildRoundBox(doc, { buttonClass = "s-btn s-btn-sm", nameOf, onAdd }) {
 }
 
 /** The saved drafts: one line each, Open and Delete (asks once, on the line). onOpen(draft); onDelete(draft) -> Promise<error text or "">. */
-function buildDraftList(doc, { buttonClass = "s-btn s-btn-sm", onOpen, onDelete }) {
+function buildDraftList(doc, { buttonClass = "s-btn s-btn-sm", onOpen, onDelete, onPrint = null }) {
   const node = mk(doc, "div", "hbv-drafts");
   node.hidden = true;
-  let sig = "", asking = "", list = [];
+  let sig = "", asking = "", list = [], canPrint = true;
   function draw() {
     node.textContent = "";
     node.hidden = !list.length;
@@ -1773,12 +1782,17 @@ function buildDraftList(doc, { buttonClass = "s-btn s-btn-sm", onOpen, onDelete 
         draw();
         if (err) { const r = [...node.children].find((x) => x.dataset.id === d.id); if (r) r.lastChild.textContent = err; }
       }), btn(doc, buttonClass, "Keep it", () => { asking = ""; draw(); }));
-      else row.append(btn(doc, buttonClass, "Open", () => onOpen(d)), btn(doc, buttonClass, "Delete", () => { asking = d.id; draw(); }));
+      else row.append(btn(doc, buttonClass, "Open", () => onOpen(d)), ...(onPrint && canPrint ? [btn(doc, buttonClass, "Print sheet", async (e) => { // B-3019
+        const b = e.currentTarget;
+        b.disabled = true; note.textContent = "";
+        const err = await onPrint(d);
+        b.disabled = false; note.textContent = err || "";
+      })] : []), btn(doc, buttonClass, "Delete", () => { asking = d.id; draw(); }));
       row.append(note);
       node.append(row);
     }
   }
-  return { node, update(drafts) { const s = JSON.stringify(drafts || []); if (s === sig) return; sig = s; list = drafts || []; draw(); } };
+  return { node, update(drafts, print = true) { const s = JSON.stringify([drafts || [], print]); if (s === sig) return; sig = s; canPrint = print; list = drafts || []; draw(); } };
 }
 __m["helper-batch-view.js"] = { buildRoundBox, buildDraftList };
 })();

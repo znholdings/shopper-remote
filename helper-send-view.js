@@ -290,14 +290,21 @@
     if (r && r.ok && r.result && r.result.ok) { putDraft(null, d.id); return ""; }
     return draftError(r, "No answer yet - press Delete again.");
   }
+  // B-3019: the sheet of a saved draft, made on the computer (the one Send would make), shown in the phone's own sheet. -> "" or what went wrong
+  function canPrint() { return !!(data && data.draftSheet && root.ShopperHelperSheet); }
+  async function printDraft(d) {
+    var r = await U.send("helperDraftSheet", { id: d.id }, null);
+    if (r && r.ok && r.result && r.result.ok && r.result.batch) { root.ShopperHelperSheet.show(r.result.batch); return ""; }
+    return draftError(r, "No answer yet - press Print sheet again.");
+  }
   var draftList = null;
   function paintDrafts() {
     var L = lib();
     if (!draftList && $("invSuggest") && L && typeof L.buildDraftList === "function") {
-      draftList = L.buildDraftList(doc, { buttonClass: "secondary-btn", onOpen: function (d) { open([], { draft: d }); }, onDelete: deleteDraft });
+      draftList = L.buildDraftList(doc, { buttonClass: "secondary-btn", onOpen: function (d) { open([], { draft: d }); }, onDelete: deleteDraft, onPrint: printDraft });
       $("invSuggest").appendChild(draftList.node);
     }
-    if (draftList) draftList.update(drafts() || []);
+    if (draftList) draftList.update(drafts() || [], canPrint());
   }
 
   function open(asins, extra) {
@@ -348,7 +355,9 @@
     var cancelBtn = U.btn("Cancel", "secondary-btn hpk-cancel", function () { close(); });
     var canDraft = drafts() !== null; // an older computer sends no drafts and does not know the command
     var draftBtn = U.btn("Save draft", "secondary-btn hpk-draft", function () { saveDraft(); });
-    btns.appendChild(cancelBtn); btns.appendChild(draftBtn); btns.appendChild(sendBtn);
+    var printing = false;
+    var printBtn = U.btn("Print sheet", "secondary-btn hpk-printdraft", function () { saveDraft(true); }); // B-3019
+    btns.appendChild(cancelBtn); btns.appendChild(draftBtn); btns.appendChild(printBtn); btns.appendChild(sendBtn);
     var askBox = el("div", "hpk-ask"); askBox.hidden = true;
     askBox.appendChild(el("p", "", "Save the changes?"));
     askBox.appendChild(U.btn("Save draft", "primary-btn", function () { saveDraft(); }));
@@ -402,6 +411,9 @@
       draftBtn.hidden = !!result || !canDraft;
       draftBtn.disabled = busy || saving || locked() || !data || !data.shelf || !order.length;
       draftBtn.textContent = saving ? "Saving..." : "Save draft";
+      printBtn.hidden = draftBtn.hidden || !canPrint();
+      printBtn.disabled = draftBtn.disabled || printing || !t.units || !!t.errors || bagBox.bad();
+      printBtn.textContent = printing ? "Making it..." : "Print sheet";
       askBox.hidden = !asking;
       foot.hidden = asking;
       sendBtn.disabled = busy || saving || !!result || !t.units || !!t.errors || !data || bagBox.bad();
@@ -439,13 +451,23 @@
     }
     // ---- the draft (B-3017): what he typed, nothing else ----
     function draftNow() { return { id: form.batchId, addId: form.addId, target: target, lines: order.map(function (a) { return { asin: a, units: String(typed.get(a) == null ? "" : typed.get(a)) }; }), bagEdits: bagBox.edits(), suggested: suggested, touched: Array.from(touched) }; }
-    async function saveDraft() {
+    async function saveDraft(print) { // print (B-3019): saved first, so the paper and the draft are the same; the window stays open
       if (busy || saving || locked() || result) return;
       saving = true; asking = false; note = ""; paintLines();
       var r = await sendDraft(draftNow(), openedAt);
       saving = false;
       if (r.error) { note = r.error; paintLines(); return; }
       savedSig = null;
+      if (print) {
+        openedAt = r.draft.at; savedSig = JSON.stringify(draftNow());
+        head.lastChild.textContent = "Draft - nothing leaves the House until you press Send.";
+        printing = true; paintLines();
+        var e = await printDraft(r.draft);
+        printing = false;
+        if (closed) return;
+        note = e; paintTotals();
+        return;
+      }
       picked.clear(); syncBoxes();
       close();
       U.toast("Draft saved.");
@@ -641,7 +663,7 @@
   root.ShopperHelperSend = Object.freeze({
     paintTile: paintTile, pickCell: pickCell, keepOnly: keepOnly, paintBar: paintBar, selectAll: selectAll, clearAll: clearAll, chips: chips, open: open,
     picked: function () { return Array.from(picked); }, ready: ready, missing: missing,
-    starNode: starNode, openPick: openPick, sendDraft: sendDraft, deleteDraft: deleteDraft, drafts: drafts, suggestNow: suggestNow, // B-3017: the Prep Helper page uses the same
+    starNode: starNode, openPick: openPick, sendDraft: sendDraft, deleteDraft: deleteDraft, printDraft: printDraft, canPrint: canPrint, drafts: drafts, suggestNow: suggestNow, // B-3017: the Prep Helper page uses the same
     paintSuggest: paintSuggest, paintBuylistStars: paintBuylistStars
   });
   var all = $("invPickAll"), clr = $("invPickClear"), snd = $("invPickSend");

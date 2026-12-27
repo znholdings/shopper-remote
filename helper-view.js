@@ -12,7 +12,7 @@
   var pane = doc.getElementById("helperPane");
   if (!P || !L || !pane) return;
   var U = P.ui;
-  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep", helperPickSet: "Prep Helper: good or not for him", helperDraftSave: "Prep Helper: save a draft", helperDraftDelete: "Prep Helper: delete a draft", helperBagsSet: "Prep Helper: poly bag count", bagStockCount: "Poly bags: your count", bagStockTick: "Poly bags: Bagged tick", bagStockRefresh: "Poly bags: check bags" }); } catch (e) { /* labels are cosmetic */ }
+  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep", helperPickSet: "Prep Helper: good or not for him", helperDraftSave: "Prep Helper: save a draft", helperDraftDelete: "Prep Helper: delete a draft", helperDraftSheet: "Prep Helper: the sheet of a draft", helperBagsSet: "Prep Helper: poly bag count", bagStockCount: "Poly bags: your count", bagStockTick: "Poly bags: Bagged tick", bagStockRefresh: "Poly bags: check bags" }); } catch (e) { /* labels are cosmetic */ }
 
   var data = null; // pages.helper (null = not sent yet)
   var ships = {}; // ASIN -> units in an unshipped ScanPower batch
@@ -21,7 +21,7 @@
   var search = "";
   var suggested = null; // B-2957: { notes: {ASIN: words}, suggest } after "Suggest a batch"
   var touched = new Set(); // B-3018: products whose number he changed himself
-  var draft = null, draftKeep = [], draftSaving = false; // B-3017: the open draft { id, addId, at }; its lines that are not in the House now
+  var draft = null, draftKeep = [], draftSaving = false, printing = false; // B-3017: the open draft { id, addId, at }; its lines that are not in the House now
   function clearPicks() { typed = {}; f.bagBox.clear(); suggested = null; touched = new Set(); draft = null; draftKeep = []; sendForm = null; addForm = null; f.suggestNote.hidden = true; }
   function pressBusy() { return sending || draftSaving || !!pressUnsure(); } // the form and its ids must stay as they are
   function formSig() { return JSON.stringify([draft && draft.id, target, typed]); } // a "Yes" counts only for the form it was asked about
@@ -174,11 +174,12 @@
     f.barText = el("div", "hlp-bar-text", "Nothing picked.");
     f.sendBtn = U.btn("Send", "primary-btn", doSend);
     f.draftBtn = U.btn("Save draft", "secondary-btn hlp-draft", function () { saveDraft(); }); // B-3017
-    f.drafts = L.buildDraftList(doc, { buttonClass: "secondary-btn", onOpen: function (d) { openDraft(d); }, onDelete: async function (d) { if (draft && draft.id === d.id && pressBusy()) return "Not now - its last press has no answer yet."; var e = await H().deleteDraft(d); if (!e && draft && draft.id === d.id) { clearPicks(); drawRows(); } return e; } });
+    f.drafts = L.buildDraftList(doc, { buttonClass: "secondary-btn", onOpen: function (d) { openDraft(d); }, onPrint: function (d) { return H().printDraft(d); }, onDelete: async function (d) { if (draft && draft.id === d.id && pressBusy()) return "Not now - its last press has no answer yet."; var e = await H().deleteDraft(d); if (!e && draft && draft.id === d.id) { clearPicks(); drawRows(); } return e; } });
     f.round = L.buildRoundBox(doc, { buttonClass: "secondary-btn", nameOf: function (a) { var r = rowOf(a); return r ? L.lineName(r) : ""; }, onAdd: function (a, to) { var r = rowOf(a); if (r && !sending) { typed[a] = String(Math.min(to, L.pickMax(r))); drawRows(); } } }); // B-3018
+    f.printBtn = U.btn("Print sheet", "secondary-btn hlp-printdraft", function () { saveDraft(true); }); // B-3019
     f.clearBtn = U.btn("Clear picks", "secondary-btn", function () { if (pressBusy()) return; clearPicks(); drawRows(); });
     f.bar.appendChild(f.barText);
-    var bb = el("div", "hlp-bar-btns"); bb.appendChild(f.clearBtn); bb.appendChild(f.draftBtn); bb.appendChild(f.sendBtn); f.bar.appendChild(bb);
+    var bb = el("div", "hlp-bar-btns"); bb.appendChild(f.clearBtn); bb.appendChild(f.draftBtn); bb.appendChild(f.printBtn); bb.appendChild(f.sendBtn); f.bar.appendChild(bb);
     f.sendBody.appendChild(f.drafts.node); f.sendBody.appendChild(f.targetField); f.sendBody.appendChild(f.targetNote); f.sendBody.appendChild(f.sendNote); f.sendBody.appendChild(f.search); f.sendBody.appendChild(f.suggestBtn); f.sendBody.appendChild(f.suggestNote); f.sendBody.appendChild(f.rows); f.sendBody.appendChild(f.round.node); f.sendBody.appendChild(f.bagBox.node); f.sendBody.appendChild(f.bar);
   }
 
@@ -475,7 +476,7 @@
   }
 
   // ---- B-3017: drafts (the same commands as the Pipeline tab's dialog, remote/helper-send-view.js) ----
-  async function saveDraft() {
+  async function saveDraft(print) { // print (B-3019): saved first, so the paper and the draft are the same; the picks stay
     if (sending || draftSaving || pressUnsure() || !Object.keys(typed).length) return;
     if (!draft) draft = { id: sendForm ? sendForm.id : L.newBatchId(), addId: addForm ? addForm.id : L.newAddId(), at: 0 }; // made once, kept for every save and for Send
     var lines = Object.keys(typed).map(function (a) { return { asin: a, units: String(typed[a]) }; });
@@ -485,6 +486,15 @@
     var r = await H().sendDraft({ id: draft.id, addId: draft.addId, target: target || "new", lines: lines, bagEdits: f.bagBox.edits(), suggested: !!(suggested && suggested.suggest), touched: Array.from(touched) }, draft.at);
     draftSaving = false;
     if (r.error) { note("warn", r.error); drawBar(); return; }
+    if (print) {
+      var d = draft;
+      d.at = r.draft.at; printing = true; drawBar();
+      var e = await H().printDraft(r.draft);
+      printing = false;
+      if (e) note("warn", "The draft is saved. " + e); else note("good", "Draft saved. Nothing leaves the House until you press Send.");
+      drawBar();
+      return;
+    }
     clearPicks(); target = "";
     note("good", "Draft saved. Nothing leaves the House until you open it and press Send.");
     drawSendHead(); drawRows();
@@ -586,10 +596,14 @@
     f.bagBox.update({ picks: t.errors ? [] : t.picks, rows: shelfRows(), bags: data && data.bags, disabled: sending });
     f.barText.textContent = t.errors ? "Fix the lines marked red." : t.units ? L.unitsText(t.units) + " unit" + (t.units === 1 ? "" : "s") + " picked - " + t.picks.length + " product" + (t.picks.length === 1 ? "" : "s") + " - pay " + L.moneyText(t.pay) + (t.noPrep ? " - " + t.noPrep + " with no prep on file" : "") : "Nothing picked.";
     var known = H().drafts ? H().drafts() : null; // null = the computer needs the new version
-    f.drafts.update(known || []);
+    var pr = !!(H().canPrint && H().canPrint()); // B-3019
+    f.drafts.update(known || [], pr);
     f.draftBtn.hidden = !known || !Object.keys(typed).length;
     f.draftBtn.disabled = sending || draftSaving || !!pressUnsure();
     f.draftBtn.textContent = draftSaving ? "Saving..." : "Save draft";
+    f.printBtn.hidden = f.draftBtn.hidden || !pr;
+    f.printBtn.disabled = f.draftBtn.disabled || printing || !t.units || !!t.errors || f.bagBox.bad();
+    f.printBtn.textContent = printing ? "Making it..." : "Print sheet";
     f.round.update({ suggest: suggested && suggested.suggest, units: new Map(t.picks.map(function (p) { return [p.asin, p.units]; })), touched: touched, show: !sending && !t.errors && !target && !pressUnsure() }); // B-3018
     f.sendBtn.disabled = sending || draftSaving || !t.units || !!t.errors || f.bagBox.bad();
     f.clearBtn.hidden = !Object.keys(typed).length && !draft;
@@ -686,6 +700,8 @@
     doc.body.appendChild(ov);
     doc.body.classList.add("hlp-printing");
   }
+
+  root.ShopperHelperSheet = Object.freeze({ show: showSheet }); // B-3019: the Pipeline tab prints a draft with the same sheet
 
   // ---- data in ----
   function editing() { if (pane.querySelector(".hpp-panel")) return true; /* B-2852: an open Edit prep panel is never redrawn from under him */ var a = doc.activeElement; return !!(a && pane.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox"); }
