@@ -6,7 +6,7 @@
   var pane = doc.getElementById("bagsPane");
   if (!P || !V || !pane) return;
   var U = P.ui;
-  var CMD = { count: "bagStockCount", tick: "bagStockTick", refresh: "bagStockRefresh", prep: "helperPrepSet" };
+  var CMD = { count: "bagStockCount", tick: "bagStockTick", refresh: "bagStockRefresh", orderYes: "bagOrderYes", orderAnswer: "bagOrderAnswer", prep: "helperPrepSet" };
   var wait = U.el("p", "muted small", "Waiting for the computer...");
   var host = U.el("div", "bsk-page");
   pane.appendChild(wait);

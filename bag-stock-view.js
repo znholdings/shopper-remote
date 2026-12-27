@@ -56,7 +56,49 @@
       act("count", { size: s, n: v }, b, s + ": count saved.");
     });
 
+    // B-2974: the order that waits for his yes, the cart that waits for his card, and what is ordered. Paying and Place order happen on the store's page.
+    const usd = (cents) => "$" + (Number(cents || 0) / 100).toFixed(2);
+    function drawOrder(box) {
+      const o = view.order;
+      if (!o) return;
+      const card = el("div", "bsk-order");
+      card.append(el("h3", "bsk-order-head", "Order bags"));
+      for (const a of o.asked) {
+        card.append(el("p", "", "Your cart: " + a.text + " for " + usd(a.total) + "."));
+        card.append(el("p", "bsk-hint", "Open checkout, enter your card on the store's page and press Place order. Then come back and say if you ordered."));
+        const row = el("div", "bsk-row");
+        const link = el("a", buttonClass + " bsk-go", "Open checkout");
+        link.href = a.link; link.target = "_blank"; link.rel = "noopener";
+        row.append(link, btn("I ordered them", (b) => act("orderAnswer", { id: a.id, placed: true }, b, "Saved. They count as on the way when the store ships them.")), btn("I didn't", (b) => act("orderAnswer", { id: a.id, placed: false }, b, "Saved.")));
+        card.append(row);
+      }
+      for (const p of o.placed) {
+        const row = el("div", "bsk-row");
+        row.append(el("span", "", "Ordered " + day(p.at) + ": " + p.text + (p.part ? "" : " for " + usd(p.total)) + (p.part ? ". The store shipped the rest; these were not in its mail." : ". Waiting for the store to ship.")), btn("I didn't order these", (b) => act("orderAnswer", { id: p.id, placed: false }, b, "Saved.")));
+        card.append(row);
+      }
+      if (o.lines.length) {
+        const list = el("div", "bsk-order-list");
+        for (const l of o.lines) {
+          const row = el("div", "bsk-order-row");
+          row.append(el("b", "", l.size), el("b", "", n(l.bags) + " bags"), el("span", "bsk-hint", n(l.waiting) + " units need one, " + n(l.onHand) + " bags left"));
+          list.append(row);
+        }
+        card.append(list);
+        const row = el("div", "bsk-row");
+        const yes = btn("Yes, fill the cart", (b) => act("orderYes", { products: o.products, total: o.total }, b, "The cart is ready. Press Open checkout."));
+        yes.classList.add("bsk-go");
+        row.append(el("b", "", "Total " + usd(o.total)), yes, el("span", "bsk-hint", "Free shipping. You pay on the store's page."));
+        card.append(row);
+      } else if (!o.asked.length && !o.placed.length) {
+        card.append(el("p", "bsk-hint", o.stale ? (o.at ? "Last worked out " + when(o.at) + ". Press Check bags for a new list." : "Press Check bags to see what to order.") : "Nothing to order right now."));
+      }
+      for (const t of o.notes) card.append(el("p", "bsk-hint", t));
+      box.append(card);
+    }
+
     function drawCard(box) {
+      drawOrder(box);
       const list = el("div", "bsk-sizes");
       for (const s of view.sizes) {
         const row = el("div", "bsk-row bsk-size-row");

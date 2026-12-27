@@ -14,6 +14,12 @@
 .bsk-acts { display: flex; flex: none; align-items: center; gap: 8px; }
 .bsk-acts .bsk-sel { width: 140px; min-width: 0; }
 .bsk-form { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--s-line); border-radius: var(--s-r); background: var(--s-surface-2); }
+/* B-2974: the order that waits for his yes */
+.bsk-order { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--s-line); border-radius: var(--s-r); background: var(--s-surface-2); }
+.bsk-order-head { margin: 0; font-size: 17px; }
+.bsk-order-list { display: flex; flex-direction: column; min-width: 0; }
+.bsk-order-row { display: grid; grid-template-columns: 52px 100px minmax(0, 1fr); gap: 2px 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--s-line-soft); font-variant-numeric: tabular-nums; }
+.bsk-order .bsk-go { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; text-decoration: none; }
 @container bskpage (min-width: 940px) {
   .bsk-page .bsk-size-row { display: grid; grid-template-columns: 52px 180px 142px 204px 118px 90px auto minmax(0, 1fr); }
   .bsk-page .bsk-size-row > .bsk-num { grid-column: 6; }
