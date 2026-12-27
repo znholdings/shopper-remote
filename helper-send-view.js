@@ -36,6 +36,7 @@
     data = d;
     ships = sh && sh.byAsin ? sh.byAsin : {};
     if (dlg) dlg.refresh();
+    paintDrafts();
     repaintStars();
   }
   P.register("helperpick", { render: render });
@@ -142,12 +143,13 @@
         if (!s.picks.length) return;
         var units = new Map(), notes = new Map();
         s.picks.forEach(function (x) { units.set(x.asin, x.units); notes.set(x.asin, x.note); });
-        open(s.picks.map(function (x) { return x.asin; }), { startUnits: units, notes: notes, footNote: words });
+        open(s.picks.map(function (x) { return x.asin; }), { startUnits: units, notes: notes, footNote: words, suggest: suggestNow() });
       }));
       box.appendChild(note);
       table.parentNode.insertBefore(box, table);
     }
     box.hidden = !show;
+    paintDrafts();
   }
 
   // ---- the tile -------------------------------------------------------------------------------------------------------------------------
@@ -261,6 +263,43 @@
   }
   function openBatches() { return data && Array.isArray(data.open) ? data.open : []; }
 
+  // ---- B-3017: the saved drafts. null = this computer's version does not know drafts yet ----
+  function drafts() {
+    if (!data || !Array.isArray(data.drafts)) return null;
+    var L = lib();
+    if (!L || typeof L.openDrafts !== "function") return null;
+    var m = {}; data.drafts.forEach(function (d) { m[d.id] = d; });
+    return L.openDrafts(m, openBatches().concat(data.earlier || []));
+  }
+  function suggestNow() { var s = sug(); return s && Array.isArray(s.options) ? { options: s.options, target: s.target, days: s.days } : null; }
+  function putDraft(d, id) { // shown at once; the computer's next publish says the same
+    if (!data || !Array.isArray(data.drafts)) return;
+    data.drafts = data.drafts.filter(function (x) { return x.id !== id; });
+    if (d) data.drafts.unshift(d);
+    paintDrafts();
+  }
+  function draftError(r, words) { return (r && r.result && r.result.error) || (r && !r.ok && (r.status === "rejected" || r.status === "not sent") && r.reason) || words; }
+  async function sendDraft(d, openedAt) {
+    var r = await U.send("helperDraftSave", { draft: d, openedAt: openedAt || 0 }, null);
+    var res = r && r.result;
+    if (r && r.ok && res && res.ok && res.draft) { putDraft(res.draft, res.draft.id); return { draft: res.draft }; }
+    return { error: draftError(r, "No answer yet - nothing is known to be saved. Press Save draft again.") };
+  }
+  async function deleteDraft(d) {
+    var r = await U.send("helperDraftDelete", { id: d.id }, null);
+    if (r && r.ok && r.result && r.result.ok) { putDraft(null, d.id); return ""; }
+    return draftError(r, "No answer yet - press Delete again.");
+  }
+  var draftList = null;
+  function paintDrafts() {
+    var L = lib();
+    if (!draftList && $("invSuggest") && L && typeof L.buildDraftList === "function") {
+      draftList = L.buildDraftList(doc, { buttonClass: "secondary-btn", onOpen: function (d) { open([], { draft: d }); }, onDelete: deleteDraft });
+      $("invSuggest").appendChild(draftList.node);
+    }
+    if (draftList) draftList.update(drafts() || []);
+  }
+
   function open(asins, extra) {
     if (dlg) return;
     var miss = missing();
@@ -270,15 +309,22 @@
 
   function makeDialog(asins, extra) {
     var L = lib();
-    var form = L.makeForm(); // ONE id per dialog, reused on every retry
+    var draft = extra.draft || null; // B-3017: a saved draft - its lines, bags, "Send to" and its OWN two ids (so it can only go out once)
+    var form = draft ? { batchId: draft.id, addId: draft.addId } : L.makeForm(); // ONE id per dialog, reused on every retry
+    var order = (draft ? draft.lines.map(function (l) { return l.asin; }) : asins).map(up); // the products on it
+    var sug0 = extra.suggest || (draft && draft.suggested ? suggestNow() : null); // B-3018
+    var suggested = !!(extra.suggest || (draft && draft.suggested));
+    var touched = new Set((draft && draft.touched) || []); // products he changed or took off himself: never offered again
+    var openedAt = draft ? draft.at : 0, savedSig = null, saving = false, asking = false;
     var opener = doc.activeElement;
     var lines = [], gone = [];
     var typed = new Map();
-    var target = "new";
+    var target = draft ? draft.target : "new";
+    if (draft) draft.lines.forEach(function (l) { typed.set(up(l.asin), l.units); });
     var editing = new Set();
     var snapshot = null; // { target, picks, units } - what the first press sent; a retry sends exactly this
     var busy = false, closed = false, result = null, note = "", prepNote = {};
-    var toSig = "";
+    var toSig = "", loaded = false;
     var dropped = ""; // "that batch is not out any more" after a republish
 
     var over = el("div", "hpk-overlay");
@@ -287,7 +333,7 @@
     var head = el("div", "hpk-head");
     var title = el("h3", "hpk-title", "Send to Prep Helper"); title.id = "hpkTitle";
     head.appendChild(title);
-    head.appendChild(el("p", "hpk-sub muted small", "They leave the House when you press Send."));
+    head.appendChild(el("p", "hpk-sub muted small", draft ? "Draft - nothing leaves the House until you press Send." : "They leave the House when you press Send."));
     var toSel = U.select([["new", "New batch"]]);
     toSel.id = "hpkTarget";
     var toField = U.field("Send to", toSel);
@@ -300,13 +346,24 @@
     var btns = el("div", "hpk-btns");
     var sendBtn = U.btn("Send", "primary-btn hpk-send", function () { press(); });
     var cancelBtn = U.btn("Cancel", "secondary-btn hpk-cancel", function () { close(); });
-    btns.appendChild(cancelBtn); btns.appendChild(sendBtn);
+    var canDraft = drafts() !== null; // an older computer sends no drafts and does not know the command
+    var draftBtn = U.btn("Save draft", "secondary-btn hpk-draft", function () { saveDraft(); });
+    btns.appendChild(cancelBtn); btns.appendChild(draftBtn); btns.appendChild(sendBtn);
+    var askBox = el("div", "hpk-ask"); askBox.hidden = true;
+    askBox.appendChild(el("p", "", "Save the changes?"));
+    askBox.appendChild(U.btn("Save draft", "primary-btn", function () { saveDraft(); }));
+    askBox.appendChild(U.btn("Don't save", "secondary-btn", function () { savedSig = null; close(); }));
+    askBox.appendChild(U.btn("Keep editing", "secondary-btn", function () { asking = false; paintTotals(); }));
+    var addSel = U.select([["", "Add a product..."]]); addSel.classList.add("hpk-add"); addSel.setAttribute("aria-label", "Add a product");
+    var roundBox = typeof L.buildRoundBox === "function" ? L.buildRoundBox(doc, { buttonClass: "secondary-btn", nameOf: function (a) { var r = rowOf(a); return r ? L.lineName(r) : ""; }, onAdd: function (a, to) { putLine(a, to); } }) : null; // B-3018
     foot.appendChild(totalsEl); foot.appendChild(btns);
     sheet.appendChild(head); sheet.appendChild(toField); sheet.appendChild(status); sheet.appendChild(list);
     if (extra.footNote) sheet.appendChild(el("p", "muted small hpk-suggest", extra.footNote)); // B-2957
     var bagBox = L.buildBagBox(doc, { inputClass: "pg-input", onChange: function () { paintTotals(); } }); // B-2969: the poly bags to hand over
+    if (roundBox) sheet.appendChild(roundBox.node);
+    sheet.appendChild(addSel);
     sheet.appendChild(bagBox.node);
-    sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(foot);
+    sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(foot); sheet.appendChild(askBox);
     over.appendChild(sheet);
 
     function locked() { return !!snapshot && !result; }
@@ -317,7 +374,7 @@
 
     function paintTarget() {
       var cs = choices();
-      if (!cs.some(function (c) { return c.value === target; })) { // the batch is not out any more (it came back or was cancelled)
+      if (data && !cs.some(function (c) { return c.value === target; })) { // the batch is not out any more (it came back or was cancelled)
         if (locked()) { /* the press already left for it: keep it as sent, a look comes first */ } else { if (target !== "new") dropped = "That batch is not out any more - pick where to send again."; target = "new"; }
       }
       var sig = JSON.stringify(cs.map(function (c) { return [c.value, c.label]; })) + "|" + locked();
@@ -340,13 +397,58 @@
       if (result) bagBox.node.hidden = true;
       totalsEl.textContent = result ? "" : L.totalsText(t);
       sendBtn.hidden = !!result;
-      sendBtn.disabled = busy || !!result || !t.units || !!t.errors || !data || bagBox.bad();
+      if (roundBox) roundBox.update({ suggest: sug0, units: new Map(t.picks.map(function (p) { return [up(p.asin), p.units]; })), touched: touched, show: !busy && !saving && !locked() && !result && !t.errors && target === "new" });
+      paintAdd();
+      draftBtn.hidden = !!result || !canDraft;
+      draftBtn.disabled = busy || saving || locked() || !data || !data.shelf || !order.length;
+      draftBtn.textContent = saving ? "Saving..." : "Save draft";
+      askBox.hidden = !asking;
+      foot.hidden = asking;
+      sendBtn.disabled = busy || saving || !!result || !t.units || !!t.errors || !data || bagBox.bad();
       sendBtn.textContent = busy ? "Sending..." : locked() ? "Send again" : (target !== "new" ? "Add to " + String(choice().label).replace(/ \(.*/, "") : "Send");
       cancelBtn.textContent = result ? "Close" : "Cancel";
-      cancelBtn.disabled = busy;
+      cancelBtn.disabled = busy || saving;
       msg.textContent = result ? "" : (note || dropped);
       msg.hidden = !msg.textContent;
       paintTarget();
+    }
+    function rowOf(a) { return shelfRows().filter(function (r) { return up(r.asin) === a && L.pickMax(r) > 0; })[0] || null; }
+    var addSig = "";
+    function paintAdd() {
+      var off = result || locked() || busy ? [] : shelfRows().filter(function (r) { return L.pickMax(r) > 0 && order.indexOf(up(r.asin)) < 0; }).sort(function (a, b) { return L.lineName(a).localeCompare(L.lineName(b)); });
+      addSel.hidden = !off.length;
+      var s = off.map(function (r) { return r.asin; }).join();
+      if (s === addSig) return;
+      addSig = s;
+      addSel.textContent = "";
+      [["", "Add a product..."]].concat(off.map(function (r) { return [up(r.asin), L.lineName(r) + " - " + L.unitsText(L.pickMax(r)) + " in House"]; })).forEach(function (x) { var o = doc.createElement("option"); o.value = x[0]; o.textContent = x[1]; addSel.appendChild(o); });
+      addSel.value = "";
+    }
+    function putLine(a, units) {
+      var r = rowOf(a);
+      if (!r || busy || saving || locked() || result) return;
+      if (order.indexOf(a) < 0) { order.push(a); lines.push(r); }
+      typed.set(a, String(Math.min(units, L.pickMax(r))));
+      paintLines();
+    }
+    function dropLine(a) {
+      order = order.filter(function (x) { return x !== a; });
+      lines = lines.filter(function (r) { return up(r.asin) !== a; });
+      typed["delete"](a); editing["delete"](a); touched.add(a);
+      paintLines();
+    }
+    // ---- the draft (B-3017): what he typed, nothing else ----
+    function draftNow() { return { id: form.batchId, addId: form.addId, target: target, lines: order.map(function (a) { return { asin: a, units: String(typed.get(a) == null ? "" : typed.get(a)) }; }), bagEdits: bagBox.edits(), suggested: suggested, touched: Array.from(touched) }; }
+    async function saveDraft() {
+      if (busy || saving || locked() || result) return;
+      saving = true; asking = false; note = ""; paintLines();
+      var r = await sendDraft(draftNow(), openedAt);
+      saving = false;
+      if (r.error) { note = r.error; paintLines(); return; }
+      savedSig = null;
+      picked.clear(); syncBoxes();
+      close();
+      U.toast("Draft saved.");
     }
     function paintStatus() {
       var s = !data ? "The laptop has not sent the Prep Helper list yet." : !data.shelf ? "The laptop has not sent the House list for the Prep Helper yet." : data.shelf && !data.shelf.known ? "The Pipeline has not been read yet - run a refresh on the laptop first." : gone.length ? "Left out - not on the phone's House list any more: " + gone.join(", ") + "." : "";
@@ -383,14 +485,18 @@
       var qty = U.input("number", { min: "0", max: String(L.pickMax(r)), step: "1", inputmode: "numeric" });
       qty.className = "pg-input hpk-qty";
       qty.value = typed.has(a) ? typed.get(a) : "";
-      qty.disabled = busy || locked() || !!result;
+      qty.disabled = busy || saving || locked() || !!result;
       qty.setAttribute("aria-label", "Units to send: " + L.lineName(r));
       var err = el("span", "hpk-err small", "");
       err.setAttribute("role", "alert");
       function check() { var p = L.pickUnits(qty.value, r); err.textContent = p.ok ? "" : p.error; row.classList.toggle("hpk-bad", !p.ok); }
-      qty.addEventListener("input", function () { typed.set(a, qty.value); check(); paintTotals(); });
+      qty.addEventListener("input", function () { typed.set(a, qty.value); touched.add(a); check(); paintTotals(); });
       check();
-      pick.appendChild(qty); pick.appendChild(err);
+      var x = U.btn("\u00d7", "secondary-btn hpk-x", function () { dropLine(a); });
+      x.setAttribute("aria-label", "Take off: " + L.lineName(r));
+      x.disabled = busy || saving || locked() || !!result;
+      var qrow = el("div", "hpk-qrow"); qrow.appendChild(qty); qrow.appendChild(x);
+      pick.appendChild(qrow); pick.appendChild(err);
       row.appendChild(pick);
       if (editing.has(a) && r.canEditPrep && typeof L.buildPrepPanel === "function") {
         var host = el("div", "hpk-panel");
@@ -410,7 +516,7 @@
       resultBox.textContent = "";
       resultBox.hidden = !result;
       if (!result) return;
-      list.hidden = true; toField.hidden = true;
+      list.hidden = true; toField.hidden = true; head.lastChild.hidden = true;
       resultBox.className = "hpk-result hpk-" + result.kind;
       resultBox.appendChild(el("p", "", result.text));
       if (result.kind === "done" && typeof switchTab === "function") { // eslint-disable-line no-undef
@@ -447,7 +553,7 @@
       return "unknown";
     }
     async function press() {
-      if (busy || result) return;
+      if (busy || saving || result) return;
       if (!snapshot) {
         var t = totals();
         if (!t.picks.length || t.errors || bagBox.bad()) return;
@@ -476,8 +582,9 @@
     // the sent press is on the record (done or pending)
     function finish(kind, res) {
       var b = res && res.batch;
-      var units = L.unitsText(snapshot.units);
-      var s = snapshot.units === 1 ? "" : "s";
+      var sent = typeof L.sentUnits === "function" ? L.sentUnits(res, snapshot.target, snapshot.units) : snapshot.units;
+      var units = L.unitsText(sent);
+      var s = sent === 1 ? "" : "s";
       var text;
       if (kind === "pending") text = L.pendingText(res);
       else if (snapshot.target === "new") text = "Batch #" + ((b && b.no) || "?") + " sent - " + units + " unit" + s + ". Open the Prep Helper page to print the sheet.";
@@ -499,15 +606,19 @@
     }
     function load() {
       if (!data || !data.shelf) { paintLines(); return; }
-      var d = L.dialogLines(asins, shelfRows());
+      var d = L.dialogLines(order, shelfRows());
       lines = d.lines; gone = d.gone;
       var start = L.startTyped(lines);
       if (extra.startUnits) lines.forEach(function (r) { var k = up(r.asin); if (extra.startUnits.has(k)) start.set(k, String(Math.min(extra.startUnits.get(k), L.pickMax(r)))); }); // B-2957
       start.forEach(function (v, k) { if (!typed.has(k)) typed.set(k, v); });
+      if (draft && !loaded) bagBox.setEdits(draft.bagEdits);
       paintLines();
+      if (draft && !loaded) savedSig = JSON.stringify(draftNow());
+      loaded = true;
     }
     function close() {
-      if (closed || busy) return;
+      if (closed || busy || saving) return;
+      if (savedSig && !result && !locked() && JSON.stringify(draftNow()) !== savedSig) { asking = true; paintTotals(); return; }
       closed = true;
       doc.removeEventListener("keydown", onKey, true);
       if (over.parentNode) over.parentNode.removeChild(over);
@@ -518,6 +629,7 @@
     function onKey(e) { if (e.key === "Escape") { e.stopPropagation(); close(); } }
 
     toSel.addEventListener("change", function () { if (locked() || result) { toSel.value = target; return; } target = toSel.value; note = ""; dropped = ""; paintTotals(); });
+    addSel.addEventListener("change", function () { var a = addSel.value; var r = a && rowOf(a); if (r) putLine(a, L.pickMax(r)); });
     over.addEventListener("click", function (e) { if (e.target === over) close(); });
     doc.addEventListener("keydown", onKey, true);
     doc.body.appendChild(over);
@@ -529,7 +641,8 @@
   root.ShopperHelperSend = Object.freeze({
     paintTile: paintTile, pickCell: pickCell, keepOnly: keepOnly, paintBar: paintBar, selectAll: selectAll, clearAll: clearAll, chips: chips, open: open,
     picked: function () { return Array.from(picked); }, ready: ready, missing: missing,
-    starNode: starNode, openPick: openPick, paintSuggest: paintSuggest, paintBuylistStars: paintBuylistStars
+    starNode: starNode, openPick: openPick, sendDraft: sendDraft, deleteDraft: deleteDraft, drafts: drafts, suggestNow: suggestNow, // B-3017: the Prep Helper page uses the same
+    paintSuggest: paintSuggest, paintBuylistStars: paintBuylistStars
   });
   var all = $("invPickAll"), clr = $("invPickClear"), snd = $("invPickSend");
   if (all) all.addEventListener("click", selectAll);

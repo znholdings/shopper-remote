@@ -65,7 +65,8 @@ input.pg-input.hpk-qty { flex: none; width: 96px; max-width: 96px; text-align: r
 
 /* B-2957: the Prep Helper star (its own surface, so it reads on every card fill) and Suggest a batch */
 .inv-helper-star { display: inline-block; width: auto; min-width: 28px; min-height: 24px; margin: 0 4px; padding: 0 6px; font-size: 14px; line-height: 22px; background: var(--s-surface); color: var(--s-text); border: 1px solid var(--s-line); border-radius: 8px; vertical-align: middle; }
-.inv-helper-star[hidden], #invSuggest[hidden], #blHelperShort/* B-2969: the poly bag boxes - the same block as lib/helper-bag-view.css */
+.inv-helper-star[hidden], #invSuggest[hidden], #blHelperShort[hidden] { display: none !important; }
+/* B-2969: the poly bag boxes - the same block as lib/helper-bag-view.css */
 .hbg-box { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface-2); color: var(--s-text); font-size: 13px; min-width: 0; }
 .hbg-box p { margin: 0; overflow-wrap: anywhere; }
 .hbg-sum { font-weight: 700; }
@@ -104,3 +105,22 @@ input.pg-input.hpk-qty { flex: none; width: 96px; max-width: 96px; text-align: r
 .bsk-box input[type="number"], .bsk-box select, .bsk-box button, .bsk-tick, .bsk-sum { min-height: 44px; }
 .bsk-sum { display: list-item; line-height: 44px; }
 .bsk-tick input { width: 22px; height: 22px; }
+
+/* B-3017 / B-3018 (lib/helper-batch-view.js): what to add to a small batch, and the saved drafts */
+.hbv-round { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface-2); color: var(--s-text); font-size: 13px; min-width: 0; }
+.hbv-round p { margin: 0; font-weight: 700; }
+.hbv-round-row, .hbv-draft { display: flex; align-items: center; gap: 6px 10px; min-width: 0; }
+.hbv-round-row > button { flex: none; width: auto; min-width: 72px; }
+.hbv-round-words { min-width: 0; overflow-wrap: anywhere; }
+.hbv-drafts { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; color: var(--s-text); font-size: 13px; }
+.hbv-draft { flex-wrap: wrap; }
+.hbv-draft > button { flex: none; width: auto; }
+.hbv-draft-text { font-weight: 700; overflow-wrap: anywhere; }
+.hbv-draft-note { color: var(--s-red-ink); }
+.hbv-draft-note:empty { display: none; }
+.hbv-round[hidden], .hbv-drafts[hidden] { display: none; }
+.hpk-qrow { display: flex; align-items: center; gap: 6px; }
+.hpk-x { flex: none; width: 44px; min-width: 44px; padding: 0; }
+.hpk-add { width: 100%; margin-top: 10px; }
+.hpk-ask { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.hpk-ask p { margin: 0; font-weight: 700; }
