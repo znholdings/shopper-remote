@@ -118,6 +118,12 @@ input.pg-input.hpk-qty { flex: none; width: 96px; max-width: 96px; text-align: r
 .hbv-draft-text { font-weight: 700; overflow-wrap: anywhere; }
 .hbv-draft-note { color: var(--s-red-ink); }
 .hbv-draft-note:empty { display: none; }
+/* B-3021: the Transfer date / Return date boxes (lib/helper-dates.js) */
+.hdt-row { display: flex; margin: 10px 0; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; font-size: 13px; }
+.hdt-field { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.hdt-input { width: 170px; }
+.hdt-note { color: var(--s-text-muted); }
+.hdt-note:empty, .hdt-row[hidden] { display: none; }
 .hbv-round[hidden], .hbv-drafts[hidden] { display: none; }
 .hpk-qrow { display: flex; align-items: center; gap: 6px; }
 .hpk-x { flex: none; width: 44px; min-width: 44px; padding: 0; }

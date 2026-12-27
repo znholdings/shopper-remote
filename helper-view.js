@@ -12,7 +12,7 @@
   var pane = doc.getElementById("helperPane");
   if (!P || !L || !pane) return;
   var U = P.ui;
-  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep", helperPickSet: "Prep Helper: good or not for him", helperDraftSave: "Prep Helper: save a draft", helperDraftDelete: "Prep Helper: delete a draft", helperDraftSheet: "Prep Helper: the sheet of a draft", helperBagsSet: "Prep Helper: poly bag count", bagStockCount: "Poly bags: your count", bagStockTick: "Poly bags: Bagged tick", bagStockRefresh: "Poly bags: check bags" }); } catch (e) { /* labels are cosmetic */ }
+  try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { helperSend: "Prep Helper: send a batch", helperReturn: "Prep Helper: mark a batch back", helperCancel: "Prep Helper: cancel a batch", helperMarkPaid: "Prep Helper: mark paid", helperFinish: "Prep Helper: finish a saved press", helperAdd: "Prep Helper: add to a batch", helperPrepSet: "Prep Helper: save prep", helperReprep: "Prep Helper: print with today's prep", helperPickSet: "Prep Helper: good or not for him", helperDatesSet: "Prep Helper: transfer and return date", helperDraftSave: "Prep Helper: save a draft", helperDraftDelete: "Prep Helper: delete a draft", helperDraftSheet: "Prep Helper: the sheet of a draft", helperBagsSet: "Prep Helper: poly bag count", bagStockCount: "Poly bags: your count", bagStockTick: "Poly bags: Bagged tick", bagStockRefresh: "Poly bags: check bags" }); } catch (e) { /* labels are cosmetic */ }
 
   var data = null; // pages.helper (null = not sent yet)
   var ships = {}; // ASIN -> units in an unshipped ScanPower batch
@@ -22,7 +22,7 @@
   var suggested = null; // B-2957: { notes: {ASIN: words}, suggest } after "Suggest a batch"
   var touched = new Set(); // B-3018: products whose number he changed himself
   var draft = null, draftKeep = [], draftSaving = false, printing = false; // B-3017: the open draft { id, addId, at }; its lines that are not in the House now
-  function clearPicks() { typed = {}; f.bagBox.clear(); suggested = null; touched = new Set(); draft = null; draftKeep = []; sendForm = null; addForm = null; f.suggestNote.hidden = true; }
+  function clearPicks() { typed = {}; f.bagBox.clear(); f.dates.set(null); suggested = null; touched = new Set(); draft = null; draftKeep = []; sendForm = null; addForm = null; f.suggestNote.hidden = true; }
   function pressBusy() { return sending || draftSaving || !!pressUnsure(); } // the form and its ids must stay as they are
   function formSig() { return JSON.stringify([draft && draft.id, target, typed]); } // a "Yes" counts only for the form it was asked about
   function H() { return root.ShopperHelperSend || {}; }
@@ -164,6 +164,7 @@
     f.suggestNote.hidden = true;
     f.rows = el("div", "hlp-rows");
     f.bagBox = L.buildBagBox(doc, { inputClass: "pg-input", onChange: function () { drawBar(); } });
+    f.dates = L.buildDateBox(doc, { inputClass: "pg-input" }); // B-3021
     f.bar = el("div", "hlp-bar");
     f.barText = el("div", "hlp-bar-text", "Nothing picked.");
     f.sendBtn = U.btn("Send", "primary-btn", doSend);
@@ -174,7 +175,7 @@
     f.clearBtn = U.btn("Clear picks", "secondary-btn", function () { if (pressBusy()) return; clearPicks(); drawRows(); });
     f.bar.appendChild(f.barText);
     var bb = el("div", "hlp-bar-btns"); bb.appendChild(f.clearBtn); bb.appendChild(f.draftBtn); bb.appendChild(f.printBtn); bb.appendChild(f.sendBtn); f.bar.appendChild(bb);
-    f.sendBody.appendChild(f.drafts.node); f.sendBody.appendChild(f.targetField); f.sendBody.appendChild(f.targetNote); f.sendBody.appendChild(f.sendNote); f.sendBody.appendChild(f.search); f.sendBody.appendChild(f.suggestBtn); f.sendBody.appendChild(f.suggestNote); f.sendBody.appendChild(f.rows); f.sendBody.appendChild(f.round.node); f.sendBody.appendChild(f.bagBox.node); f.sendBody.appendChild(f.bar);
+    f.sendBody.appendChild(f.drafts.node); f.sendBody.appendChild(f.targetField); f.sendBody.appendChild(f.targetNote); f.sendBody.appendChild(f.sendNote); f.sendBody.appendChild(f.search); f.sendBody.appendChild(f.suggestBtn); f.sendBody.appendChild(f.suggestNote); f.sendBody.appendChild(f.rows); f.sendBody.appendChild(f.round.node); f.sendBody.appendChild(f.bagBox.node); f.sendBody.appendChild(f.dates.node); f.sendBody.appendChild(f.bar);
   }
 
   function note(kind, text, printId) {
@@ -279,6 +280,14 @@
     card.appendChild(head);
     if (b.added && b.added.units > 0) card.appendChild(el("div", "muted small hlp-added", L.unitsText(b.added.units) + " unit" + (b.added.units === 1 ? "" : "s") + " added since it was sent" + (b.added.at ? " (last " + L.dayText(b.added.at) + ")" : "") + "."));
     if (b.earned > 0) card.appendChild(el("div", "muted small", "Back so far: " + L.moneyText(b.earned) + " earned at " + L.moneyText(b.rate) + " a unit."));
+    if (datesOn()) { // B-3021: saved as he picks one
+      var dates = L.buildDateBox(doc, { inputClass: "pg-input", dates: b, onChange: function (d) {
+        b.transferDate = d.transferDate; b.returnDate = d.returnDate; // the sheet printed from here has them at once
+        dates.say("Saving...");
+        U.send("helperDatesSet", { batchId: b.id, transferDate: d.transferDate, returnDate: d.returnDate }, null).then(function (r) { var x = r && r.result; dates.say(r && r.ok && x && x.ok ? "Saved" : (x && x.error) || "No answer yet - pick the date again."); });
+      } });
+      card.appendChild(dates.node);
+    }
     var acts = el("div", "hlp-b-acts");
     var form = backForms[b.id];
     // no Close while a press has no answer: closing and opening again would make a NEW return id (it could count twice) - only Save again, which reuses the id
@@ -477,7 +486,7 @@
     if (suggested) touched.forEach(function (a) { if (typed[a] == null && rowOf(a)) lines.push({ asin: a, units: "0" }); });
     draftKeep.forEach(function (l) { if (!lines.some(function (x) { return x.asin === l.asin; })) lines.push(l); });
     draftSaving = true; drawBar();
-    var r = await H().sendDraft({ id: draft.id, addId: draft.addId, target: target || "new", lines: lines, bagEdits: f.bagBox.edits(), suggested: !!(suggested && suggested.suggest), touched: Array.from(touched) }, draft.at);
+    var r = await H().sendDraft({ dates: f.dates.get(), id: draft.id, addId: draft.addId, target: target || "new", lines: lines, bagEdits: f.bagBox.edits(), suggested: !!(suggested && suggested.suggest), touched: Array.from(touched) }, draft.at);
     draftSaving = false;
     if (r.error) { note("warn", r.error); drawBar(); return; }
     if (print) {
@@ -508,6 +517,7 @@
     var want = d.target === "new" ? "" : d.target;
     target = openBatches().some(function (b) { return b.id === want && b.state === "out"; }) ? want : "";
     f.bagBox.setEdits(d.bagEdits);
+    f.dates.set(d.dates);
     suggested = d.suggested ? { notes: {}, suggest: H().suggestNow() } : null;
     search = ""; f.search.value = "";
     f.suggestNote.textContent = ["Draft - nothing leaves the House until you press Send.", want && !target ? "That batch is not out any more - pick where to send again." : "", gone.length ? "Left out - not in the House any more: " + gone.join(", ") + "." : ""].filter(Boolean).join(" ");
@@ -577,6 +587,7 @@
     return row;
   }
   function totals() { var tb = targetBatch(); return L.pickTotals(typed, shelfRows(), tb ? tb.rate : rate()); }
+  function datesOn() { return !!(data && data.sheetDates); } // B-3021: an older computer does not keep them
   function bagsNow(body) { if (data && data.bags) body.bagPacks = f.bagBox.packs(); return body; } // B-2969
   function drawBags() {
     f.bagSec.hidden = !data.bags || !Object.keys(data.bags).length; // an older computer sends none
@@ -595,6 +606,8 @@
     f.draftBtn.hidden = !known || !Object.keys(typed).length;
     f.draftBtn.disabled = sending || draftSaving || !!pressUnsure();
     f.draftBtn.textContent = draftSaving ? "Saving..." : "Save draft";
+    f.dates.node.hidden = !datesOn() || !Object.keys(typed).length || !!target;
+    f.dates.lock(sending || draftSaving);
     f.printBtn.hidden = f.draftBtn.hidden || !pr;
     f.printBtn.disabled = f.draftBtn.disabled || printing || !t.units || !!t.errors || f.bagBox.bad();
     f.printBtn.textContent = printing ? "Making it..." : "Print sheet";
@@ -618,7 +631,7 @@
     if (!(await asked) || formMoved(was)) return;
     if (!sendForm) sendForm = { id: draft ? draft.id : L.newBatchId(), unsure: false }; // made once per form, kept until "done"
     sending = true; drawBar();
-    var r = await U.send("helperSend", bagsNow({ batchId: sendForm.id, picks: t.picks }), f.sendBtn);
+    var r = await U.send("helperSend", bagsNow(Object.assign({ batchId: sendForm.id, picks: t.picks }, datesOn() ? { dates: f.dates.get() } : {})), f.sendBtn);
     sending = false;
     if (r.ok && r.result && r.result.batch) { // only an answer that holds the batch is "done"; a too-long or empty answer is "no answer yet" (the form and its id stay)
       var b = r.result.batch;

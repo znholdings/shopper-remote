@@ -69,47 +69,57 @@ input.pg-input.hlp-qty { flex: none; width: 84px; max-width: 84px; text-align: r
 }
 
 /* hps:begin */
-.hps-sheet { box-sizing: border-box; width: 100%; max-width: 8in; margin: 0 auto; padding: 16px; background: white; color: black; font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.3; }
-.hps-head { margin: 0 0 12px; }
-.hps-title { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.2; }
-.hps-warn { margin: 6px 0 0; font-size: 13px; font-weight: 700; }
+/* B-3021: Codex's "Prep ledger". Points, because this is paper: 540pt wide = Letter with half-inch margins. */
+.hps-sheet { box-sizing: border-box; width: 100%; max-width: 540pt; margin: 0 auto; padding: 16px 0; background: white; color: black; font: 400 10pt/12pt Arial, Helvetica, sans-serif; font-variant-numeric: tabular-nums; }
+.hps-sheet * { box-sizing: border-box; }
+.hps-sheet.hps-sheet.hps-sheet.hps-sheet h1.hps-title { margin: 0; padding: 0 0 5pt; border-bottom: 1.5pt solid black; font: 700 21pt/25pt Arial, Helvetica, sans-serif; font-family: Arial, Helvetica, sans-serif !important; font-size: 21pt !important; letter-spacing: 0; color: black; }
+.hps-dates { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; padding: 10pt 0 11pt; }
+.hps-date { font-weight: 700; white-space: nowrap; }
+.hps-date-v { margin-left: 3pt; font-size: 12pt; }
+.hps-date-line { display: inline-block; width: 112pt; height: 14pt; margin-left: 3pt; border-bottom: 0.75pt solid black; vertical-align: baseline; }
+.hps-warn { margin: 0 0 9pt; padding: 3pt 6pt; border-left: 2pt solid black; font-size: 10pt; font-weight: 700; }
 .hps-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.hps-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px; border-bottom: 2px solid black; }
-.hps-table td { padding: 8px 4px; border-bottom: 1px solid black; vertical-align: top; overflow-wrap: anywhere; }
-.hps-row { break-inside: avoid; page-break-inside: avoid; }
-.hps-c-box { width: 32px; text-align: center; }
-.hps-box { display: inline-block; width: 18px; height: 18px; border: 2px solid black; vertical-align: middle; }
-.hps-name { display: block; font-size: 16px; font-weight: 800; }
-.hps-added { display: block; font-size: 11px; font-weight: 400; }
-.hps-c-pieces { width: 64px; text-align: right; font-size: 18px; font-weight: 800; }
-.hps-c-units { width: 64px; text-align: right; font-size: 18px; font-weight: 800; }
-th.hps-c-pieces, th.hps-c-units { font-size: 11px; font-weight: 700; }
-.hps-c-prep { width: 30%; }
-.hps-bag { display: block; font-size: 20px; font-weight: 800; }
+.hps-table thead { display: table-header-group; }
+.hps-table th { padding: 4pt; border-bottom: 1.25pt solid black; font: 700 9pt/10.5pt Arial, Helvetica, sans-serif; text-align: left; vertical-align: bottom; text-transform: none; letter-spacing: 0; color: black; background: none; }
+.hps-table td { height: 32pt; padding: 5pt 4pt; border-bottom: 0.5pt solid black; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.hps-row, .hps-total, .hps-foot { break-inside: avoid; page-break-inside: avoid; }
+.hps-table .hps-c-box { width: 32pt; text-align: center; }
+.hps-table .hps-c-title { width: 139pt; }
+.hps-table .hps-c-prep { width: 137pt; }
+.hps-table .hps-c-pack { width: 41pt; text-align: center; }
+.hps-table .hps-c-pieces { width: 56pt; text-align: right; }
+.hps-table .hps-c-units { width: 61pt; text-align: right; padding-right: 8pt; }
+.hps-table .hps-c-back { width: 74pt; border-left: 0.75pt solid black; }
+.hps-table th.hps-c-back { padding: 4pt 20pt; text-align: center; }
+.hps-table td.hps-c-pack, .hps-table td.hps-c-pieces, .hps-table td.hps-c-units { font-size: 14pt; line-height: 16pt; font-weight: 700; overflow-wrap: normal; white-space: nowrap; }
+.hps-box { display: inline-block; width: 14pt; height: 14pt; border: 1.2pt solid black; vertical-align: top; }
+.hps-name { display: block; font-size: 11pt; line-height: 14pt; font-weight: 700; }
+.hps-added { display: block; margin-top: 2pt; font-size: 9pt; }
+.hps-bag { display: block; font-size: 14pt; line-height: 16pt; font-weight: 700; }
 .hps-words { display: block; font-weight: 700; }
-.hps-notes { display: block; }
-.hps-c-back { width: 70px; border-left: 1px solid black; }
-.hps-none { font-style: italic; }
+.hps-notes { display: block; white-space: pre-line; }
+.hps-table .hps-total td { height: auto; border-top: 1.5pt solid black; border-bottom: 0; font-size: 13pt; line-height: 16pt; font-weight: 700; }
+.hps-total { break-before: avoid; page-break-before: avoid; }
+.hps-foot { margin-top: 8pt; break-before: avoid; page-break-before: avoid; }
+.hps-bagrow { display: flex; margin-top: 3pt; }
+.hps-bagsize { flex: none; width: 42pt; }
+.hps-baguse { margin-top: 5pt; }
+.hps-notesbox { margin-top: 13pt; }
+.hps-line { height: 21pt; border-bottom: 0.5pt solid black; }
 @media print { .hps-sheet { padding: 0; } }
-.hps-foot { margin-top: 14px; }
-.hps-total { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
-.hps-bags { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
-.hps-pay { margin: 0 0 18px; font-size: 14px; }
-.hps-returned { margin: 0 0 14px; font-size: 14px; }
 @media screen and (max-width: 560px) {
   .hps-sheet { padding: 10px; }
-  .hps-table, .hps-table tbody, .hps-table tr, .hps-table td { display: block; width: auto; }
-  .hps-table thead { display: none; }
-  .hps-table { table-layout: auto; }
+  .hps-dates { flex-direction: column; gap: 6px; }
+  .hps-table, .hps-table tbody, .hps-table tr, .hps-table td { display: block; width: auto; height: auto; }
+  .hps-table thead, .hps-table td.hps-c-back, .hps-total .hps-c-box, .hps-total-b { display: none; }
   .hps-row { position: relative; padding: 8px 0 8px 30px; border-bottom: 1px solid black; }
-  .hps-table td { border: 0; padding: 1px 0; text-align: left; }
-  .hps-table td.hps-c-box { position: absolute; left: 0; top: 8px; width: auto; padding: 0; }
-  .hps-table td.hps-c-title { font-size: 14px; }
-  .hps-table td.hps-c-pieces, .hps-table td.hps-c-units { display: inline-block; width: auto; margin-right: 14px; font-size: 18px; text-align: left; }
-  .hps-c-pieces::before { content: "Pieces "; font-size: 11px; font-weight: 700; }
-  .hps-c-units::before { content: "Sellable units "; font-size: 11px; font-weight: 700; }
-  .hps-table td.hps-c-prep { width: auto; }
-  .hps-table td.hps-c-back { display: none; }
+  .hps-table td, .hps-table .hps-total td { border: 0; padding: 1px 0; text-align: left; }
+  .hps-table td.hps-c-box { position: absolute; left: 0; top: 8px; width: auto; }
+  .hps-table .hps-c-title, .hps-table .hps-c-prep { width: auto; }
+  .hps-table td.hps-c-pack, .hps-table td.hps-c-pieces, .hps-table td.hps-c-units { display: inline-block; width: auto; margin-right: 14px; text-align: left; }
+  .hps-c-pack::before { content: "Pack of "; font-size: 9pt; }
+  .hps-c-pieces::before { content: "Pieces "; font-size: 9pt; }
+  .hps-c-units::before { content: "Sellable units "; font-size: 9pt; }
 }
 /* hps:end */
 /* hpp:begin - the Edit prep panel (B-2852): the SAME text as lib/helper-prep-panel.css (a test holds the two equal) */

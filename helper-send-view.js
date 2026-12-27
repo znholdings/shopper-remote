@@ -369,9 +369,12 @@
     sheet.appendChild(head); sheet.appendChild(toField); sheet.appendChild(status); sheet.appendChild(list);
     if (extra.footNote) sheet.appendChild(el("p", "muted small hpk-suggest", extra.footNote)); // B-2957
     var bagBox = L.buildBagBox(doc, { inputClass: "pg-input", onChange: function () { paintTotals(); } }); // B-2969: the poly bags to hand over
+    var hasDates = !!(data && data.sheetDates && typeof L.buildDateBox === "function"); // B-3021: an older computer does not keep them
+    var dateBox = hasDates ? L.buildDateBox(doc, { inputClass: "pg-input", dates: draft && draft.dates, onChange: function () { paintTotals(); } }) : null;
     if (roundBox) sheet.appendChild(roundBox.node);
     sheet.appendChild(addSel);
     sheet.appendChild(bagBox.node);
+    if (dateBox) sheet.appendChild(dateBox.node);
     sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(foot); sheet.appendChild(askBox);
     over.appendChild(sheet);
 
@@ -411,6 +414,7 @@
       draftBtn.hidden = !!result || !canDraft;
       draftBtn.disabled = busy || saving || locked() || !data || !data.shelf || !order.length;
       draftBtn.textContent = saving ? "Saving..." : "Save draft";
+      if (dateBox) { dateBox.node.hidden = target !== "new" || !!result; dateBox.lock(busy || saving || locked()); }
       printBtn.hidden = draftBtn.hidden || !canPrint();
       printBtn.disabled = draftBtn.disabled || printing || !t.units || !!t.errors || bagBox.bad();
       printBtn.textContent = printing ? "Making it..." : "Print sheet";
@@ -450,7 +454,7 @@
       paintLines();
     }
     // ---- the draft (B-3017): what he typed, nothing else ----
-    function draftNow() { return { id: form.batchId, addId: form.addId, target: target, lines: order.map(function (a) { return { asin: a, units: String(typed.get(a) == null ? "" : typed.get(a)) }; }), bagEdits: bagBox.edits(), suggested: suggested, touched: Array.from(touched) }; }
+    function draftNow() { return Object.assign(dateBox ? { dates: dateBox.get() } : {}, { id: form.batchId, addId: form.addId, target: target, lines: order.map(function (a) { return { asin: a, units: String(typed.get(a) == null ? "" : typed.get(a)) }; }), bagEdits: bagBox.edits(), suggested: suggested, touched: Array.from(touched) }); }
     async function saveDraft(print) { // print (B-3019): saved first, so the paper and the draft are the same; the window stays open
       if (busy || saving || locked() || result) return;
       saving = true; asking = false; note = ""; paintLines();
@@ -586,6 +590,7 @@
       var add = m.type === "SHOPPER_HELPER_ADD";
       var body = add ? { batchId: m.batchId, addId: m.addId, picks: m.picks } : { batchId: m.batchId, picks: m.picks };
       if (m.bagPacks) body.bagPacks = m.bagPacks; // B-2969
+      if (dateBox && !add) body.dates = dateBox.get();
       var r = await U.send(add ? "helperAdd" : "helperSend", body, null);
       busy = false;
       if (closed) return;
