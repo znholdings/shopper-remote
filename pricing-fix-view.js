@@ -120,7 +120,7 @@
     const tickWhy = st.plan.preDelete === true && st.plan.preDeleteWhy ? `Ticked for you: ${String(st.plan.preDeleteWhy).slice(0, 80)}` : "";
     const tickNote = mk("div", "dnr-fix-note dnr-fix-ticked", tickWhy);
     tickNote.hidden = !(tickWhy && cb.checked);
-    cb.addEventListener("change", () => { st.del = cb.checked; st.delChosen = true; tickNote.hidden = !(tickWhy && cb.checked); });
+    cb.addEventListener("change", () => { plan(sku, st.customFloor, undefined, cb.checked); }); // B-3022: the tick changes the price plan
     if (tickWhy) box.append(tickNote);
     const bar = mk("div", "dnr-fix-bar");
     const go = mk("button", "mini-btn dnr-fix-go", "Approve and start");
@@ -135,14 +135,15 @@
     box.append(bar);
   }
 
-  async function plan(sku, customFloor, typed) {
+  async function plan(sku, customFloor, typed, del) {
     if (busy()) return;
     const cf = Number.isFinite(customFloor) ? customFloor : null;
     states.set(sku, { phase: "reading" });
     for (const k of boxes.keys()) draw(k);
-    const r = await ask("pricingFixPlan", cf == null ? { sku } : { sku, customFloor: cf });
+    const chosen = typeof del === "boolean";
+    const r = await ask("pricingFixPlan", { sku, ...(cf == null ? {} : { customFloor: cf }), ...(chosen ? { deleteWhenActive: del } : {}) });
     const res = r.ok ? r.res || {} : {};
-    if (r.ok && res.plan && typeof res.plan === "object") states.set(sku, { phase: "plan", plan: res.plan, words: String(res.words || ""), customFloor: cf, del: res.plan.preDelete === true, delChosen: false }); // B-2855: a plainly dead listing arrives with the delete ticked
+    if (r.ok && res.plan && typeof res.plan === "object") states.set(sku, { phase: "plan", plan: res.plan, words: String(res.words || ""), customFloor: cf, del: chosen ? del : res.plan.preDelete === true, delChosen: chosen }); // B-2855: a plainly dead listing arrives with the delete ticked
     else states.set(sku, { phase: "failed", text: `Not started: ${r.ok ? res.reason || "the laptop gave no plan" : r.text}`, noLower: r.ok && res.noLower === true, typed: cf == null ? "" : String(typed == null ? cf : typed) });
     for (const k of boxes.keys()) draw(k);
   }

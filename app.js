@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.346";
+const APP_BUILD = "v2.0.347";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -4292,6 +4292,22 @@ function urlBase64ToUint8Array(base64String) {
   return out;
 }
 
+// B-3026: a fresh open lands on Pipeline. A reload inside the app keeps the page he was on (B-1074), and a tapped "needs an answer"
+// notification (sw.js, ?open=run) lands on the Buy Queue, where the answer card is.
+function openFirstView() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("open") === "run") {
+    q.delete("open");
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+    switchTab("run");
+    return;
+  }
+  const nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+  const at = Number(q.get("r")); // the Reload buttons (here and load-guard.js): an older ?r= left in the address is a fresh open
+  const reload = (nav && nav.type === "reload") || (at > 0 && Date.now() - at < 60000);
+  if (!reload || !restoreLastView()) switchTab("inventory");
+}
+
 // ------------------------------------------------------------ boot
 (function boot() {
   if (!CFG.url || CFG.url.includes("YOUR-PROJECT")) {
@@ -4313,8 +4329,7 @@ function urlBase64ToUint8Array(base64String) {
   // the poll-driven renderers never touch either control.
   renderDensityButtons();
   renderSoundButton();
-  // B-1074 (v2.0.55): the tab he was on last (default Run when none is saved).
-  restoreLastView();
+  openFirstView(); // B-3026
   // A phone that has been in a pocket for an hour must not show an hour-old
   // screen as if it were live.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });

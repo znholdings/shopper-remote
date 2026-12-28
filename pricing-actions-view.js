@@ -351,8 +351,8 @@
   const FIX_CMDS = {
     check: { name: "pricingFixCheck", ok: "Checked" },
     retry: { name: "pricingFixRetry", ok: "Trying again", confirm: "Try this fix again? Seller Snap is read first, then the price is changed." },
-    restore: { name: "pricingFixStop", ok: "Putting your old prices back", confirm: "Put your old prices back? Your original min / max go back in Seller Snap." },
-    stop: { name: "pricingFixStop", ok: "Fix stopped", confirm: "Stop this fix? Min/max go back to what they were." },
+    restore: { name: "pricingFixStop", ok: "Putting your old prices back", confirm: "Put your old prices back? The prices from before the fix go back." },
+    stop: { name: "pricingFixStop", ok: "Fix stopped", confirm: "Stop this fix? Anything it changed in Seller Snap goes back." },
     cancelDelete: { name: "pricingFixStop", ok: "Delete cancelled" },
     delete: { name: "pricingFixDelete", ok: "Delete sent", confirm: "Delete this listing? This is permanent." },
     dismiss: { name: "pricingFixDismiss", ok: "Dismissed", remove: true },

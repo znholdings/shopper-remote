@@ -98,6 +98,7 @@
 
   const $ = (id) => document.getElementById(id);
   const DECISIONS = ["accepted", "rejected", "needs-you"];
+  const CLOSE_TOO_LONG = "The answer was too long for the phone - close this month on the computer";
   const ID_RE = /^[A-Za-z0-9._:-]{1,120}$/;
   let sig = "";
   let entryFormId = "";
@@ -297,6 +298,7 @@
       if (!(await inPageConfirm(b, "Close " + mlabel(month) + "? The audit and Reconcile run first; a closed month only takes correcting entries.", { yes: "Yes, close it", no: "Not now" }))) return;
       const out = await run({ name: "booksClose", payload: { month }, btn: b, ok: "Closing on the computer" });
       const res = obj(out && out.result);
+      if (res.truncated === true) toast(CLOSE_TOO_LONG, true); // B-3024: never silence
       if (out && !out.ok && (Array.isArray(res.findings) || Array.isArray(res.auditFindings))) {
         const from = /^\d{4}-\d{2}-\d{2}$/.test(String(res.from || "")) ? String(res.from) : "";
         closeAnyway = { month, texts: findingTexts(res), count: Number(res.count) || findingTexts(res).length, from, answered: Number(res.answered) > 0 ? Math.round(Number(res.answered)) : 0, holding: Number(res.holding) > 0 ? Math.round(Number(res.holding)) : 0, answeredClose: typeof res.answeredClose === "boolean" ? res.answeredClose : null, unchanged: res.unchanged === true }; // B-2849
@@ -318,6 +320,7 @@
       go.addEventListener("click", async () => {
         const month = closeAnyway.month;
         const out = await run({ name: "booksClose", payload: { month, closeAnyway: true }, btn: go, ok: "Closing on the computer" });
+        if (obj(out && out.result).truncated === true) toast(CLOSE_TOO_LONG, true); // B-3024
         if (out && out.ok) { closeAnyway = null; redrawNow(); }
       });
       const no = btn("Not now", "ops-close-cancel", () => { closeAnyway = null; redrawNow(); });

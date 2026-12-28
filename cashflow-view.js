@@ -5,7 +5,7 @@
 // and the 13-week trends. Owns no rules: the laptop works everything out
 // with the page's own analysis (lib/cash-flow-remote.js) after each
 // Sellerboard read, and the charts are drawn by the laptop's chart code
-// (cashflow-lib.js = lib/s-chart.js, wrapped unchanged). This file only
+// (cashflow-lib.js = lib/s-chart.js + the range rules, wrapped unchanged). This file only
 // slices to the range picked and lays it out. "Read Sellerboard now" and
 // "Reload" are commands the laptop runs.
 (function () {
@@ -14,7 +14,7 @@
   const $ = (id) => document.getElementById(id);
   const VIEW_KEY = "shopperCashFlowPhoneView";
   // B-1060 (v2.0.53): `notes` = the explanations shown (the "Details" toggle).
-  const view = { days: 90, series: "sales", proj: "sales", notes: false };
+  const view = { days: 90, series: "sales", proj: "sales", notes: false, range: "days", from: "", to: "" };
   try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch (e) { /* defaults */ }
   let data = null; // { model, pull }
   let drawnKey = "";
@@ -34,7 +34,21 @@
     return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
   }
   function saveView() { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* fine */ } }
-  const tail = (a) => (Array.isArray(a) ? a.slice(-view.days) : []);
+  // B-3015: the picked range over the model's own days (lib/cash-flow-range.js, in cashflow-lib.js)
+  const rangeOf = (m) => C.resolveRange(view, { start: m.days[0], end: m.end, today: m.today });
+  const tail = (a) => { const m = data && data.model; return Array.isArray(a) && m ? a.slice(...C.sliceIdx(m.days, rangeOf(m))) : []; };
+  const noDays = (c) => { if (tail(data.model.days).length) return false; c.append(empty("No finished day in this range yet.")); return true; };
+  // the second row: the laptop's ready-made cards; Custom is worked out here. null = an older laptop build (30-day row only).
+  function rangeTiles(m) {
+    if (!m.rangeTiles) return null;
+    const range = rangeOf(m);
+    if (range.kind !== "custom") return m.rangeTiles[range.kind === "days" ? String(range.n) : range.kind] || null;
+    return (m.tiles || []).map((t) => {
+      const s = m.daily && m.daily[t.key];
+      const c = s ? C.changeFor({ key: t.key, days: m.days, values: s.bars, expected: m.expected, range }) : null;
+      return C.phoneTile({ key: t.key, label: t.label.replace(/ · last 30 days$/, ""), c, range, hasSb: m.hasSb, hasSpend: !!(m.daily && m.daily.spend), verdict: t.verdict });
+    });
+  }
   const visible = () => { const p = $("cashFlowPane"); return !!(p && !p.hidden); };
 
   function tabs(id, items, current, onPick) {
@@ -98,15 +112,16 @@
     btn.title = pull && pull.running ? "Reading Sellerboard..." : "Read Sellerboard now";
   }
 
-  function tilesEl(m) {
+  // range = null: the fixed 30-day row
+  function tilesEl(m, list = m.tiles, range = null) {
     const box = el("div", "cfm-tiles");
-    for (const t of m.tiles || []) {
+    for (const t of list || []) {
       const d = el("div", "cfm-stat");
       d.append(el("div", "cfm-stat-label", t.label), el("div", "cfm-stat-value", t.value));
-      // B-2717: the tile's last 30 days (the Day by day bars), as on the laptop
+      // B-2717: the card's days (the Day by day bars), as on the laptop
       const ds = m.daily && m.daily[t.key];
-      const sv = ds && Array.isArray(ds.bars) ? ds.bars.slice(-30) : [];
-      if (C && C.sparkSvg && sv.filter((v) => v != null).length >= 2) { const sp = el("div", "cfm-stat-spark"); sp.appendChild(C.sparkSvg(sv, { width: 120, height: 26, label: t.label.replace(/ · last 30 days$/, "") + ", day by day, last 30 days", zero: true })); d.append(sp); }
+      const sv = !ds || !Array.isArray(ds.bars) || t.value === "-" ? [] : range ? C.sparkValues(ds.bars, ds.roll7, m.days, range) : ds.bars.slice(-30);
+      if (C && C.sparkSvg && sv.filter((v) => v != null).length >= 2) { const sp = el("div", "cfm-stat-spark"); sp.appendChild(C.sparkSvg(sv, { width: 120, height: 26, label: t.label.replace(" · ", ", day by day, "), zero: true })); d.append(sp); }
       const sub = el("div", "cfm-stat-sub");
       // B-1085 (v2.0.55): the change stays; "vs the 30 days before (a normal swing ...)" and the
       // 13-week trend line go behind Details (the Trends card says the trend).
@@ -130,6 +145,7 @@
     const c = card("Day by day", tabs("cfmSeries", [["sales", "Sales"], ["payout", "Est. payout"], ["spend", "Spend"], ["netProfit", "Net profit"]], view.series, (v) => { view.series = v; saveView(); draw(true); }), "cash:daily");
     const s = m.daily && m.daily[view.series];
     if (!s) { c.append(empty(view.series === "spend" ? "All Orders spend could not be read." : "No Sellerboard days yet.")); return { c }; }
+    if (noDays(c)) return { c };
     const box = chartBox("cfmDaily");
     c.append(box, legend([["kbar", "each day"], ["k1", "7-day average"], ["k2", "28-day average"]]), el("p", "cfm-note", s.trend));
     return { c, draw: () => C.drawChart(box, { days: tail(m.days), bars: tail(s.bars), barLabel: "Day", lines: [{ values: tail(s.roll7), cls: "s-mark-1", label: "7-day avg" }, { values: tail(s.roll28), cls: "s-mark-2", label: "28-day avg" }], title: view.series }) };
@@ -184,6 +200,7 @@
   function payoutsCard(m) {
     const c = card("Payouts: 7 / 14 / 30 days", null, "cash:payouts");
     if (!m.payouts) { c.append(empty("No Sellerboard days yet.")); return { c }; }
+    if (noDays(c)) return { c };
     const box = chartBox("cfmPayouts");
     c.append(box, legend([["k3", "7 days"], ["k1", "14 days"], ["k2", "30 days"]]));
     return { c, draw: () => C.drawChart(box, { days: tail(m.days), height: 220, lines: [{ values: tail(m.payouts.p7), cls: "s-mark-3", label: "7 days" }, { values: tail(m.payouts.p14), cls: "s-mark-1", label: "14 days" }, { values: tail(m.payouts.p30), cls: "s-mark-2", label: "30 days" }], peaks: { line: 2, count: 3, minGap: 14 } }) }; // B-2762: #1 / #2 / #3 on the 30-day line
@@ -193,6 +210,7 @@
     const c = card("Buying vs payouts", null, "cash:buying");
     if (!m.hasSb) return { c: null };
     if (!m.buyVsPay) { c.append(empty("All Orders spend could not be read.")); return { c }; }
+    if (noDays(c)) return { c };
     const box = chartBox("cfmBuyVsPay");
     // B-1060 (v2.0.53): the figure (first sentence) stays; what it means goes behind Details.
     const bvp = String(m.buyVsPayNote || "");
@@ -243,9 +261,11 @@
     drawnKey = key;
     const body = $("cfmBody");
     body.textContent = "";
-    for (const b of $("cfmRange").querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number(b.dataset.days) === view.days));
+    renderRange(m);
     if (!m) return;
     body.append(tilesEl(m));
+    const more = rangeTiles(m);
+    if (more) body.append(tilesEl(m, more, rangeOf(m)));
     const parts = [dailyCard(m), projCard(m), stockCard(m), payoutsCard(m), buyCard(m), trendsCard(m)];
     for (const p of parts) if (p.c) body.append(p.c);
     if (!(m.stock && m.stock.days && m.stock.days.length)) body.append(el("p", "cfm-note", "No Amazon stock history yet (the hourly SP-API pull writes it) - the Stock at Amazon card shows once it does."));
@@ -253,11 +273,43 @@
     if (visible()) for (const p of parts) if (p.draw) p.draw();
   }
 
+  // the pressed range button + Custom's From / To (typed MM/DD/YYYY, remote/date-input.js)
+  function renderRange(m) {
+    const kind = view.range === "month" || view.range === "last-month" || view.range === "custom" ? view.range : "days";
+    for (const b of $("cfmRange").querySelectorAll("button")) b.setAttribute("aria-pressed", String(kind === "days" ? Number(b.dataset.days) === view.days : b.dataset.range === kind));
+    const row = $("cfmCustom");
+    if (!row) return;
+    row.hidden = kind !== "custom";
+    const D = self.ShopperDateInput;
+    if (kind !== "custom" || !D) return;
+    for (const [id, key] of [["cfmFrom", "from"], ["cfmTo", "to"]]) {
+      const input = $(id);
+      if (document.activeElement !== input && view[key]) input.value = D.isoToTyped(view[key]);
+    }
+  }
+
   function applyNotes() {
     const pane = $("cashFlowPane");
     if (pane) pane.classList.toggle("cfm-notes-on", !!view.notes);
     const b = $("cfmNotesToggle");
     if (b) { b.classList.toggle("is-on", !!view.notes); b.setAttribute("aria-expanded", view.notes ? "true" : "false"); }
+  }
+
+  // applied when both boxes hold a real date; reversed dates count swapped (resolveRange), the boxes are put in order on leaving them
+  function applyCustom() {
+    const D = self.ShopperDateInput;
+    const from = D.readValue($("cfmFrom").value), to = D.readValue($("cfmTo").value);
+    for (const [id, v] of [["cfmFrom", from], ["cfmTo", to]]) if ($(id).value.length === 10 && !v) $(id).setAttribute("aria-invalid", "true");
+    if (!from || !to) return;
+    if (from === view.from && to === view.to) return;
+    view.from = from; view.to = to; saveView(); draw(true);
+  }
+
+  function orderCustom(e) {
+    if ($("cfmCustom").contains(e.relatedTarget) || !(view.from && view.to && view.from > view.to)) return;
+    [view.from, view.to] = [view.to, view.from];
+    const D = self.ShopperDateInput;
+    $("cfmFrom").value = D.isoToTyped(view.from); $("cfmTo").value = D.isoToTyped(view.to); saveView();
   }
 
   function render(cashFlow) {
@@ -269,12 +321,19 @@
   function wire() {
     const range = $("cfmRange");
     if (range) range.addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-days]");
+      const b = e.target.closest("button[data-days], button[data-range]");
       if (!b) return;
-      view.days = Number(b.dataset.days);
+      if (b.dataset.days) { view.days = Number(b.dataset.days); view.range = "days"; }
+      else {
+        // Custom starts from the dates used last, else the range that was showing
+        const m = data && data.model;
+        if (b.dataset.range === "custom" && m && !(view.from && view.to)) { const r = rangeOf(m); view.from = r.from <= r.to ? r.from : r.to; view.to = r.to; }
+        view.range = b.dataset.range;
+      }
       saveView();
       draw(true);
     });
+    if (self.ShopperDateInput && $("cfmFrom")) for (const id of ["cfmFrom", "cfmTo"]) { self.ShopperDateInput.attach($(id)); $(id).addEventListener("input", applyCustom); $(id).addEventListener("focusout", orderCustom); }
     const pull = $("cfmPull");
     if (pull) pull.addEventListener("click", () => {
       pull.disabled = true;

@@ -323,19 +323,24 @@
 
 /* ---------------------------------------------------------------------------------------------------------------
    B-2796 r5 (R5-1, R5-2): narrow phones.
-   R5-1: the Cash Flow range group (30 / 90 / 180 / 365 days) never spills the page. Where one row of four does not fit
-   (Retro 374 and under, Light / Dark 339 and under) it reflows into 2 x 2 (same order, 44 px rows, no clipping, never overflow:hidden).
+   R5-1: the Cash Flow range group never spills the page. B-3015: seven buttons, 4 + 3 in two rows of 44 px; under 340 px two to a row.
    R5-2: the Buylist stage tabs stretch to the tallest sibling (the cell is a flex row and the button fills it), labels sit at the top, metadata wraps.
    --------------------------------------------------------------------------------------------------------------- */
 :root[data-v2] body #cfmRange { max-width: 100%; box-sizing: border-box; }
-@media (max-width: 374px) {
-  :root[data-v2][data-theme="retro"] body #cfmRange { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; row-gap: 8px; column-gap: 6px; }
-  :root[data-v2][data-theme="retro"] body #cfmRange .cfm-tab { width: 100%; min-width: 0; }
-}
+:root[data-v2] body #cashFlowPane[data-cfm-mode="cash"] #cfmRange { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); width: 100%; row-gap: 6px; column-gap: 4px; overflow: visible; }
+:root[data-v2] body #cashFlowPane #cfmRange > .cfm-tab { grid-column: span 3; width: 100%; min-width: 0; min-height: 44px; padding-left: 2px !important; padding-right: 2px !important; white-space: nowrap; }
+:root[data-v2] body #cashFlowPane #cfmRange > .cfm-tab[data-range] { grid-column: span 4; }
 @media (max-width: 339px) {
-  :root[data-v2]:not([data-theme="retro"]) body #cfmRange { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; row-gap: 2px; column-gap: 2px; overflow-x: visible; }
-  :root[data-v2]:not([data-theme="retro"]) body #cfmRange .cfm-tab { width: 100%; min-width: 0; }
+  :root[data-v2] body #cashFlowPane #cfmRange > .cfm-tab { grid-column: span 6; }
+  :root[data-v2] body #cashFlowPane #cfmRange > .cfm-tab[data-range="custom"] { grid-column: span 12; }
 }
+/* Retro's strip rule (v2-retro-controls) pins one scrolling row with !important: the range is a grid here too */
+:root[data-v2][data-theme="retro"] body #cashFlowPane[data-cfm-mode="cash"] #cfmRange:not(#no-id#no-id#no-id#no-id) { display: grid !important; width: 100%; column-gap: 4px !important; overflow: visible; }
+:root[data-v2][data-theme="retro"] body #cashFlowPane #cfmRange > .cfm-tab:not(#no-id#no-id#no-id#no-id) { width: 100% !important; min-width: 0 !important; padding: 0 2px !important; }
+.cfm-custom { display: flex; gap: 8px; margin: 0 0 8px; }
+.cfm-custom[hidden] { display: none; }
+.cfm-custom label { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; font-size: 13px; color: var(--s-text-muted); }
+.cfm-custom input { flex: 1; width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--s-line); border-radius: var(--s-r-sm); background: var(--s-surface); color: var(--s-text); font: 16px var(--s-font); }
 :root[data-v2] body .buy-tabbar .bl-stages { align-items: stretch; }
 :root[data-v2] body .buy-tabbar .bl-stage { display: flex; }
 :root[data-v2] body .buy-tabbar .bl-stage-btn { flex: 1 1 auto; align-self: stretch; height: auto; min-height: 52px; justify-content: flex-start; align-items: center; }

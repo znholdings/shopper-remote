@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.346">
+<html lang="en" data-build="v2.0.347">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -676,7 +676,8 @@
         <div id="cfmClaude" class="csx-host cfm-card"></div>
         <p id="cfmStatus" class="muted small"></p>
         <div id="cfmBanner" class="ai-banner ai-banner-info" hidden></div>
-        <div class="cfm-tabs" role="group" aria-label="Time range" id="cfmRange"><button type="button" class="cfm-tab" data-days="30">30 days</button><button type="button" class="cfm-tab" data-days="90">90 days</button><button type="button" class="cfm-tab" data-days="180">180 days</button><button type="button" class="cfm-tab" data-days="365">365 days</button></div>
+        <div class="cfm-tabs" role="group" aria-label="Time range" id="cfmRange"><button type="button" class="cfm-tab" data-days="30">30 days</button><button type="button" class="cfm-tab" data-days="90">90 days</button><button type="button" class="cfm-tab" data-days="180">180 days</button><button type="button" class="cfm-tab" data-days="365">365 days</button><button type="button" class="cfm-tab" data-range="month">This month</button><button type="button" class="cfm-tab" data-range="last-month">Last month</button><button type="button" class="cfm-tab" data-range="custom">Custom</button></div>
+        <div id="cfmCustom" class="cfm-custom" hidden><label>From <input id="cfmFrom" aria-label="From date" /></label><label>To <input id="cfmTo" aria-label="To date" /></label></div><!-- B-3015 -->
         <div id="cfmBody"></div>
       </div>
       <div id="belowMinPane" hidden>
@@ -884,6 +885,8 @@
   <script src="auto-payout-view.js"></script><!-- B-2670: the automatic payout lines on the Disbursement card -->
   <script src="disbursement-view.js"></script><!-- B-2657: the Disbursement card (before cashflow-view.js calls it) -->
   <script src="disbursement-mini-view.js"></script><!-- B-2761: the small Disbursement card on Home -->
+  <!-- B-683 (v4.93): typed MM/DD/YYYY date box, used by parity.js and (B-3015) cashflow-view.js. -->
+  <script src="date-input.js"></script>
   <script src="cashflow-view.js"></script>
   <script src="margin-v2-view.js"></script><!-- B-2962 (V2 Stage 2): the outlook, buy weeks and buy months cards (V2 only) - before margin-view.js -->
   <script src="margin-view.js"></script><!-- B-2397 (v2.0.210): the Margin view in the Cash tab -->
@@ -953,8 +956,6 @@
   <script src="buy-tabs-view.js"></script><!-- B-2359 / B-2360 (v2.0.205): the Buy page tab bar + the one + Add ASIN -->
   <!-- B-1173 (v2.0.64): buy-tab snapshots on the Buy Queue lines (signed URLs, private bucket). -->
   <script src="buy-shots-view.js"></script>
-  <!-- B-683 (v4.93): typed MM/DD/YYYY date box, used by parity.js. -->
-  <script src="date-input.js"></script>
   <!-- B-1321 (v2.0.79): the one press helper (same file as lib/press-feedback.js). -->
   <script src="press-feedback.js"></script>
   <script src="relay-realtime.js"></script><!-- B-2740: the phone hears the computer's answer the moment it is written (polling stays as the safety net) -->

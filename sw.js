@@ -31,12 +31,14 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  // B-3026: the app opens on Pipeline; a run waiting for an answer opens on the Buy Queue
+  const url = String(event.notification.tag || "").startsWith("shopper-prompt") ? "index.html?open=run" : "index.html";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {
         if ("focus" in c) return c.focus();
       }
-      return self.clients.openWindow("index.html");
+      return self.clients.openWindow(url);
     })
   );
 });
