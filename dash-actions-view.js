@@ -41,10 +41,11 @@
   const typing = (host) => { const a = document.activeElement; return !!(a && host && host.contains(a) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")); };
   labels({
     dashboardRefresh: "Refresh the Dashboard", batchOfferDismiss: "Not now (batch offer)",
-    askShopper: "Ask Shopper", askConfirm: "Ask Shopper: do it", askCancel: "Ask Shopper: cancel",
+    askShopper: "Ask Shopper", askConfirm: "Ask Shopper: do it", askCancel: "Ask Shopper: cancel", askClear: "Ask Shopper: clear",
     askCapApprove: "Ask Shopper: approve", askCapSkip: "Ask Shopper: skip",
   });
   let host = null, drawnKey = "", asking = false;
+  let invHost = null, invKey = ""; // B-3059: the box at the top of Inventory
 
   // The stored last reply, tolerant of two shapes: { reply, plans, choices, last } or { reply: {reply, plans} }.
   function askView(a) {
@@ -53,31 +54,36 @@
     return {
       request: String(a.request || "").slice(0, 200),
       error: a.ok === false ? String(a.error || a.reason || "Ask Shopper failed.").slice(0, 300) : "",
-      reply: String(typeof inner.reply === "string" ? inner.reply : typeof a.reply === "string" ? a.reply : "").slice(0, 1500),
-      plans: (Array.isArray(inner.plans) ? inner.plans : []).slice(0, 6).filter((p) => p && p.token).map((p) => ({ token: String(p.token), summary: String(p.summary || "A plan").slice(0, 400) })), // B-2835: 400 as stored (a set part's card ends with its follow-up)
+      reply: String(typeof inner.reply === "string" ? inner.reply : typeof a.reply === "string" ? a.reply : "").slice(0, 4100),
+      plans: (Array.isArray(inner.plans) ? inner.plans : []).slice(0, 10).filter((p) => p && p.token).map((p) => ({ token: String(p.token), summary: String(p.summary || "A plan").slice(0, 4000), waiting: String(p.waiting || "").slice(0, 120) })), // B-2835 / B-3059: as stored, whole (a card ends with its follow-up; a stock change can have many lines)
+      outcomes: (Array.isArray(inner.outcomes) ? inner.outcomes : []).slice(0, 10).map((t) => String(t || "").slice(0, 1500)).filter(Boolean),
       choices: inner.choices && Array.isArray(inner.choices.options) ? inner.choices.options.slice(0, 8).map((o) => String((o && (o.title || o.asin)) || "").slice(0, 100)).filter(Boolean) : [],
-      last: a.last && typeof a.last === "object" ? { status: String(a.last.status || ""), message: String(a.last.message || "").slice(0, 400), question: a.last.question && typeof a.last.question === "object" ? { title: String(a.last.question.title || "").slice(0, 120), note: String(a.last.question.note || "").slice(0, 400), checkoutTotal: String(a.last.question.checkoutTotal || "").slice(0, 20), capText: String(a.last.question.capText || "").slice(0, 20), asin: String(a.last.question.asin || "").slice(0, 12), askedAt: Number(a.last.question.askedAt) || 0 } : null } : null,
+      last: a.last && typeof a.last === "object" ? { status: String(a.last.status || ""), message: String(a.last.message || "").slice(0, 1500), question: a.last.question && typeof a.last.question === "object" ? { title: String(a.last.question.title || "").slice(0, 120), note: String(a.last.question.note || "").slice(0, 400), checkoutTotal: String(a.last.question.checkoutTotal || "").slice(0, 20), capText: String(a.last.question.capText || "").slice(0, 20), asin: String(a.last.question.asin || "").slice(0, 12), askedAt: Number(a.last.question.askedAt) || 0 } : null } : null,
     };
   }
-  function askCard(P) {
+  // place "pipeline" (B-3059) = the box at the top of Inventory: stock and ledger changes, its own last question.
+  function askCard(P, place) {
+    const inv = place === "pipeline";
+    const at = inv ? { place: "pipeline" } : {};
     const box = el("div", "section dax-ask");
     box.appendChild(el("h3", "", "Ask Shopper"));
     const row = el("div", "l-actions");
     const q = el("input", "");
-    q.type = "text"; q.maxLength = 500; q.placeholder = "Ask or tell Shopper to buy"; q.setAttribute("aria-label", "Ask Shopper");
+    q.type = "text"; q.maxLength = 500; q.placeholder = inv ? "e.g. Add 15 units of B0C37NRG9C to House" : "Ask or tell Shopper to buy"; q.setAttribute("aria-label", "Ask Shopper");
     row.appendChild(q);
     row.appendChild(btnOf("Ask", "secondary-btn", async (b) => {
       const t = q.value.trim();
       if (!t) { say("Type a question first.", true); return; }
       asking = true;
-      const r = await act("askShopper", { text: t.slice(0, 500) }, { btn: b });
+      const r = await act("askShopper", { text: t.slice(0, 500), ...at }, { btn: b });
       asking = false;
-      if (r && r.ok) { q.value = ""; say("Asked. The answer shows here when the computer has it."); drawnKey = ""; }
+      if (r && r.ok) { q.value = ""; say("Asked. The answer shows here when the computer has it."); drawnKey = invKey = ""; }
     }));
     box.appendChild(row);
-    const v = askView(P.ask || P.askLast);
+    const v = askView(inv ? P.askPipeline : P.ask || P.askLast);
     if (v) {
       if (v.request) box.appendChild(el("p", "muted small", "You asked: " + v.request));
+      if (v.request || v.reply) box.appendChild(btnOf("Clear", "mini-btn", (b) => act("askClear", { ...at }, { btn: b }))); // B-3057
       if (v.error) box.appendChild(el("p", "dax-bad", v.error));
       if (v.reply) box.appendChild(el("p", "", v.reply));
       v.choices.forEach((c) => box.appendChild(el("div", "muted small", "Option: " + c)));
@@ -85,11 +91,13 @@
         const pr = el("div", "line dax-plan");
         pr.appendChild(el("div", "", pl2.summary));
         const a = el("div", "l-actions");
-        a.appendChild(btnOf("Do it", "primary-btn", (b) => act("askConfirm", { token: pl2.token }, { btn: b, confirm: "Do this now? " + pl2.summary })));
+        if (pl2.waiting) pr.appendChild(el("div", "muted small", "Confirmed - " + pl2.waiting + ".")); // B-3060
+        else a.appendChild(btnOf("Do it", "primary-btn", (b) => act("askConfirm", { token: pl2.token }, { btn: b, confirm: "Do this now? " + pl2.summary })));
         a.appendChild(btnOf("Cancel", "secondary-btn", (b) => act("askCancel", { token: pl2.token }, { btn: b })));
         pr.appendChild(a);
         box.appendChild(pr);
       });
+      v.outcomes.filter((t) => inv || !v.last || t !== v.last.message).forEach((t) => box.appendChild(el("p", "muted small", t)));
       if (v.last && v.last.question) {
         const aq = v.last.question;
         const qb = el("div", "line dax-plan");
@@ -137,7 +145,24 @@
     }
     host.appendChild(askCard(P));
   }
-  function start() { draw(); setInterval(draw, 2000); }
+  // B-3059: the same box at the top of Inventory.
+  function drawInventory() {
+    const pane = document.getElementById("inventoryPane");
+    if (!pane) return;
+    if (!invHost) {
+      invHost = el("div", "dax-host");
+      invHost.id = "invAskHost";
+      pane.insertBefore(invHost, pane.firstChild);
+    }
+    const P = pg();
+    const key = JSON.stringify([P.askPipeline || null]);
+    if (key === invKey || typing(invHost) || asking) return;
+    invKey = key;
+    invHost.textContent = "";
+    invHost.appendChild(askCard(P, "pipeline"));
+  }
+  function both() { draw(); drawInventory(); }
+  function start() { both(); setInterval(both, 2000); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-  self.ShopperDashActions = Object.freeze({ askView, draw });
+  self.ShopperDashActions = Object.freeze({ askView, draw, drawInventory });
 })();

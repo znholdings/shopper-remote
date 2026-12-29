@@ -20,4 +20,6 @@
 .fpc-info .fpc-mark { color: var(--s-text-muted); }
 .fpc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
 .fpc-when { font-size: 13px; color: var(--s-text-muted); }
-#fbaCheckHost.fpc { margin-top: 14px; padding: 14px; border: 1px solid var(--s-line-soft); border-radius: var(--s-r-sm); background: var(--s-surface); }
+.fpc-empty { margin: 0; font-size: 15px; line-height: 1.4; color: var(--s-text); }
+.fpc-older { margin-top: 6px; }
+#fbaCheckHost.fpc { margin: 14px 0; padding: 14px; border: 1px solid var(--s-line-soft); border-radius: var(--s-r-sm); background: var(--s-surface); }

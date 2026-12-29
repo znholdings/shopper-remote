@@ -1491,4 +1491,5 @@ html, body { overscroll-behavior: none; }
 /* B-3037: the work bar under a Pipeline row's units while the numbers are rebuilt */
 .sw-work.sw-row { min-width: 80px; margin: 4px 0 0; }
 .sw-row .sw-words { font-size: 11px; line-height: 1.25; }
+.pg-ld-first { padding: 0 12px; } /* B-3055: the lead's progress bar */
 [hidden] { display: none !important; }

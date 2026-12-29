@@ -65,9 +65,70 @@
   }
 
   let built = false;
-  let ta, readBtn, batchSel, statusEl, clearBtn, badge, outEl, savedEl, noteEl, moreEl;
+  let ta, readBtn, batchSel, statusEl, clearBtn, badge, outEl, savedEl, noteEl, moreEl, workEl;
   let last = null;
   const picks = {};
+
+  // ---- B-3047: a moving bar while a press is being worked on (work-bar.js). Display only - no press is ever held back by it
+  // except the buttons of the card being saved. -----------------------------------------------------------------------------
+  const WORK_SLOW_MS = 6 * 60 * 1000; // a long list is read in parts, and a cut-off answer is read twice
+  const QUICK_MAX_MS = 3 * 60 * 1000;
+  let pressed = null; // { at, id, upd, kind } a read / upload tap the computer has not started
+  let running = null; // { phase, tell } what the record was last doing
+  let uploadAt = 0;
+  const quick = {}; // card key -> { at, id, upd } a short answer waiting for the computer
+  const bar = () => self.ShopperWork || null;
+  const markNow = () => ({ at: Date.now(), id: String((last && last.id) || ""), upd: Number(last && last.updatedAt) || 0 });
+  const answered = (b, m) => !!b && ((Number(b.updatedAt) || 0) > m.upd || String(b.id || "") !== m.id);
+  // sent = sendCommand's promise; refused() when the command never went or came back refused.
+  function watchSent(sent, refused) {
+    Promise.resolve(sent).then((id) => {
+      if (!id) { refused(); return; }
+      if (R().waitFor) Promise.resolve(R().waitFor(id)).then((st) => { if (st === "failed" || st === "rejected" || st === "cancelled" || st === "not sent") refused(); });
+    }, refused);
+  }
+  function pressWork(kind, name, payload) {
+    const mine = (pressed = { ...markNow(), kind });
+    if (kind === "upload") uploadAt = mine.at;
+    drawWork(last);
+    const sent = R().sendCommand(name, payload);
+    watchSent(sent, () => { if (pressed !== mine) return; pressed = null; if (bar()) bar().clear("boxes"); });
+    return sent;
+  }
+  function drawQuick(host, key) {
+    const m = quick[key];
+    if (!m || !bar() || !host) return;
+    bar().show(host, { key: "boxes:" + key, text: "Saving...", startedAt: m.at });
+    for (const x of host.querySelectorAll ? host.querySelectorAll("button") : []) x.disabled = true;
+  }
+  function dropQuick(key) { delete quick[key]; if (bar()) bar().clear("boxes:" + key); }
+  function pressQuick(host, key, name, payload) {
+    const mine = (quick[key] = markNow());
+    drawQuick(host, key);
+    watchSent(R().sendCommand(name, payload), () => { if (quick[key] !== mine) return; dropQuick(key); if (last) render({ boxes: last }); });
+  }
+  function drawWork(b) {
+    for (const key of Object.keys(quick)) if (answered(b, quick[key]) || Date.now() - quick[key].at > QUICK_MAX_MS) dropQuick(key);
+    if (clearBtn) clearBtn.disabled = !!quick.clear;
+    drawQuick(workEl, "clear");
+    if (pressed && answered(b, pressed)) pressed = null;
+    const W = bar();
+    if (!W || !workEl) return;
+    const phase = b ? b.phase : "idle";
+    if (phase === "reading" || phase === "uploading") {
+      if (!running || running.phase !== phase) running = { phase, tell: !!b.tell, at: Date.now() };
+      const born = /^bx_(\d+)$/.exec(String(b.id || ""));
+      W.show(workEl, { key: "boxes", text: workingWords(b), startedAt: phase === "uploading" ? uploadAt || running.at : born ? Number(born[1]) : running.at, slowMs: WORK_SLOW_MS });
+      return;
+    }
+    if (pressed) { W.show(workEl, { key: "boxes", text: "Sent. Waiting for the computer...", startedAt: pressed.at, slowMs: WORK_SLOW_MS }); return; }
+    if (!running) return;
+    if ((phase === "review" || phase === "done") && (b.result ? b.result.ok : phase === "review")) W.done("boxes", running.phase === "uploading" ? "Uploaded and checked" : running.tell ? "Fixed" : "Boxes read");
+    else W.clear("boxes"); // failed, or a read-back that differs: the red text below says why
+    running = null;
+    uploadAt = 0;
+  }
+  const workingWords = (b) => (b.phase === "reading" ? (b.tell ? "Claude is fixing it… " : "Reading boxes… ") : "Uploading… ") + (b.step || "");
 
   function build() {
     const sec = $("boxesSection");
@@ -103,13 +164,13 @@
       // B-711: no words + saved boxes = re-check them against ScanPower.
       if (!text && !(last && (last.saved || last.pending))) return;
       if (!text) {
-        R().sendCommand("boxesRead", { text: "", batchId: batchSel.value || "" });
+        pressWork("read", "boxesRead", { text: "", batchId: batchSel.value || "" });
         return;
       }
       const ob = OB();
       if (!ob) {
         // No outbox (an old page): send, and keep the words in the text box.
-        await R().sendCommand("boxesRead", { text, batchId: batchSel.value || "" });
+        await pressWork("read", "boxesRead", { text, batchId: batchSel.value || "" });
         return;
       }
       // B-1089: into the phone's outbox FIRST (saved + checked), then sent.
@@ -127,7 +188,8 @@
       ta.value = "";
       lsSet(DRAFT_KEY, "");
       lsSet(SENT_KEY, "");
-      R().sendCommand("boxesClear", {});
+      clearBtn.disabled = true;
+      pressQuick(workEl, "clear", "boxesClear", {});
     });
     row.appendChild(batchSel);
     row.appendChild(readBtn);
@@ -136,6 +198,8 @@
     noteEl = node("p", "muted bx-note", "");
     noteEl.hidden = true;
     sec.appendChild(noteEl);
+    workEl = node("div", "bx-work"); // B-3047: outside statusEl, which is emptied on every poll
+    sec.appendChild(workEl);
     outEl = node("div", "bx-outbox");
     sec.appendChild(outEl);
     savedEl = node("div", "bx-durable");
@@ -257,7 +321,8 @@
       const card = node("div", "line bx-parked");
       card.appendChild(node("div", "l-meta", x.text));
       card.appendChild(node("div", "l-meta bx-unsent-meta", "Parked " + hhmm(x.at) + " - " + x.why));
-      card.appendChild(btn("Switch back", "ghost-btn bx-switch", () => R().sendCommand("boxesSwitch", { pid: x.pid })));
+      card.appendChild(btn("Switch back", "ghost-btn bx-switch", () => pressQuick(card, "switch:" + x.pid, "boxesSwitch", { pid: x.pid })));
+      drawQuick(card, "switch:" + x.pid);
       det.appendChild(card);
     }
     for (const x of arch) {
@@ -266,15 +331,16 @@
       card.appendChild(node("div", "l-meta bx-unsent-meta", hhmm(x.at) + " - " + x.why));
       card.appendChild(btn("Restore", "ghost-btn bx-restore", async () => {
         if (!(await confirmStill(b, "Restore " + x.text + "? What is saved now goes to the archive first."))) return;
-        R().sendCommand("boxesRestore", { aid: x.aid });
+        pressQuick(card, "restore:" + x.aid, "boxesRestore", { aid: x.aid });
       }));
+      drawQuick(card, "restore:" + x.aid);
       det.appendChild(card);
     }
     if (canReread) {
       det.appendChild(node("p", "muted small", "Re-read all words: Claude reads every message saved for this batch again and rebuilds the list (the list now goes to the archive)."));
       det.appendChild(btn("Re-read all words", "ghost-btn bx-reread", async () => {
         if (!(await confirmStill(b, "Read every saved message for " + (b.batch ? b.batch.name : "this batch") + " again with Claude and rebuild the box list? The list now goes to the archive first."))) return;
-        R().sendCommand("boxesReread", { batchId: b.batch ? b.batch.id : "" });
+        pressWork("read", "boxesReread", { batchId: b.batch ? b.batch.id : "" });
       }));
     }
     moreEl.appendChild(det);
@@ -332,7 +398,7 @@
         if (tail) { ln.textContent = tail[1]; ln.appendChild(node("span", "bx-tail", tail[2])); }
         // B-2886: "?" = Claude picked this look-alike by the words alone - one tap switches the line to the other one (no card, no block)
         if (withRemove && l.u && l.a != null && x.key) {
-          const chip = btn("?", "ghost-btn bx-look", () => { chip.disabled = true; sendAnswers(b, { ["swap:" + x.key + ":" + l.k]: String(l.a) }); });
+          const chip = btn("?", "ghost-btn bx-look", () => { chip.disabled = true; sendAnswers(b, { ["swap:" + x.key + ":" + l.k]: String(l.a) }, card, "swap:" + x.key); });
           chip.setAttribute("aria-label", "Not sure this is the right one - switch this line to " + skuName(b, l.a));
           chip.title = "Not sure this is the right one - tap to switch to " + skuName(b, l.a);
           ln.appendChild(chip);
@@ -343,9 +409,11 @@
         const rm = btn("Remove", "danger-btn bx-remove", async () => {
           if (!(await confirmStill(b, "Remove box " + x.key + " from the saved boxes?"))) return;
           rm.disabled = true;
-          R().sendCommand("boxesRemove", { id: b.id, key: x.key });
+          pressQuick(card, "remove:" + x.key, "boxesRemove", { id: b.id, key: x.key });
         });
         card.appendChild(rm);
+        drawQuick(card, "remove:" + x.key);
+        drawQuick(card, "swap:" + x.key);
       }
       list.appendChild(card);
     }
@@ -365,9 +433,10 @@
         const rm = btn("Remove", "danger-btn bx-remove", async () => {
           if (!(await confirmStill(b, "Remove this saved message?"))) return;
           rm.disabled = true;
-          R().sendCommand("boxesRemove", { id: b.id, key: "w" + n });
+          pressQuick(card, "remove:w" + n, "boxesRemove", { id: b.id, key: "w" + n });
         });
         card.appendChild(rm);
+        drawQuick(card, "remove:w" + n);
       }
       list.appendChild(card);
     });
@@ -380,22 +449,29 @@
       const wrap = node("div", "bx-dupe");
       wrap.appendChild(node("p", "warn-text", "⚠ Box " + x.letter + " said twice - both are kept. Keep both (the later one becomes a new box) or Replace (keep the one said last)?"));
       const row = node("div", "bx-row");
-      row.appendChild(btn("Keep both", "ghost-btn bx-dupe-both", () => R().sendCommand("boxesDupe", { id: b.id, letter: x.letter, choice: "both" })));
+      row.appendChild(btn("Keep both", "ghost-btn bx-dupe-both", () => pressQuick(wrap, "dupe:" + x.letter, "boxesDupe", { id: b.id, letter: x.letter, choice: "both" })));
       row.appendChild(btn("Replace", "ghost-btn bx-dupe-replace", async () => {
         if (!(await confirmStill(b, "Keep only the box " + x.letter + " said last? The earlier one goes to the archive."))) return;
-        R().sendCommand("boxesDupe", { id: b.id, letter: x.letter, choice: "replace" });
+        pressQuick(wrap, "dupe:" + x.letter, "boxesDupe", { id: b.id, letter: x.letter, choice: "replace" });
       }));
       wrap.appendChild(row);
+      drawQuick(wrap, "dupe:" + x.letter);
       box.appendChild(wrap);
     }
   }
 
   // B-895: the boxes already in ScanPower, and the Replace choice.
   function renderPrior(b, box) {
+    const host = node("div", "bx-mode-box"); // B-3047: the add on / replace bar sits here
+    box.appendChild(host);
+    fillPrior(b, host);
+    drawQuick(host, "mode");
+  }
+  function fillPrior(b, box) {
     const pr = b.prior;
     if (b.mode === "replace") {
       if (b.existing && b.existing.units > 0) box.appendChild(node("p", "warn-text bx-prior", "Replace chosen: uploading replaces the " + b.existing.units + " units in " + b.existing.boxes + " box(es) ScanPower has now."));
-      if (pr && pr.known) box.appendChild(btn("Keep them - add on instead", "ghost-btn bx-mode", () => R().sendCommand("boxesAnswer", { id: b.id, answers: {}, mode: "append" })));
+      if (pr && pr.known) box.appendChild(btn("Keep them - add on instead", "ghost-btn bx-mode", () => pressQuick(box, "mode", "boxesAnswer", { id: b.id, answers: {}, mode: "append" })));
       return;
     }
     if (!pr) return;
@@ -409,7 +485,7 @@
       }
       box.appendChild(btn("Replace them instead", "ghost-btn bx-mode", async () => {
         if (!(await confirmStill(b, "Replace the " + pr.count + " box(es) (" + pr.units + " units) ScanPower has now with only the new boxes?"))) return;
-        R().sendCommand("boxesAnswer", { id: b.id, answers: {}, mode: "replace" });
+        pressQuick(box, "mode", "boxesAnswer", { id: b.id, answers: {}, mode: "replace" });
       }));
       return;
     }
@@ -420,7 +496,7 @@
     row.appendChild(btn("Stop - keep ScanPower's boxes", "primary-btn bx-stop", () => { note.textContent = "Stopped - nothing was sent. ScanPower keeps its " + pr.count + " box(es)."; }));
     row.appendChild(btn("Replace them", "ghost-btn bx-mode", async () => {
       if (!(await confirmStill(b, "Replace the " + pr.count + " box(es) (" + pr.units + " units) ScanPower has now with only the new boxes?"))) return;
-      R().sendCommand("boxesAnswer", { id: b.id, answers: {}, mode: "replace" });
+      pressQuick(box, "mode", "boxesAnswer", { id: b.id, answers: {}, mode: "replace" });
     }));
     box.appendChild(row);
     box.appendChild(note);
@@ -472,14 +548,17 @@
     if (t.started) return; // started, then the record went away (idle / failed read comes with a newer updatedAt above)
     if (age > TELL_START_MS && b.id === t.id && upd <= t.upd) {
       say("The laptop didn't start Claude - tap Send again.");
+      pressed = null;
+      if (bar()) bar().fail("boxes", "The laptop didn't start Claude - tap Send again.");
       tellText[t.key] = t.text; // his words come back into the box
       tellOpen[t.key] = true;
       tellSent = null;
     }
   }
-  function sendAnswers(b, answers) {
+  function sendAnswers(b, answers, host, key) {
     if (!Object.keys(answers).length) return;
-    R().sendCommand("boxesAnswer", { id: b.id, answers });
+    const payload = { id: b.id, answers };
+    if (host) pressQuick(host, key, "boxesAnswer", payload); else R().sendCommand("boxesAnswer", payload);
   }
   // one Tell Claude box: a text box (the keyboard's microphone dictates into it) + Send. key = the card it belongs to ("" = the bottom one).
   function tellBox(b, key, label) {
@@ -499,7 +578,7 @@
       say("Claude is fixing it…");
       // B-2882: remember what was sent, so the note goes away when the laptop's answer arrives (render -> tellWatch) and a retry gets the words back
       tellSent = { at: Date.now(), id: b.id, upd: Number(b.updatedAt) || 0, key, text };
-      R().sendCommand("boxesTell", { id: b.id, text, source: "phone-stock" });
+      pressWork("tell", "boxesTell", { id: b.id, text, source: "phone-stock" });
       const mine = tellSent;
       setTimeout(() => { if (tellSent === mine && last) render({ boxes: last }); }, TELL_START_MS + 500);
     });
@@ -525,13 +604,15 @@
         for (const q of cards) { const m = /^box:.+:(\d+)$/.exec(String(q.pick)); if (m) adds += Number(m[1]); }
         if (adds && !(await confirmStill(b, "Accept all " + cards.length + " suggestions? " + adds + " unit" + (adds === 1 ? "" : "s") + " go into boxes that were not said for them."))) return;
         acc.disabled = true;
-        sendAnswers(b, answers);
+        sendAnswers(b, answers, qs, "all");
       });
       qs.appendChild(acc);
     }
     for (const q of cards) {
       const fix = q.kind === "short" || q.kind === "over" || q.kind === "noqty" || q.kind === "variant" || q.kind === "claim" || q.kind === "hold" || q.kind === "tell-ask";
       const card = node("div", "line bx-fix bx-fix-" + q.kind);
+      // B-3047: an option on "Claude asks" starts a read (the top bar); every other answer is a quick save on its card.
+      const answer = (v) => { if (q.kind === "tell-ask") pressWork("tell", "boxesAnswer", { id: b.id, answers: { [q.id]: v } }); else sendAnswers(b, { [q.id]: v }, card, q.id); };
       card.appendChild(node("div", "bx-fix-text", q.text));
       if (fix || (q.options && q.pick)) {
         const opts = q.options || [];
@@ -543,7 +624,7 @@
           row.appendChild(btn((isPick ? "✓ " : "") + o.label, (isPick ? "primary-btn" : "ghost-btn") + " bx-fix-opt" + (isPick ? " bx-pick" : ""), async () => {
             // B-2885: shipping without units that are in the boxes only releases the block - say so first
             if (q.kind === "hold" && !(await confirmStill(b, "Ship without these? Take them out of the boxes before you seal them - ScanPower will not know they are there."))) return;
-            sendAnswers(b, { [q.id]: o.value });
+            answer(o.value);
           }));
         }
         if (boxOpts.length) {
@@ -558,7 +639,7 @@
           const use = btn(String(q.pick).indexOf("box:") === 0 ? "✓ Use this box" : "Use this box", (String(q.pick).indexOf("box:") === 0 ? "primary-btn bx-pick" : "ghost-btn") + " bx-fix-use", () => {
             const v = sel.value || (String(q.pick).indexOf("box:") === 0 ? q.pick : "");
             if (!v) { say("Pick a box first."); return; }
-            sendAnswers(b, { [q.id]: v });
+            answer(v);
           });
           row.appendChild(sel);
           row.appendChild(use);
@@ -573,7 +654,7 @@
           num.value = picks[q.id] && /^\d+$/.test(picks[q.id]) ? picks[q.id] : "";
           num.addEventListener("input", () => { picks[q.id] = num.value; });
           row.appendChild(num);
-          row.appendChild(btn("Use this number", "ghost-btn bx-fix-opt", () => { if (num.value) sendAnswers(b, { [q.id]: num.value }); }));
+          row.appendChild(btn("Use this number", "ghost-btn bx-fix-opt", () => { if (num.value) answer(num.value); }));
         }
         card.appendChild(row);
       } else {
@@ -593,18 +674,20 @@
         input.value = picks[q.id] || q.pick || "";
         input.addEventListener("change", () => { picks[q.id] = input.value; });
         card.appendChild(input);
-        card.appendChild(btn("Save answer", "secondary-btn", () => { const v = picks[q.id] || input.value; if (v) sendAnswers(b, { [q.id]: v }); }));
+        card.appendChild(btn("Save answer", "secondary-btn", () => { const v = picks[q.id] || input.value; if (v) answer(v); }));
       }
       const open = !!tellOpen[q.id];
       const tb = btn("Tell Claude", "ghost-btn bx-tell-open", () => { tellOpen[q.id] = !tellOpen[q.id]; render({ boxes: last }); });
       card.appendChild(tb);
       if (open) card.appendChild(tellBox(b, q.id, "Send to Claude"));
+      drawQuick(card, q.id);
       qs.appendChild(card);
     }
     const tellAll = node("div", "bx-tell-all");
     tellAll.appendChild(node("h4", null, "Tell Claude what's wrong"));
     tellAll.appendChild(tellBox(b, "", "Tell Claude"));
     qs.appendChild(tellAll);
+    drawQuick(qs, "all");
     box.appendChild(qs);
   }
   const RECHECK = /^Box \S+: Claude re-checked/;
@@ -704,7 +787,7 @@
           anyShort.disabled = true;
           const sig = shortAsk;
           shortAsk = "";
-          R().sendCommand("boxesUploadShort", { id: b.id, mode, shortSig: sig });
+          pressWork("upload", "boxesUploadShort", { id: b.id, mode, shortSig: sig });
         });
         row2.appendChild(anyShort);
         pan.appendChild(row2);
@@ -724,7 +807,7 @@
         const late = unsentFor(b);
         if (late.length) { say(late.length + " message(s) on this phone are not on the laptop yet - they go first, then upload."); return; }
         go.disabled = true;
-        R().sendCommand("boxesUpload", { id: b.id, mode });
+        pressWork("upload", "boxesUpload", { id: b.id, mode });
       });
       box.appendChild(go);
     } else if (d.canUpload && b.pending) {
@@ -753,7 +836,7 @@
           const late = unsentFor(b);
           if (late.length) { say(late.length + " message(s) on this phone are not on the laptop yet - they go first, then Upload anyway."); return; }
           any.disabled = true;
-          R().sendCommand("boxesUploadAnyway", fin ? { id: b.id, mode, warnSig: a.sig, shortOk: true, shortSig: fin.sig } : { id: b.id, mode, warnSig: a.sig });
+          pressWork("upload", "boxesUploadAnyway", fin ? { id: b.id, mode, warnSig: a.sig, shortOk: true, shortSig: fin.sig } : { id: b.id, mode, warnSig: a.sig });
         });
         box.appendChild(any);
       }
@@ -775,6 +858,7 @@
     renderMore(b);
     syncText(b);
     readLabel();
+    drawWork(b); // B-3047: before the editing() return, so the bar moves while he types
     if (editing()) return;
     while (statusEl.firstChild) statusEl.removeChild(statusEl.firstChild);
     const phase = b ? b.phase : "idle";
@@ -783,7 +867,7 @@
     if (b && phase !== "review") renderStaged(b, statusEl);
     if (!b || phase === "idle") return;
     if (phase === "reading" || phase === "uploading") {
-      statusEl.appendChild(node("p", "bx-working", (phase === "reading" ? (b.tell ? "Claude is fixing it… " : "Reading boxes… ") : "Uploading… ") + (b.step || "")));
+      if (!bar()) statusEl.appendChild(node("p", "bx-working", workingWords(b)));
       if (b.pending) renderPending(b, statusEl, false);
       return;
     }

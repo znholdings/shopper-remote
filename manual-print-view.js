@@ -156,7 +156,7 @@
     if (o.status === "not sent") return { text: "The print did not reach the laptop, so nothing printed.", tone: "bad" };
     if (o.status === "timeout") return { text: "The laptop did not answer in 3 minutes - check its Last prints before printing again.", tone: "bad" };
     if (res && res.truncated) return { text: "The laptop answered, but its answer was too long to show - check the laptop's Last prints.", tone: "" };
-    if (res && res.note === "no direct response") return { text: "The laptop has not finished after 30 s (QZ Tray may be waiting for its Allow dialog) - check the laptop's Last prints before printing again.", tone: "" };
+    if (res && res.note === "no direct response") return { text: "Still printing - check Last prints", tone: "" }; // B-3054
     // Over the cap: the Yes / Skip box under it says it all (the laptop pop-up shows only the box).
     if (res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length) return { text: "", tone: "" };
     if (res && typeof res.line === "string" && res.line) {
@@ -187,7 +187,18 @@
     cur = null;
   }
 
-  // row = { asin, title, house }
+  // B-3053: the row's remembered listing -> the facts the form draws at once. The computer reads ScanPower again at Print.
+  function rememberedFacts(row) {
+    const lf = row && row.lf;
+    if (!lf || !Array.isArray(lf.listings) || !lf.listings.length) return null;
+    const listings = lf.listings.map((l) => ({ msku: l.msku, fnsku: l.fnsku, condition: l.condition || "New", expirationRequired: !!l.expirationRequired, archived: l.archived === true, archivedWhy: l.archivedWhy || "" }));
+    const own = /^\d{4}-\d{2}-\d{2}$/.test(String(row.expires || "")) ? row.expires : "";
+    const seed = own || lf.lastExpires || "";
+    return { ok: true, asin: row.asin, title: "", listings, expirationRequired: listings.some((l) => l.expirationRequired), lastExpires: lf.lastExpires || "", seedExpires: seed, seedSource: own ? "pipeline" : seed ? "printed" : "", seedPast: !!seed && seed <= todayIso() };
+  }
+  const listingsKey = (facts) => JSON.stringify(((facts && facts.listings) || []).map((l) => [l.msku, l.fnsku, l.condition || "New", !!l.expirationRequired, l.archived === true]));
+
+  // row = { asin, title, house, lf?, expires? }
   function open(row) {
     if (!row || !row.asin) return null;
     if (cur) { cur.busy = false; close(); }
@@ -262,7 +273,7 @@
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 
-    const m = { overlay, card, row, facts: null, busy: false, pick: null, onKey: null, looked: null, barKey: "mp-print:" + ++barSeq }; // B-3037: one bar per card
+    const m = { overlay, card, row, facts: null, busy: false, touched: false, pick: null, onKey: null, looked: null, barKey: "mp-print:" + ++barSeq }; // B-3037: one bar per card
     cur = m;
     const listing = () => {
       const ls = (m.facts && m.facts.listings) || [];
@@ -308,6 +319,8 @@
     };
 
     const showFacts = (facts) => {
+      const had = m.pick ? m.pick.value : "";
+      m.pick = null;
       m.facts = facts;
       if (facts.title) title.textContent = facts.title;
       const ls = facts.listings || [];
@@ -325,6 +338,7 @@
           pick.appendChild(o);
         }
         pick.addEventListener("change", paintGo);
+        if (ls.some((l) => l.msku === had)) pick.value = had; // B-3053: his pick stays
         m.pick = pick;
         ids.textContent = (facts.asin || row.asin) + " · ";
         ids.appendChild(pick);
@@ -349,11 +363,21 @@
     const lookup = async () => {
       retry.hidden = true;
       if (!online()) { say(status, offlineText(), "bad"); retry.hidden = false; paintGo(); return; }
-      say(status, "Asking the laptop for ScanPower's listing…", "");
+      if (!m.facts) say(status, "Asking the laptop for ScanPower's listing…", "");
       const out = await runCommand("manualPrintLookup", { asin: row.asin, title: row.title || "" });
       if (cur !== m) return;
       const got = lookupOutcome(out);
-      if (got.facts) { showFacts(got.facts); return; }
+      if (got.facts && !m.facts) { showFacts(got.facts); return; }
+      if (got.facts) { // B-3053: the form is already up from memory - change it only if the listing changed
+        if (m.busy) return;
+        if (listingsKey(got.facts) !== listingsKey(m.facts)) {
+          const was = listing();
+          showFacts(got.facts);
+          if (was && !(got.facts.listings || []).some((l) => l.msku === was.msku) && (got.facts.listings || []).length) say(status, "ScanPower's listing changed - check it before you print.", "bad");
+        } else if (!m.touched && !date.value && got.facts.seedExpires) { date.value = isoToUs(got.facts.seedExpires); paintGo(); }
+        return;
+      }
+      if (m.facts) return; // B-3053: a failed read leaves the form usable
       say(status, got.text, "bad");
       retry.hidden = false;
       paintGo();
@@ -502,13 +526,15 @@
     };
     document.addEventListener("keydown", m.onKey);
     qty.addEventListener("input", paintGo);
-    date.addEventListener("input", paintGo);
+    date.addEventListener("input", () => { m.touched = true; paintGo(); });
     go.addEventListener("click", () => doPrint());
     cancel.addEventListener("click", close);
     x.addEventListener("click", close);
     retry.addEventListener("click", () => { m.looked = lookup(); });
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
     paintGo();
+    const known = rememberedFacts(row);
+    if (known) showFacts(known);
     m.looked = lookup();
     return m;
   }
@@ -530,7 +556,7 @@
     svg.setAttribute("aria-hidden", "true");
     svg.innerHTML = PRINTER_SVG;
     b.appendChild(svg);
-    b.addEventListener("click", () => open({ asin: r.asin, title: r.title || "", house: r.house, prep: r.prep }));
+    b.addEventListener("click", () => open({ asin: r.asin, title: r.title || "", house: r.house, prep: r.prep, lf: r.lf, expires: r.expires }));
     return b;
   }
 

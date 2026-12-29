@@ -9,11 +9,12 @@
   if (!P || !pane) return;
   var U = P.ui;
   var ORIGIN_WORD = { sibling: "Sibling of your source", brand: "Your brand", history: "Your history" }; // B-2597: the words of lib/lead-intake.js LI_WORDS (plain script, no imports)
-  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { leadsAdd: "Tracked Leads: add", leadsSetCost: "Tracked Leads: cost", leadsSetSalePrice: "Tracked Leads: sale price", leadsUntrack: "Tracked Leads: untrack", leadsSendToBuylist: "Tracked Leads: send to Buylist", leadsUnarchive: "Tracked Leads: unarchive", leadsRefreshNow: "Tracked Leads: refresh now", leadsSetOfferFlags: "Tracked Leads: batteries / dangerous goods", leadsOfferQuestions: "Tracked Leads: ask Amazon about batteries / dangerous goods", newSkuOosRetry: "New SKUs Out of Stock: try again", newSkuOosRemove: "New SKUs Out of Stock: remove" });
+  if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, { leadsAdd: "Tracked Leads: add", leadsSetCost: "Tracked Leads: cost", leadsSetSalePrice: "Tracked Leads: sale price", leadsUntrack: "Tracked Leads: untrack", leadsSendToBuylist: "Tracked Leads: send to Buylist", leadsUnarchive: "Tracked Leads: unarchive", leadsGraduate: "Tracked Leads: graduate", leadsRefreshNow: "Tracked Leads: refresh now", leadsSetOfferFlags: "Tracked Leads: batteries / dangerous goods", leadsOfferQuestions: "Tracked Leads: ask Amazon about batteries / dangerous goods", newSkuOosRetry: "New SKUs Out of Stock: try again", newSkuOosRemove: "New SKUs Out of Stock: remove" });
 
   // B-2880: the words of lib/lead-listing-only.js - a pinned copy (the phone cannot import a module); test/v20303-b2880-listing-only.test.mjs keeps the two equal
   var LO = {
     ASK: "Just create the listing without buying?", YES: "Yes, create it", NO: "Cancel", BLANK: "Type a quantity.",
+    GRAD_ASK: "Listing created. Take it off Tracked Leads?", GRAD_ASK_HAD: "This listing already exists. Take it off Tracked Leads?", GRAD_YES: "Yes, graduate it (keeps the store link for restocks)", GRAD_NO: "Keep tracking", // B-3056
     words: function (r) {
       var sku = String((r && r.offerSku) || "");
       var base = r && r.offerMade === true && isFinite(Number(r.offerPrice)) ? "Created the offer " + sku + " at $" + Number(r.offerPrice).toFixed(2) + ". Not on the Buylist." : "Already has SKU " + sku + " - nothing created, not on the Buylist.";
@@ -54,6 +55,8 @@
     return "Reading now on " + (r.by || "the Main computer") + " (started " + hm + ") - " + step + (step === "store pages" ? " " + (Number(r.done) || 0) + " of " + (Number(r.of) || 0) : "");
   }
   function soldText(r) { return r.sold == null ? "-" : r.soldEst ? "~" + r.sold : String(r.sold); } // B-2290: "~N" = estimated from rank drops
+  var FR = root.ShopperLeadFirstRead || null; // B-3055
+  function blank(r, words) { return FR ? FR.blankWords(r, words, arch()) : words; }
   function money(v) { return v == null ? "-" : "$" + Number(v).toFixed(2); }
   function pct(v) { return v == null ? "-" : v + "%"; }
   function nz(v) { return v == null ? "-" : String(v); }
@@ -89,7 +92,7 @@
     if (r.bsr != null) rows.push({ k: "Rank", parts: [{ t: bsrWords(r) }] });
     if (r.offers != null) rows.push({ k: "Offers", parts: [{ t: r.offers + " (15 days " + t(r.offersTrend15) + " · 30 days " + t(r.offersTrend30) + ")" }] });
     if (r.fbaCount != null || r.fbmCount != null) rows.push({ k: "FBA / FBM", parts: [{ t: nz(r.fbaCount) + " / " + nz(r.fbmCount) }] });
-    rows.push({ k: "Access", parts: [{ t: r.gated === true ? "gated" : r.gated === false ? "ungated" : "gating unknown", warn: r.gated === true }] });
+    rows.push({ k: "Access", parts: [{ t: r.gated === true ? "gated" : r.gated === false ? "ungated" : blank(r, "gating unknown"), warn: r.gated === true }] });
     var flags = [];
     if (r.amazon) flags.push({ t: "Amazon on listing" + (r.amazonShare != null ? " (wins " + r.amazonShare + "% of the Buy Box)" : ""), warn: true });
     (r.tags || []).forEach(function (x) { if (x !== "Generic brand") flags.push({ t: x, warn: true }); }); // B-2410: it is the red pill at the top of the card
@@ -126,8 +129,8 @@
   function bbAvgLine(r) { return r.bbAvg90 != null || r.bbAvg30 != null ? "Buy Box 90-day average " + money(r.bbAvg90) + (r.bbAvg30 != null ? " · 30-day " + money(r.bbAvg30) : "") : ""; }
   function scenRows(r) {
     var alt = { low: (r.alt && r.alt.low) || {}, avg: (r.alt && r.alt.avg) || {} };
-    var noCost = W.feesNote(r); // B-2290: "cost not read yet" or "Amazon fees not read yet"
-    var rows = [{ name: "Buy Box", price: r.bb, profit: r.profitBB, roi: r.roiBB, margin: r.marginBB, note: W.bbNote(r), feesNote: noCost }, { name: "Lowest FBA", price: r.lowFba, profit: r.profitFBA, roi: r.roiFBA, margin: r.marginFBA, note: W.fbaNote(r), feesNote: noCost }];
+    var noCost = blank(r, W.feesNote(r)); // B-2290: "cost not read yet" or "Amazon fees not read yet"; B-3055
+    var rows = [{ name: "Buy Box", price: r.bb, profit: r.profitBB, roi: r.roiBB, margin: r.marginBB, note: blank(r, W.bbNote(r)), feesNote: noCost }, { name: "Lowest FBA", price: r.lowFba, profit: r.profitFBA, roi: r.roiFBA, margin: r.marginFBA, note: blank(r, W.fbaNote(r)), feesNote: noCost }];
     if (r.lowNew != null && r.lowNew !== r.bb && r.lowNew !== r.lowFba) rows.push({ name: "Lowest offer", price: r.lowNew, profit: alt.low.profit, roi: alt.low.roi, margin: alt.low.margin, feesNote: noCost }); // B-2290
     if (alt.avg.price != null) rows.push({ name: (alt.avg.days === 30 ? "30-day avg" : "90-day avg") + (alt.avg.ageDays >= 2 ? " (" + Math.floor(alt.avg.ageDays) + "\u00a0d\u00a0old)" : ""), price: alt.avg.price, profit: alt.avg.profit, roi: alt.avg.roi, margin: alt.avg.margin, feesNote: noCost }); // B-2290
     if (r.salePrice != null) rows.push({ name: r.saleAuto ? "At Shopper's price" : "At your price", price: r.salePrice, profit: r.profitSP, roi: r.roiSP, margin: r.marginSP, feesNote: noCost });
@@ -152,7 +155,7 @@
   function dspLine(c, r) {
     var s = r.suggestedSalePrice;
     if (!s) return;
-    if (s.price == null) { var nd = U.el("div", "muted small pg-ld-dsp", "No suggested price: " + ((s.why && s.why[0]) || "not enough data")); nd.setAttribute("data-nosearch", "1"); c.appendChild(nd); return; }
+    if (s.price == null) { if (FR && FR.firstReadState(r, Date.now(), arch()) === "reading") return; var nd = U.el("div", "muted small pg-ld-dsp", "No suggested price: " + ((s.why && s.why[0]) || "not enough data")); nd.setAttribute("data-nosearch", "1"); c.appendChild(nd); return; }
     var d = U.el("details", "pg-ld-dsp");
     d.setAttribute("data-nosearch", "1");
     d.appendChild(U.el("summary", "muted small", "Suggested $" + Number(s.price).toFixed(2) + " - why?"));
@@ -286,6 +289,7 @@
     var ut = U.btn("Untrack", "danger-btn", function () { U.confirmSend("Stop tracking " + r.asin + "?", "leadsUntrack", { asin: r.asin }, ut, "Untracked"); });
     band.appendChild(ut);
     c.appendChild(band);
+    if (FR) { var first = U.el("div", "pg-ld-first"); if (FR.firstReadBar(first, r, arch())) c.appendChild(first); } // B-3055: the lead's own progress bar
     // Amazon Listing
     var s1 = sec("Amazon Listing"); s1.appendChild(listingDl(r)); c.appendChild(s1);
     // Retailer Source: the retailer + its Source link first, the price-change line, then what Auto-find found when there is no link / a plan
@@ -344,6 +348,7 @@
     foot.appendChild(acts);
     dspLine(foot, r); // B-2413
     acts = U.el("div", "pg-ld-pair");
+    if (arch() && !r.sentAt) acts.appendChild(U.el("span", "muted small", "Listing created, not on the Buylist")); // B-3056
     if (arch()) { var ua = U.btn("Unarchive", "mini-btn", function () { U.send("leadsUnarchive", { asin: r.asin }, ua).then(function (res) { U.say(res, "Unarchived - back on Active"); }); }); acts.appendChild(ua); } else { // B-2411: an archived card offers Unarchive instead of Send
     var sb = U.btn("Send to Buylist", "mini-btn", function () {
       if (sendingNow[r.asin]) return; // B-2327: never two at once - it makes an Amazon offer
@@ -366,10 +371,18 @@
       U.send("leadsSendToBuylist", msg, sb).then(function (res) {
         delete sendingNow[r.asin];
         var ans = res && res.result && typeof res.result === "object" ? res.result : null;
-        if (res && res.ok && ans && ans.listingOnly === true) { var w = LO.words(ans); U.toast(w.text, w.warn); } // B-2880: never "Sent to the Buylist"
+        if (res && res.ok && ans && ans.listingOnly === true) { var w = LO.words(ans); U.toast(w.text, w.warn); askGraduate(ans); } // B-2880: never "Sent to the Buylist"
         else if (res && res.ok && ans && ans.offerWarn) U.toast(String(ans.offerWarn) + " Sent to the Buylist.", true); // B-2327: the warning leads the text, in the warning style
         else U.say(res, ans && ans.offerSku && ans.offerMade ? "Sent to the Buylist - offer " + ans.offerSku + " created" : "Sent to the Buylist");
         if (res && res.ok && ans && ans.rankLine && ans.listingOnly !== true && root.ShopperLeadRankPhone) root.ShopperLeadRankPhone.afterSend(ans.rankLine); // B-3004
+      });
+    }
+    function askGraduate(ans) { // B-3056: "Keep tracking" / Escape writes nothing
+      if (typeof root.inPageConfirm !== "function") return;
+      root.inPageConfirm(sb, ans.offerMade === true ? LO.GRAD_ASK : LO.GRAD_ASK_HAD, { yes: LO.GRAD_YES, no: LO.GRAD_NO }).then(function (yes) {
+        if (!yes) return;
+        U.toast("Saving...");
+        U.send("leadsGraduate", { asin: r.asin }, sb).then(function (res) { U.say(res, (res && res.result && res.result.text) || "Moved to Archived"); });
       });
     }
     sb.disabled = !!r.blocked || !!sendingNow[r.asin];
@@ -526,7 +539,8 @@
     var rows = visible();
     var of = split() ? (arch() ? data.counts.archived : data.counts.active) : (data.total || 0);
     var s = U.section((arch() ? "Archived" : "Leads") + " (" + rows.length + (rows.length !== of ? " of " + of : "") + ")");
-    if (!rows.length) s.appendChild(U.el("p", "muted small", arch() ? (data.counts.archived ? "No archived lead matches these filters." : "Nothing archived yet - leads you send to the Buylist land here.") : (of ? "No lead matches these filters." : split() && data.counts.archived ? "No active leads - every lead has been sent to the Buylist (see Archived)." : "No leads yet. Add one above, or press + on a Competitor ASINs row.")));
+    if (!rows.length) s.appendChild(U.el("p", "muted small", arch() ? (data.counts.archived ? "No archived lead matches these filters." : "Nothing archived yet - leads you send to the Buylist or graduate land here.") : (of ? "No lead matches these filters." : split() && data.counts.archived ? "No active leads - every lead has been sent to the Buylist or graduated (see Archived)." : "No leads yet. Add one above, or press + on a Competitor ASINs row.")));
+    if (FR) FR.firstReadPrune(rows);
     rows.forEach(function (r) { s.appendChild(card(r)); });
     pane.appendChild(s);
   }

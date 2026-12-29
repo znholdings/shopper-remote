@@ -22,8 +22,14 @@
   function today() {
     try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }); } catch (e) { return new Date().toISOString().slice(0, 10); }
   }
+  // B-3058: "1/4" or "0.25" of a unit -> 0.25 (the same rule as buyqueue/manual-buy.js qtyNumber)
+  function qtyNumber(v) {
+    var t = String(v == null ? "" : v).trim();
+    var m = t.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
+    return m && Number(m[3]) > 0 ? Number(m[1] || 0) + Number(m[2]) / Number(m[3]) : Number(t);
+  }
   function form() {
-    var q = f.quantity.value === "" ? "" : Number(f.quantity.value);
+    var q = f.quantity.value === "" ? "" : qtyNumber(f.quantity.value);
     var o = {
       asin: f.asin.value.trim().toUpperCase().slice(0, 10),
       retailer: f.retailer.value, orderNumber: f.orderNumber.value, quantity: q, quantityKind: f.quantityKind.value,
@@ -96,7 +102,7 @@
     sec.appendChild(f.lookupBox);
     f.retailer = U.select([["", "Pick the store"]]);
     f.orderNumber = U.input("text", { placeholder: "Order number" });
-    f.quantity = U.input("number", { min: "1", step: "1", inputmode: "numeric", placeholder: "How many" });
+    f.quantity = U.input("text", { inputmode: "text", placeholder: "How many (a part of a unit: 0.25 or 1/4)" });
     f.quantityKind = U.select([["packs", "Packs (the store's own count)"], ["pieces", "Pieces"], ["units", "Amazon units (sellable)"]]);
     f.total = U.input("text", { inputmode: "decimal", placeholder: "Order total ($)" });
     f.orderDate = U.input("date", {});

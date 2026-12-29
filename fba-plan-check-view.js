@@ -9,6 +9,8 @@
   var asked = {}; // row id -> when Check again was pressed
   var said = {}; // row id -> why it could not
   var last = null;
+  var older = false; // B-3061: "Show older" pressed
+  var SHOWN = 3;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function when(ms) { return ms ? new Date(ms).toLocaleString("en-US", { timeZone: "America/Chicago", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""; }
@@ -54,16 +56,22 @@
     if (!host) return;
     last = { host: host, view: view, opts: opts };
     var rows = (view && view.rows) || [];
-    host.hidden = !rows.length;
-    var sig = JSON.stringify([rows, open, asked, said, rows.map(busy)]);
+    // B-3061: with nothing checked the card still shows and says why. view.oldMain = the main computer's name when it runs a version without the check.
+    var oldMain = view ? view.oldMain : "";
+    host.hidden = !view;
+    var sig = JSON.stringify([!!view, rows, oldMain, older, open, asked, said, rows.map(busy)]);
     if (host.__fpcSig === sig) return;
     host.__fpcSig = sig;
     host.textContent = "";
-    if (!rows.length) return;
+    if (!view) return;
     host.classList.add("fpc");
     host.appendChild(el("h2", "fpc-title", "Amazon shipment check"));
     host.appendChild(el("p", "fpc-sub", "Shopper reads each house shipment from Amazon and compares it with ScanPower. It only reads."));
-    rows.forEach(function (r) {
+    if (!rows.length) {
+      host.appendChild(el("p", "fpc-empty", oldMain ? "The " + oldMain + " has not updated yet." : "No house shipment checked yet. It starts when box contents are uploaded."));
+      return;
+    }
+    (older ? rows : rows.slice(0, SHOWN)).forEach(function (r) {
       var reading = busy(r);
       var item = el("div", "fpc-item");
       var head = el("button", "fpc-head");
@@ -81,6 +89,12 @@
       if (open[r.id]) item.appendChild(detail(r, opts, reading));
       host.appendChild(item);
     });
+    if (rows.length > SHOWN) {
+      var more = el("button", "s-btn s-btn-sm secondary-btn fpc-older", older ? "Hide older" : "Show older");
+      more.type = "button";
+      more.addEventListener("click", function () { older = !older; draw(); });
+      host.appendChild(more);
+    }
   }
   root.ShopperFbaCheck = { render: render };
 })(typeof self !== "undefined" ? self : this);

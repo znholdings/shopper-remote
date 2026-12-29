@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.350">
+<html lang="en" data-build="v2.0.351">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -664,7 +664,7 @@
       <!-- B-741 (v2.01): the laptop's Below Min list, with the same choices. -->
       <!-- B-742 (v2.0.7): the Shipment Wizard - the same screens as the laptop's Ship to Amazon page. -->
       <!-- B-1071 (v2.0.54): + Process returns above the wizard (remote/returns-view.js draws #returnsHost). -->
-      <div id="wizardPane" hidden><div id="packingHost"></div><div id="returnsHost"></div><div id="wizardHost"></div><div id="fbaCheckHost" hidden></div></div>
+      <div id="wizardPane" hidden><div id="packingHost"></div><div id="returnsHost"></div><div id="fbaCheckHost" hidden></div><div id="wizardHost"></div></div>
       <!-- B-765 (v2.0.8): the laptop's Cash Flow page, worked out on the laptop
            after each Sellerboard read and drawn with its own chart code
            (cashflow-lib.js is built from lib/s-chart.js). -->
@@ -999,6 +999,7 @@
   <script src="match-block.js"></script><!-- B-2108 -->
   <script src="sourcing-search.js"></script><!-- B-2288 -->
   <script src="competitors-view.js"></script><!-- B-2043 -->
+  <script src="lead-first-read.js"></script><!-- B-3055 (= lib/lead-first-read.js) -->
   <script src="leads-view.js"></script><!-- B-2103 -->
   <!-- B-2701: asin-scorecard-lib.js is GENERATED from lib/asin-scorecard.js + lib/donut-svg.js (test/_asin-scorecard-bundle.mjs); the Money > ASIN Scorecard pane. -->
   <script src="asin-scorecard-lib.js"></script>

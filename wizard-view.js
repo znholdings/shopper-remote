@@ -74,7 +74,13 @@
     (screen.say || []).forEach(function (line) {
       if (line) wrap.append(el("p", "wz-say", line));
     });
-    if (busy) wrap.append(el("div", "wz-working", screen.workingText || "Working..."));
+    var W = typeof self !== "undefined" ? self.ShopperWork : null; // B-3047: the working line is the moving bar
+    if (busy && W) {
+      var workHost = el("div", "wz-workbar");
+      W.show(workHost, { key: "wizard", text: screen.workingText || "Working...", slowMs: 6 * 60 * 1000 });
+      wrap.append(workHost);
+    } else if (busy) wrap.append(el("div", "wz-working", screen.workingText || "Working..."));
+    else if (W) W.clear("wizard");
     if (screen.error) wrap.append(el("div", "wz-error", screen.error));
     if (screen.note) wrap.append(el("div", "wz-note", screen.note));
     var hint = el("div", "wz-hint");

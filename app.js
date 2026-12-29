@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.350";
+const APP_BUILD = "v2.0.351";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -981,7 +981,9 @@ function renderPayload() {
     });
   }
   // B-3049: the Amazon shipment check (read only); the answer arrives with the state.
-  if (self.ShopperFbaCheck) self.ShopperFbaCheck.render(document.getElementById("fbaCheckHost"), p.fbaCheck, { check: async (ids) => ((await sendCommand("fbaPlanCheckNow", ids)) ? { ok: true } : { ok: false, error: "Could not send it to the computer." }) });
+  // B-3061: a state with no fbaCheck at all comes from a main computer on a version without the check.
+  const fbaMain = phoneComputerRows.find((v) => String(v.id) === String(deviceId));
+  if (self.ShopperFbaCheck) self.ShopperFbaCheck.render(document.getElementById("fbaCheckHost"), p.fbaCheck === undefined ? { rows: [], oldMain: (fbaMain && fbaMain.name) || "main computer" } : p.fbaCheck, { check: async (ids) => ((await sendCommand("fbaPlanCheckNow", ids)) ? { ok: true } : { ok: false, error: "Could not send it to the computer." }) });
   // v2.0.119 (B-1606): a packing plan being made -> the open Plan tab's progress bar.
   if (self.ShopperPackingView && typeof self.ShopperPackingView.pushProgress === "function") self.ShopperPackingView.pushProgress(p.packingProgress || null);
   // B-765 (v2.0.8): the Cash tab.
@@ -4047,7 +4049,8 @@ function renderInvBucket(inv) {
     // B-1057 (v2.0.53): Manual Print - the laptop Pipeline row's printer, under the units (remote/manual-print-view.js).
     // B-1515 (v2.0.107): the printer and the Packing icon side by side in one small group.
     const tools = invNode("span", "inv-row-tools");
-    if (self.ShopperManualPrint) tools.appendChild(self.ShopperManualPrint.button(r));
+    const houseDate = lastPayload && lastPayload.houseExpiry && lastPayload.houseExpiry[r.asin]; // B-3053: the Best-by box starts from the row's own date
+    if (self.ShopperManualPrint) tools.appendChild(self.ShopperManualPrint.button({ ...r, expires: (houseDate && houseDate.expires) || "" }));
     tools.appendChild(invPackingIconButton(r));
     numCell.appendChild(tools);
     tr.appendChild(numCell);
