@@ -66,14 +66,17 @@
 
   // One command, then its answer. -> { ok, started, reason, result, status }
   // ok = the computer did it; started = a long job that answers "no direct response" (the outcome arrives through the projection).
-  async function send(name, payload, button) {
+  async function send(name, payload, button, work) { // work (B-3037): the words of a bar beside the button until the answer
     var M = mp();
     if (!M || !M.runCommand) return { ok: false, reason: "The phone is not ready yet.", status: "not sent" };
     var oldText = button ? button.textContent : "";
     if (button) { button.disabled = true; button.textContent = "Working..."; }
+    var bar = work && button && button.parentNode && root.ShopperWork ? "page:" + name : "";
+    if (bar) root.ShopperWork.show(button.parentNode, { key: bar, text: work });
     var out;
     try { out = await M.runCommand(name, payload || {}); } catch (e) { out = { status: "not sent" }; }
     if (button) { button.disabled = false; button.textContent = oldText; }
+    if (bar) root.ShopperWork.clear(bar); // no green here: "no direct response" means it is still working
     var res = out && out.result && typeof out.result === "object" ? out.result : null;
     var r = { ok: false, started: false, reason: "", result: res, status: out && out.status };
     if (out.status === "offline") r.reason = (typeof M.offlineText === "function" ? M.offlineText() : M.OFFLINE_TEXT) || "The computer is not answering.";
@@ -93,12 +96,12 @@
     else toast(r.reason || "Did not work", true);
   }
   // A destructive button: its own labelled button, a confirm, then exactly one command.
-  function confirmSend(message, name, payload, button, doneText, after) {
+  function confirmSend(message, name, payload, button, doneText, after, work) {
     // B-2180 (v2.0.175): the in-page confirm (confirm-inline.js) - no browser confirm() on the phone. No helper = nothing is sent.
     var asked = typeof inPageConfirm === "function" ? inPageConfirm(button || null, message) : Promise.resolve(false);
     return Promise.resolve(asked).then(function (yes) {
       if (!yes) return null;
-      return send(name, payload, button).then(function (r) { say(r, doneText); if (after) after(r); return r; });
+      return send(name, payload, button, work).then(function (r) { say(r, doneText); if (after) after(r); return r; });
     });
   }
 

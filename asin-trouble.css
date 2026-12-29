@@ -8,3 +8,4 @@
 .atr-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--hairline); background: var(--s-n1); font-size: 13px; color: var(--text-muted); }
 .atr-bar.atr-bar-red { background: var(--s-red-soft); border-color: var(--s-red); color: var(--s-red-ink); font-weight: 700; }
 .atr-bar-btn { margin-left: auto; }
+.atr-bar .sw-work { flex: 1 0 100%; margin: 0; } /* B-3037 */

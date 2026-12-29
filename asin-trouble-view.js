@@ -63,6 +63,30 @@
     return { keep: k, out: out, words: n ? n + " red line" + (n === 1 ? "" : "s") + " left out (complaint problem) - approve " + (n === 1 ? "it" : "each") + " by itself" : "" };
   }
 
+  // B-3037: the work bar while "Check complaints now" runs. pages.asinTrouble.check is the computer's record; `press` is this phone's own mark until it shows.
+  var LIMIT = 20 * 60 * 1000;
+  var press = null, timer = null;
+  function checkState(s) {
+    var c = (s && s.check) || null;
+    var started = c ? Number(c.startedAt) || 0 : 0;
+    var open = started > (c ? Number(c.endedAt) || 0 : 0);
+    var from = press && !open && started === press.before ? press.at : open ? started : 0;
+    if (press && from !== press.at) press = null;
+    if (from) return { state: Date.now() - from < LIMIT ? "running" : "stale", at: from };
+    return { state: c && c.ok === false ? "failed" : "idle", at: 0, error: c ? String(c.error || "") : "" };
+  }
+  function paintCheck(el, s) {
+    var W = root.ShopperWork, st = checkState(s);
+    var b = el.querySelector(".atr-bar-btn");
+    if (b) b.disabled = st.state === "running";
+    if (!W) return;
+    clearTimeout(timer);
+    if (st.state === "running") {
+      W.show(el, { key: "atr-check", text: "Checking complaints...", startedAt: st.at, slowMs: 10 * 60 * 1000, slowText: "Still checking the complaints." });
+      timer = setTimeout(function () { paintCheck(el, s); }, Math.max(1000, st.at + LIMIT - Date.now()));
+    } else W.clear("atr-check");
+  }
+
   // The bar above the cards (made once, refreshed in place). list = the cards' element; send(name) = the phone's command sender.
   function bar(list, payload, send, say) {
     try {
@@ -71,7 +95,10 @@
       var old = doc.getElementById("atrBar");
       var reds = s ? Object.keys(s.byAsin).filter(function (a) { return s.byAsin[a].level === "red"; }) : [];
       var words = !s ? "Complaint check: not read yet" : reds.length ? reds.length + " listing" + (reds.length === 1 ? "" : "s") + " with a complaint problem" : "No listing with a complaint problem";
-      if (old && old.dataset.words === words + (typeof send === "function" ? "+" : "")) return old; // B-2983: nothing new to say
+      var st = checkState(s);
+      if (st.state === "stale") words += " \u00b7 The check did not finish";
+      else if (st.state === "failed") words += " \u00b7 The last check did not finish" + (st.error ? ": " + st.error : "");
+      if (old && old.dataset.words === words + (typeof send === "function" ? "+" : "")) { paintCheck(old, s); return old; } // B-2983: nothing new to say
       var el = doc.createElement("div");
       el.id = "atrBar";
       el.dataset.words = words + (typeof send === "function" ? "+" : "");
@@ -86,12 +113,17 @@
         b.className = "mini-btn atr-bar-btn";
         b.textContent = "Check complaints now";
         b.addEventListener("click", function () {
-          b.disabled = true;
-          Promise.resolve(send("asinTroubleCheck")).then(function () { if (typeof say === "function") say("Asked the computer to check - the red cards update when it is done (a few minutes)"); }, function () { /* the sender says why */ }).then(function () { b.disabled = false; });
+          var mine = press = { at: Date.now(), before: s && s.check ? Number(s.check.startedAt) || 0 : 0 };
+          paintCheck(el, s); // B-3037
+          Promise.resolve(send("asinTroubleCheck")).then(function (id) {
+            if (id === null || id === undefined) { if (press === mine) press = null; paintCheck(el, s); return; } // not sent: the sender said why
+            if (typeof say === "function") say("Asked the computer to check - the red cards update when it is done (a few minutes)");
+          }, function () { if (press === mine) press = null; paintCheck(el, s); });
         });
         el.appendChild(b);
       }
       if (old) old.parentNode.replaceChild(el, old); else list.parentNode.insertBefore(el, list);
+      paintCheck(el, s);
       return el;
     } catch (e) { return null; }
   }

@@ -72,6 +72,10 @@
       h.append(b);
     }
     c.append(h);
+    if (self.ShopperWork) { // B-3037
+      if (pending && !pending.warn) self.ShopperWork.show(c, { key: "dsb-read", text: "Reading Amazon...", startedAt: pending.at });
+      else self.ShopperWork.clear("dsb-read");
+    }
     if (pending && pending.warn) c.append(el("p", "cfm-note cfm-keep dsb-warn", pending.warn));
     if (!d) { c.append(el("div", "dsb-details-body")); c.append(el("p", "cfm-note cfm-keep", "Not read yet - press Read now, or Shopper reads it on the main computer every hour 3 - 10 PM (every 10 minutes around your request).")); return c; }
     const w = d.words || {};

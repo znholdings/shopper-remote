@@ -151,4 +151,17 @@ input.pg-input.hlp-qty { flex: none; width: 84px; max-width: 84px; text-align: r
 .hlp-batch { border-left-width: 6px; }
 .hlp-batch-badge { font-size: 12px; font-weight: 800; overflow-wrap: anywhere; }
 .hlp-addnote { margin: 0; color: var(--s-text-2); overflow-wrap: anywhere; }
+/* B-3035: what the Mark back will do, said above Save */
+.hlp-plan { margin: 0; font-weight: 700; font-size: 13px; color: var(--s-text); }
+.hlp-plan:empty { display: none; }
+.hlp-plan-bad { color: var(--s-red-ink); }
+
+/* B-3036: a batch being worked on - its own bar turns into a thick moving one in the batch's colour, the words above it */
+.hlp-busy > :not(.hlp-b-head) { opacity: 0.6; }
+.hlp-busy .hlp-b-head > :not(.sw-work) { opacity: 0.6; }
+.sw-work.sw-card { display: flex; flex-direction: column-reverse; gap: 4px; order: 10; flex: 1 0 100%; margin: 2px 0 0; }
+.sw-card .sw-track { height: 12px; }
+.sw-card .sw-words { margin: 0; font-size: 13px; }
+:root[data-v2] body #helperPane .hlp-batch > .hlp-b-head:has(> .sw-card)::after { display: none; }
+
 [hidden] { display: none !important; }

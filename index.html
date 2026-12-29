@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.348">
+<html lang="en" data-build="v2.0.349">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -179,6 +179,7 @@
   <link rel="stylesheet" href="topbar.css" />
   <!-- B-840 (v2.0.21): the Receive counter pop-up (same file as lib/receive-count.css). -->
   <link rel="stylesheet" href="receive-count.css" />
+  <link rel="stylesheet" href="work-bar.css" /><!-- B-3037 (= lib/work-bar.css) -->
   <link rel="stylesheet" href="press-feedback.css" /><!-- B-1321 (v2.0.79): Sent to the laptop / Done - drops off (= lib/press-feedback.css) -->
   <!-- B-1062 / B-1063 (v2.0.53): Claude's learning on the Buylist tab (same file as lib/claude-learning.css). -->
   <link rel="stylesheet" href="claude-learning.css" />
@@ -858,6 +859,7 @@
 
   <script src="config.js"></script>
   <script src="confirm-inline.js"></script><!-- B-2180 (v2.0.175): inPageConfirm, the one in-page confirm (before every view) -->
+  <script src="work-bar.js"></script><!-- B-3037: the work-in-progress bar (= lib/work-bar.js), before the views that draw it -->
   <!-- B-1088 (v2.0.55): the one "Updated N min ago" line on Stock / FBA / Home. -->
   <script src="updated-line.js"></script>
   <!-- B-510 (v4.61): fba-lib.js is GENERATED from lib/ (test/_fba-bundle.mjs). -->
@@ -942,6 +944,7 @@
   <script src="pipeline-v2-view.js"></script><!-- B-2958 (V2 Stage 2): the Pipeline tiles, Needs you tile and Arriving today bars (V2 only) - before app.js -->
   <script src="pane-flag.js"></script><!-- B-2983: <body data-pane-on> -->
   <script src="buylist-patch.js"></script><!-- B-2983 = lib/buylist-patch.js (byte copy): only the tapped Buy list card is redrawn -->
+  <script src="owed-view.js"></script><!-- B-3037: the Pipeline rows' work bar -->
   <script src="app.js"></script>
   <!-- B-1233 (v2.0.73): the sidebar navigation (after app.js, which wires each tab button). -->
   <script src="pages-view.js"></script><!-- B-1792 (v2.0.135): the registry the new pages hang on -->
@@ -1002,6 +1005,7 @@
   <script src="helper-lib.js"></script><!-- B-2827: GENERATED from lib/helper-page-model.js + lib/helper-sheet-dom.js (test/_helper-bundle.mjs) -->
   <script src="bag-stock-view.js"></script><!-- B-2973: = lib/bag-stock-view.js (byte copy) -->
   <script src="bags-view.js"></script><!-- B-3020: Inventory > Poly bags -->
+  <script src="helper-pay-view.js"></script><!-- B-2972: = lib/helper-pay-view.js (byte copy) -->
   <script src="helper-view.js"></script><!-- B-2827: Inventory > Prep helper -->
   <script src="helper-send-view.js"></script><!-- B-2852: the Pipeline's Send to Prep Helper list (ticked House rows), phone form -->
   <script src="reimb-cost-view.js"></script><!-- B-2751: the cost line (before reimb-view.js draws it) -->

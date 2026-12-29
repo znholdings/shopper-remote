@@ -22,6 +22,24 @@
   }
   const busy = () => [...states.values()].some((s) => s.phase === "reading" || s.phase === "starting");
 
+  // B-3037: the bar under the words while a press is out. One key per box (a SKU can be on two lists).
+  let barSeq = 0;
+  const barKeys = new WeakMap();
+  const barsBySku = new Map(); // sku -> Set of keys
+  function workBar(sku, box, text, startedAt) {
+    const W = root.ShopperWork;
+    if (!W) return;
+    if (!barKeys.has(box)) barKeys.set(box, `fix:${sku}:${++barSeq}`);
+    const key = barKeys.get(box);
+    if (!barsBySku.has(sku)) barsBySku.set(sku, new Set());
+    barsBySku.get(sku).add(key);
+    W.show(box, { key, text, startedAt });
+  }
+  function dropBars(sku) {
+    for (const key of barsBySku.get(sku) || []) if (root.ShopperWork) root.ShopperWork.clear(key);
+    barsBySku.delete(sku);
+  }
+
   async function ask(name, payload) {
     const R = root.ShopperRemote;
     if (!R || !R.sendCommand) return { ok: false, text: "The phone is not connected to the laptop." };
@@ -51,6 +69,7 @@
   function drawOne(sku, box) {
     const st = states.get(sku) || null;
     box.textContent = "";
+    if (!st || (st.phase !== "reading" && st.phase !== "starting")) dropBars(sku);
     const off = busy();
     if (!st || st.phase === "failed" || st.phase === "started") {
       if (st && st.text) box.append(mk("div", "dnr-fix-note" + (st.phase === "failed" ? " dnr-fix-bad" : ""), st.text));
@@ -83,8 +102,8 @@
       box.append(b);
       return;
     }
-    if (st.phase === "reading") { box.append(mk("div", "dnr-fix-note", "Asking the laptop to read Seller Snap and Amazon (nothing is changed yet)...")); return; }
-    if (st.phase === "starting") { box.append(mk("div", "dnr-fix-note", "Approved - the laptop is starting the fix (up to a minute)...")); return; }
+    if (st.phase === "reading") { box.append(mk("div", "dnr-fix-note", "Asking the laptop to read Seller Snap and Amazon (nothing is changed yet)...")); workBar(sku, box, "Planning the fix...", st.at); return; }
+    if (st.phase === "starting") { box.append(mk("div", "dnr-fix-note", "Approved - the laptop is starting the fix (up to a minute)...")); workBar(sku, box, "Starting the fix...", st.at); return; }
     // phase "plan": the plan, the Delete box, Approve / Cancel
     box.append(mk("div", "dnr-fix-head", "Fix this one - the plan"));
     if (st.note) box.append(mk("div", "dnr-fix-note dnr-fix-bad", st.note));
@@ -138,7 +157,7 @@
   async function plan(sku, customFloor, typed, del) {
     if (busy()) return;
     const cf = Number.isFinite(customFloor) ? customFloor : null;
-    states.set(sku, { phase: "reading" });
+    states.set(sku, { phase: "reading", at: Date.now() });
     for (const k of boxes.keys()) draw(k);
     const chosen = typeof del === "boolean";
     const r = await ask("pricingFixPlan", { sku, ...(cf == null ? {} : { customFloor: cf }), ...(chosen ? { deleteWhenActive: del } : {}) });
@@ -152,7 +171,7 @@
     const cur = states.get(sku);
     if (!cur || cur.phase !== "plan" || busy()) return;
     const p = cur.plan;
-    states.set(sku, { ...cur, phase: "starting" });
+    states.set(sku, { ...cur, phase: "starting", at: Date.now() });
     for (const k of boxes.keys()) draw(k);
     // Only the figures the laptop compares after it plans again.
     const confirm = { mode: p.mode, start: p.start, target: p.target, floor: p.floor, stepCents: p.stepCents };

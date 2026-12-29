@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.348";
+const APP_BUILD = "v2.0.349";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -238,6 +238,7 @@ async function sendCommand(name, payload = {}, opts = {}) {
   if (!res.ok) { if (!quiet && name !== "buylistAction") toast(`Could not send: ${res.reason}`, true); return null; }
   const row = Array.isArray(res.json) ? res.json[0] : null;
   if (quiet) return row && row.id ? row.id : null;
+  if (row && row.id && self.ShopperOwed) self.ShopperOwed.note(name, payload, row.id); // B-3037
   if (row && row.id) {
     inFlight.set(row.id, { name, at: Date.now(), targetId: payload && payload.targetId ? String(payload.targetId) : "" }); // B-1955: where a Start was asked to run
     if (name === "resumeSaved") inFlight.get(row.id).payload = payload; // B-2838 review H: a Resume's own payload, to send again after "Yes"
@@ -283,6 +284,7 @@ function waitFast() {
   }, WAIT_FAST_MS);
 }
 function settleWaiter(id, status) {
+  if (self.ShopperOwed) self.ShopperOwed.settled(id, status); // B-3037
   const w = waiters.get(id);
   if (w) { waiters.delete(id); w(status); }
 }
@@ -3376,6 +3378,7 @@ function invPaintDueToday(inv) {
 }
 
 function renderInventory(inv) {
+  if (self.ShopperOwed) Promise.resolve().then(() => self.ShopperOwed.paint(inv)); // B-3037: after the rows are drawn (also when nothing changed)
   // v4.74: rows now carry inputs (count, expiry, It arrived date) - never
   // rebuild under a finger that is typing (P-36's rule).
   if (isBeingEdited(els.inventoryPane)) return;

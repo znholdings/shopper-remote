@@ -415,6 +415,8 @@
       showPreview();
     }
     if (n) li.append(el("div", "bkm-note bkm-note-" + n.phase, n.text));
+    // B-3037: the work bar beside the "sending" note
+    if (n && n.phase === "sending" && self.ShopperWork) self.ShopperWork.show(li, { key: "books:" + r.key, text: r.action && r.action.type === "walmart-sc-read" ? "Reading Seller Center..." : "Working...", startedAt: n.at });
     return li;
   }
   // B-2833 (v2.0.288): "<Month> is ready to close" - only when the oldest open month waits for nothing but Zach's press (data.ready, worked out on Main

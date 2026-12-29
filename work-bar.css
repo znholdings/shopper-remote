@@ -1,0 +1,55 @@
+/* lib/work-bar.css - B-3036 / B-3037. remote/work-bar.css is a byte-identical copy.
+   What lib/work-bar.js draws: a moving bar with its words; green when done, still
+   when it runs long, red with the reason when it failed. No percent. --s-* tokens,
+   so Light, Dark and Retro follow. */
+.sw-work {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 120px;
+  margin: 6px 0 2px;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+}
+.sw-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--s-n2, #eceaf2);
+}
+.sw-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--sw-color, var(--s-accent, #6937d9));
+  animation: sw-slide 1.5s ease-in-out infinite;
+}
+.sw-words {
+  margin-top: 3px;
+  color: var(--s-text-2, #3d3852);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.sw-done .sw-fill { width: 100%; background: var(--s-green, #4ea516); animation: none; }
+.sw-done .sw-words { color: var(--s-green-ink, #1a6e0a); }
+.sw-slow .sw-fill { width: 100%; opacity: 0.4; animation: none; }
+.sw-fail .sw-fill { width: 100%; background: var(--s-red, #e0283f); animation: none; }
+.sw-fail .sw-words { color: var(--s-red-ink, #7a1a2b); }
+@keyframes sw-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@keyframes sw-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-run .sw-fill { width: 100%; animation: sw-pulse 3s ease-in-out infinite; }
+}

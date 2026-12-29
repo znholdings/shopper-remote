@@ -558,7 +558,7 @@ function buildDoNext(input = {}) {
   }
   const nec = bk && bk.tax1099 && Array.isArray(bk.tax1099.vendors) ? bk.tax1099.vendors.filter(Boolean) : [];
   if (nec.length) {
-    const lineText = (v) => `${String(v.vendor)} ${money2(v.amount)}`;
+    const lineText = (v) => `${String(v.vendor)} ${money2(v.amount)}${v.gusto ? " (Gusto files it - confirm on his Gusto profile)" : ""}`;
     add({
       id: "tax1099",
       severity: "medium",
@@ -1904,7 +1904,7 @@ function detailRowsFor(row, input = {}) {
       }));
       break;
     case "tax1099":
-      out = ((input.books && input.books.tax1099 && input.books.tax1099.vendors) || []).filter(Boolean).map((v) => line({ title: str(v.vendor), figures: [money2(v.amount)] }));
+      out = ((input.books && input.books.tax1099 && input.books.tax1099.vendors) || []).filter(Boolean).map((v) => line({ title: str(v.vendor), figures: [money2(v.amount), ...(v.gusto ? ["Gusto files it - confirm on his profile"] : [])] }));
       break;
     case "ownerDraw": {
       const od = (input.books && input.books.ownerDraw) || null;

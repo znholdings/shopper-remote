@@ -195,7 +195,7 @@
     if (!shown) return;
     await U.confirmSend("Save this buy to All Orders, the Ledger, Replen Pulse and Sellerboard?", "manualBuySave", { form: form(), shown: shown }, f.save, "Saved", function (r) {
       if (r && r.ok) { f.planBox.textContent = r.started ? "Saving on the computer - watch the activity bar." : "Saved."; clearExtra(); shown = null; f.save.disabled = true; }
-    });
+    }, "Saving..."); // B-3037
   }
 
   function render(p) {

@@ -308,7 +308,7 @@
     var rc = el("button", "primary-btn mini-btn asp-recompute", "Recompute");
     rc.type = "button";
     rc.addEventListener("click", function () {
-      U.send("asinScorecardRecompute", {}, rc).then(function (r) { U.say(r, "Scorecard recomputed - it shows here after the next Dashboard refresh"); });
+      U.send("asinScorecardRecompute", {}, rc, "Working out the scorecard...").then(function (r) { U.say(r, "Scorecard recomputed - it shows here after the next Dashboard refresh"); });
     });
     head.appendChild(rc);
     head.appendChild(el("p", "muted small asp-status", !data ? "Not read yet - refresh the Dashboard on the laptop." : (data.best.length + data.worst.length ? "As of " + stamp(data) + " · " + (data.eligible == null ? "?" : whole(data.eligible)) + " ASINs scored" + (data.from ? " · Sellerboard " + data.from + " to " + data.to : "") + (data.cnt ? " · " + whole(data.cnt[0]) + " active, " + whole(data.cnt[1]) + " winding down, " + whole(data.cnt[2]) + " retired" + (data.cnt[5] > 0 ? ", " + whole(data.cnt[5]) + " too early to judge" : "") : "") : "Nothing is scored yet - tap Recompute (it reads Sellerboard's figures itself, about a minute).")));

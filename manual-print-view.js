@@ -49,6 +49,7 @@
   const timing = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
   let cur = null; // the open form
+  let barSeq = 0;
   let labelsPages = null; // v2.0.135 (B-1795): pages.labels = { batches: [{ batchId, batchName, rows: [{ msku, asin, title, needed, printed, lastAt }] }] }
   function setLabels(v) { labelsPages = v && typeof v === "object" ? v : null; }
   // The open batch row for a listing (match on MSKU, the ASIN as a fallback) -> { batchId, batchName, row } | null
@@ -261,7 +262,7 @@
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 
-    const m = { overlay, card, row, facts: null, busy: false, pick: null, onKey: null, looked: null };
+    const m = { overlay, card, row, facts: null, busy: false, pick: null, onKey: null, looked: null, barKey: "mp-print:" + ++barSeq }; // B-3037: one bar per card
     cur = m;
     const listing = () => {
       const ls = (m.facts && m.facts.listings) || [];
@@ -452,13 +453,18 @@
       if (R && typeof R.toast === "function" && shown.text) R.toast(shown.text + (warn ? " " + warn : ""), shown.tone === "bad");
     };
     // One print: the laptop's print line takes it; the outcome lands in this card while open, else as a toast.
+    // B-3037: a bar under the print's status words (say() rewrites the box, so it is drawn after each say).
+    const printBar = (text) => { const W = root.ShopperWork; if (W) W.show(result, { key: m.barKey, text }); };
+    const printerWords = () => { const R = remote(); const name = R && R.printerName ? R.printerName() : ""; return "Sent to the " + (name || "laptop") + ", waiting for the printer"; };
     const sendPrint = async (payload, own) => {
-      const out = await runCommand("manualPrint", payload, { onSent: () => { if (own && cur === m) say(result, "Sent to the laptop's print line", ""); } });
+      const out = await runCommand("manualPrint", payload, { onSent: () => { if (own && cur === m) { say(result, "Sent to the laptop's print line", ""); printBar(printerWords()); } } });
       if (own) { m.busy = false; if (cur === m) paintGo(); }
+      if (own && root.ShopperWork) root.ShopperWork.clear(m.barKey); // "no direct response" too: nobody knows if it printed, so no green
       if (cur !== m || !own) { finishClosed(out, payload); return; }
       const shown = printOutcome(out);
       say(result, shown.text, shown.tone);
       const res = out && out.result;
+      if (shown.tone === "ok" && root.ShopperWork) { printBar("Printing..."); root.ShopperWork.done(m.barKey, "Done"); }
       setDone(res && typeof res.archivedWarn === "string" ? res.archivedWarn : ""); // B-2874
       if (res && res.askPrompt && Array.isArray(res.askPrompt.items) && res.askPrompt.items.length) {
         showAsk(res.askPrompt, (a) => doPrint(a));
@@ -484,6 +490,7 @@
       paintGo();
       setDone(""); // B-2874: a new print starts - the last print's warning goes
       say(result, "Asking the laptop to print…", "");
+      printBar("Sending to the printer...");
       const payload = { asin: row.asin, title: (m.facts && m.facts.title) || row.title || "", msku: l.msku, qty: q, expires: iso };
       if (answers) { payload.approved = answers.approved || []; payload.declined = answers.declined || []; if (answers.rollAnyway && answers.rollAnyway.length) payload.rollAnyway = answers.rollAnyway; }
       await sendPrint(payload, true);

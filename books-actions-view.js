@@ -264,14 +264,25 @@
   }
 
   // ---- close ----
-  // B-2169 (v2.0.172): the laptop runs the three-model audit before a close; when it finds something the close is refused with the
-  // findings and this card asks "Close anyway?" (a second send with closeAnyway). Kept across redraws until sent or the month changes.
-  let closeAnyway = null; // { month, texts: [..], count, from } - from = the day of an older audit (review S3: the cap is used up)
+  // B-3045: one press. The card lists the open notes before it (books.closeNotes) and sends their keys; the laptop asks again only for
+  // something that was not on the screen ("Close anyway"). A computer not updated yet sends no closeNotes: the old two sends are used.
+  let pageAsk = null; // { month, notes:[{key,text}], legacy } - the answer to this page's press
+  let pressed = null; // { month, at, askAt } - "just pressed", until the laptop publishes the step (3 minutes at most)
+  const sentSeen = new Map(); // month -> the keys this page last sent
+  const DISMISS_KEY = "shopperBooksCloseAskDismissed";
+  const dismissedAt = () => { try { return Number(localStorage.getItem(DISMISS_KEY)) || 0; } catch (e) { return 0; } };
+  const STEP_WORDS = { checking: "Checking the books...", auditing: "Checking {m} with the three models...", writing: "Closing {m}..." };
   let lastPayload = null;
   function redrawNow() { sig = ""; if (lastPayload) render(lastPayload); }
-  function findingTexts(res) {
-    const raw = arr(obj(res).findings).length ? arr(obj(res).findings) : arr(obj(res).auditFindings);
-    return raw.map((f) => clip(typeof f === "string" ? f : obj(f).text || obj(f).title || obj(f).summary || "", 200)).filter(Boolean).slice(0, 6);
+  // what is being done for `month` right now -> the words, or ""
+  function closingWords(month, ask) {
+    const step = ask && ask.month === month && Date.now() - Number(ask.at) < 10 * 60 * 1000 ? STEP_WORDS[ask.state] : "";
+    if (step) return step.replace("{m}", mlabel(month));
+    if (pressed && pressed.month === month) {
+      if (Date.now() - pressed.at < 3 * 60 * 1000 && (ask ? ask.at : 0) === pressed.askAt) return "Waiting for the computer...";
+      pressed = null;
+    }
+    return "";
   }
   // B-2833 (v2.0.288): the "Ready to close" card on Needs you picks the month here (it only moves the card - the close is still its own press).
   let closePick = "";
@@ -289,45 +300,82 @@
     const c = card("Close a month", "ops-close");
     const sel = select(open.map((m) => [m, mlabel(m)]), "Month to close"); // B-2540
     if (closePick && open.includes(closePick)) sel.value = closePick;
-    if (closeAnyway && open.includes(closeAnyway.month)) sel.value = closeAnyway.month;
-    const b = btn("Close this month", "ops-close-go");
-    // B-2180 (v2.0.175): the B-2175 in-page confirm is now the shared inPageConfirm (remote/confirm-inline.js) - one copy of the markup.
-    sel.addEventListener("change", () => { closePick = sel.value; redrawNow(); }); // a month change redraws (the "Close anyway?" box belongs to one month)
-    b.addEventListener("click", async () => {
-      const month = sel.value;
-      if (!(await inPageConfirm(b, "Close " + mlabel(month) + "? The audit and Reconcile run first; a closed month only takes correcting entries.", { yes: "Yes, close it", no: "Not now" }))) return;
-      const out = await run({ name: "booksClose", payload: { month }, btn: b, ok: "Closing on the computer" });
+    if (pageAsk && open.includes(pageAsk.month)) sel.value = pageAsk.month;
+    const month = sel.value;
+    const onePress = obj(books).closeNotes !== undefined; // the computer knows the one-press close
+    const cn = obj(books).closeNotes && books.closeNotes.month === month ? books.closeNotes : null;
+    const ca = obj(books).closeAsk && books.closeAsk.month === month ? books.closeAsk : null;
+    const kept = ca && ca.state === "ask" && Number(ca.at) > dismissedAt() ? { month, notes: arr(ca.notes) } : null;
+    const ask = pageAsk && pageAsk.month === month ? pageAsk : kept;
+    const busy = ask ? "" : closingWords(month, ca);
+    const b = btn("Close " + mlabel(month), "ops-close-go");
+    b.disabled = !!ask || !!busy;
+    sel.addEventListener("change", () => { closePick = sel.value; redrawNow(); }); // a month change redraws (the notes belong to one month)
+    const drawn = []; // the keys of the lines this card shows
+    const line = (host, x) => { host.appendChild(el("div", "muted small", x.text)); if (x.key) drawn.push(x.key); };
+    async function send(seen, legacy, button) {
+      if (seen.length > 40) { toast("Too many notes for the phone - close this month on the computer", true); return; }
+      pressed = { month, at: Date.now(), askAt: ca ? ca.at : 0 };
+      sentSeen.set(month, seen);
+      pageAsk = null;
+      const host = el("div", "ops-close-work");
+      r.after(host);
+      host.appendChild(el("div", "muted small", "Closing " + mlabel(month) + "..."));
+      const key = "books-close-" + month;
+      if (window.ShopperWork) window.ShopperWork.show(host, { key, text: "Closing " + mlabel(month) + "...", startedAt: pressed.at, slowMs: 6 * 60 * 1000 });
+      const payload = onePress ? { month, oneStep: true, seen, seenFrom: (cn && cn.day) || "", ...(legacy ? { closeAnyway: true } : {}) } : { month, ...(legacy ? { closeAnyway: true } : {}) };
+      const out = await run({ name: "booksClose", payload, btn: button, ok: "Closing on the computer" });
       const res = obj(out && out.result);
       if (res.truncated === true) toast(CLOSE_TOO_LONG, true); // B-3024: never silence
-      if (out && !out.ok && (Array.isArray(res.findings) || Array.isArray(res.auditFindings))) {
-        const from = /^\d{4}-\d{2}-\d{2}$/.test(String(res.from || "")) ? String(res.from) : "";
-        closeAnyway = { month, texts: findingTexts(res), count: Number(res.count) || findingTexts(res).length, from, answered: Number(res.answered) > 0 ? Math.round(Number(res.answered)) : 0, holding: Number(res.holding) > 0 ? Math.round(Number(res.holding)) : 0, answeredClose: typeof res.answeredClose === "boolean" ? res.answeredClose : null, unchanged: res.unchanged === true }; // B-2849
+      if (!(out && out.ok && res.note === "no direct response")) pressed = null;
+      const found = arr(res.findings).length ? arr(res.findings) : arr(res.auditFindings);
+      if (out && !out.ok && found.length) {
+        pageAsk = { month, notes: found.map((f) => ({ key: obj(f).key || "", text: clip(typeof f === "string" ? f : obj(f).text || "", 200) })), legacy: found.some((f) => !obj(f).key) };
+        if (window.ShopperWork) window.ShopperWork.fail(key, "Not closed yet - see what is new.");
+      } else if (window.ShopperWork) {
+        if (out && out.ok && !pressed) window.ShopperWork.done(key, mlabel(month) + " closed.");
+        else if (out && !out.ok) window.ShopperWork.fail(key, "Not closed.");
       }
       redrawNow();
-    });
+    }
     const r = el("div", "ops-row");
     r.append(sel, b);
     c.appendChild(r);
-    if (closeAnyway && sel.value === closeAnyway.month) {
-      const box = el("div", "ops-line ops-close-gate");
-      box.setAttribute("role", "status");
-      // B-2849: an unchanged month says it was not audited again (not "the cap is used up"); answered remarks are counted
-      const unchangedWords = closeAnyway.unchanged && closeAnyway.from ? "Nothing in " + mlabel(closeAnyway.month).split(" ")[0] + " changed since the audit of " + Number(closeAnyway.from.slice(5, 7)) + "/" + Number(closeAnyway.from.slice(8, 10)) + " - not audited again." : "";
-      box.appendChild(el("div", "", closeAnyway.from && !closeAnyway.count ? (unchangedWords || "The newest audit of " + mlabel(closeAnyway.month) + " is from " + closeAnyway.from + " - today's audit could not start (the audit cap is used up).") : "The audit found " + closeAnyway.count + " issue" + (closeAnyway.count === 1 ? "" : "s") + " in " + mlabel(closeAnyway.month) + (closeAnyway.answered > 0 ? " - " + closeAnyway.answered + " already answered by the books" + (closeAnyway.answeredClose === true ? (closeAnyway.holding > 0 ? ", " + closeAnyway.holding + " not answered" : "") : closeAnyway.answeredClose === false ? " (the answered-remarks switch is off, so Shopper will not close it by itself)" : "") : "") + "." + (unchangedWords ? " " + unchangedWords : "")));
-      for (const t of closeAnyway.texts) box.appendChild(el("div", "muted small", t));
+    const box = el("div", "ops-line ops-close-gate");
+    box.setAttribute("role", "status");
+    if (ask) {
+      box.appendChild(el("div", "", "Not closed yet. This was not on the screen when you pressed:"));
+      for (const x of ask.notes) line(box, x);
+      const before = sentSeen.get(month);
+      if (before) drawn.push(...before);
+      else if (cn) { // the page was reloaded since: list the rest again
+        const had = new Set(drawn);
+        for (const x of arr(cn.says).concat(arr(cn.notes))) if (!had.has(x.key)) line(box, x);
+      }
       const row = el("div", "ops-row");
-      const go = btn("Close anyway?", "ops-close-anyway");
-      go.addEventListener("click", async () => {
-        const month = closeAnyway.month;
-        const out = await run({ name: "booksClose", payload: { month, closeAnyway: true }, btn: go, ok: "Closing on the computer" });
-        if (obj(out && out.result).truncated === true) toast(CLOSE_TOO_LONG, true); // B-3024
-        if (out && out.ok) { closeAnyway = null; redrawNow(); }
+      const go = btn("Close anyway", "ops-close-anyway", () => send([...new Set(drawn)], ask.legacy === true, go));
+      const no = btn("Not now", "ops-close-cancel", () => {
+        pageAsk = null;
+        try { localStorage.setItem(DISMISS_KEY, String(Math.max(Date.now(), ca ? Number(ca.at) || 0 : 0))); } catch (e) { /* it shows again after a reload */ }
+        redrawNow();
       });
-      const no = btn("Not now", "ops-close-cancel", () => { closeAnyway = null; redrawNow(); });
       row.append(go, no);
       box.appendChild(row);
-      c.appendChild(box);
+    } else if (cn) {
+      box.appendChild(el("div", "", cn.head));
+      for (const x of arr(cn.says)) line(box, x);
+      for (const x of arr(cn.notes)) line(box, x);
+      if (cn.count > arr(cn.notes).length) box.appendChild(el("div", "muted small", cn.count + " in all, " + arr(cn.notes).length + " shown here - Close lists the rest."));
+      if (ca && ca.state === "stopped" && ca.why) box.appendChild(el("div", "muted small", "Last press: " + ca.why));
+    } else if (ca && ca.state === "stopped" && ca.why) box.appendChild(el("div", "muted small", "Last press: " + ca.why));
+    if (busy) {
+      const host = el("div", "ops-close-work");
+      host.appendChild(el("div", "muted small", busy));
+      r.after(host);
+      if (window.ShopperWork) window.ShopperWork.show(host, { key: "books-close-" + month, text: busy, startedAt: ca && ca.at ? Number(ca.at) : Date.now(), slowMs: 6 * 60 * 1000 });
     }
+    b.addEventListener("click", () => send([...new Set(drawn)], false, b));
+    if (box.childNodes.length) c.appendChild(box);
     return c;
   }
 
@@ -839,7 +887,7 @@
     if (rulesHost) renderRules(rulesHost, payload);
     const host = $("bkmActionsHost");
     if (!host) return;
-    const s = JSON.stringify([self.ShopperBooksMonth && self.ShopperBooksMonth.onlyMonth ? self.ShopperBooksMonth.onlyMonth() : "", books.monthsOpen, books.monthsClosed, pages.booksAsk, pages.booksAudit, books.cogsNoOrder, books.cogsNoOrderTotal, pages.booksAccountMap, pages.booksRebuild, accountsOf(pages), closeAnyway, closePick]);
+    const s = JSON.stringify([self.ShopperBooksMonth && self.ShopperBooksMonth.onlyMonth ? self.ShopperBooksMonth.onlyMonth() : "", books.monthsOpen, books.monthsClosed, pages.booksAsk, pages.booksAudit, books.cogsNoOrder, books.cogsNoOrderTotal, pages.booksAccountMap, pages.booksRebuild, accountsOf(pages), books.closeNotes, books.closeAsk, pageAsk, pressed, closePick]);
     if (s === sig && host.childNodes.length) return;
     if (editing(host)) return;
     sig = s;

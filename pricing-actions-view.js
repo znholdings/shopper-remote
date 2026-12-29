@@ -46,9 +46,13 @@
       if (o.btn) {
         o.btn.disabled = true;
         o.btn.dataset.busy = "1";
-        pill = el("span", "ops-pill", "Working...");
-        pill.setAttribute("role", "status");
-        if (o.btn.parentNode) o.btn.parentNode.insertBefore(pill, o.btn.nextSibling);
+        if (o.work && self.ShopperWork && o.btn.parentNode) { // B-3037: a bar in place of the pill
+          self.ShopperWork.show(o.btn.parentNode, { key: "ops:" + o.name, text: o.work });
+        } else {
+          pill = el("span", "ops-pill", "Working...");
+          pill.setAttribute("role", "status");
+          if (o.btn.parentNode) o.btn.parentNode.insertBefore(pill, o.btn.nextSibling);
+        }
       }
       let out = { ok: false };
       try {
@@ -67,6 +71,7 @@
         toast("Not sent: " + ((e && e.message) || "no connection"), true);
       } finally {
         if (pill) pill.remove();
+        if (o.work && self.ShopperWork) self.ShopperWork.clear("ops:" + o.name);
         if (o.btn) { o.btn.disabled = false; delete o.btn.dataset.busy; }
       }
       return out;
@@ -148,7 +153,7 @@
     d.appendChild(checksRow());
     const top = el("div", "ops-row");
     const go = btn("Run COGS check", "ops-cogs-run");
-    go.addEventListener("click", () => run({ name: "cogsCheckRun", payload: {}, btn: go, ok: "Checking COGS on the computer" }));
+    go.addEventListener("click", () => run({ name: "cogsCheckRun", payload: {}, btn: go, ok: "Checking COGS on the computer", work: "Checking COGS..." }));
     top.appendChild(go);
     d.appendChild(top);
     if (check.at) d.appendChild(el("p", "muted small", "Last check " + when(check.at) + (c.tolerance != null ? " · tolerance " + Number(c.tolerance) + "%" : "")));
@@ -540,7 +545,7 @@
       w.setAttribute("role", "status");
       card.appendChild(w);
       const again = btn("Run COGS check", "ops-cogs-run-card");
-      again.addEventListener("click", () => run({ name: "cogsCheckRun", payload: {}, btn: again, ok: "Checking COGS on the computer" }));
+      again.addEventListener("click", () => run({ name: "cogsCheckRun", payload: {}, btn: again, ok: "Checking COGS on the computer", work: "Checking COGS..." }));
       card.appendChild(again);
     }
     if (check.at) {

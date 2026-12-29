@@ -348,6 +348,7 @@
     var list = el("div", "hpk-list");
     var resultBox = el("div", "hpk-result"); resultBox.hidden = true;
     var msg = el("p", "hpk-msg small", ""); msg.setAttribute("role", "alert");
+    var workHost = el("div", "hpk-work"); // B-3036: the work bar while the press is out
     var foot = el("div", "hpk-foot");
     var totalsEl = el("p", "hpk-totals small", "");
     var btns = el("div", "hpk-btns");
@@ -375,7 +376,7 @@
     sheet.appendChild(addSel);
     sheet.appendChild(bagBox.node);
     if (dateBox) sheet.appendChild(dateBox.node);
-    sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(foot); sheet.appendChild(askBox);
+    sheet.appendChild(resultBox); sheet.appendChild(msg); sheet.appendChild(workHost); sheet.appendChild(foot); sheet.appendChild(askBox);
     over.appendChild(sheet);
 
     function locked() { return !!snapshot && !result; }
@@ -426,6 +427,12 @@
       cancelBtn.disabled = busy || saving;
       msg.textContent = result ? "" : (note || dropped);
       msg.hidden = !msg.textContent;
+      var W = root.ShopperWork;
+      if (W && busy && snapshot && L.pressText) { // B-3036
+        var p = { kind: snapshot.target === "new" ? "send" : "add", units: snapshot.units };
+        var who = { name: (data && data.name) || "Helper" };
+        W.show(workHost, { key: "hp-send-dialog", text: L.pressText("saving", p, who), slowText: L.pressText("saving", p, { slow: true }) });
+      } else if (W) W.clear("hp-send-dialog");
       paintTarget();
     }
     function rowOf(a) { return shelfRows().filter(function (r) { return up(r.asin) === a && L.pickMax(r) > 0; })[0] || null; }
