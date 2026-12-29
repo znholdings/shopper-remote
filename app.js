@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.349";
+const APP_BUILD = "v2.0.350";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -674,6 +674,7 @@ const REMOTE_LABELS = {
   booksLineClear: "Card line - nothing", booksReload: "Reload the Books", // B-1278 / B-1277 (v2.0.74)
   booksPullNow: "Pull and categorise the Books now", // B-1902 (v2.0.145)
   disbursementReadNow: "Read Amazon disbursement now", // B-2665
+  fbaPlanCheckNow: "Check the shipment with Amazon again", // B-3049
   autoPayoutToggle: "Automatic Amazon payout on / off", // B-2670
   autoPayoutSkip: "Skip tonight's Amazon payout", // B-2960
   autoPayoutNow: "Pull the Amazon payout now", // B-2670 round 3
@@ -979,6 +980,8 @@ function renderPayload() {
       dictate: self.ShopperBoxOutbox ? self.ShopperBoxOutbox.dictateFor("phone-ship") : null,
     });
   }
+  // B-3049: the Amazon shipment check (read only); the answer arrives with the state.
+  if (self.ShopperFbaCheck) self.ShopperFbaCheck.render(document.getElementById("fbaCheckHost"), p.fbaCheck, { check: async (ids) => ((await sendCommand("fbaPlanCheckNow", ids)) ? { ok: true } : { ok: false, error: "Could not send it to the computer." }) });
   // v2.0.119 (B-1606): a packing plan being made -> the open Plan tab's progress bar.
   if (self.ShopperPackingView && typeof self.ShopperPackingView.pushProgress === "function") self.ShopperPackingView.pushProgress(p.packingProgress || null);
   // B-765 (v2.0.8): the Cash tab.

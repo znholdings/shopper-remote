@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.349">
+<html lang="en" data-build="v2.0.350">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -179,6 +179,7 @@
   <link rel="stylesheet" href="topbar.css" />
   <!-- B-840 (v2.0.21): the Receive counter pop-up (same file as lib/receive-count.css). -->
   <link rel="stylesheet" href="receive-count.css" />
+  <link rel="stylesheet" href="fba-plan-check.css" /><!-- B-3049 (= lib/fba-plan-check.css) -->
   <link rel="stylesheet" href="work-bar.css" /><!-- B-3037 (= lib/work-bar.css) -->
   <link rel="stylesheet" href="press-feedback.css" /><!-- B-1321 (v2.0.79): Sent to the laptop / Done - drops off (= lib/press-feedback.css) -->
   <!-- B-1062 / B-1063 (v2.0.53): Claude's learning on the Buylist tab (same file as lib/claude-learning.css). -->
@@ -663,7 +664,7 @@
       <!-- B-741 (v2.01): the laptop's Below Min list, with the same choices. -->
       <!-- B-742 (v2.0.7): the Shipment Wizard - the same screens as the laptop's Ship to Amazon page. -->
       <!-- B-1071 (v2.0.54): + Process returns above the wizard (remote/returns-view.js draws #returnsHost). -->
-      <div id="wizardPane" hidden><div id="packingHost"></div><div id="returnsHost"></div><div id="wizardHost"></div></div>
+      <div id="wizardPane" hidden><div id="packingHost"></div><div id="returnsHost"></div><div id="wizardHost"></div><div id="fbaCheckHost" hidden></div></div>
       <!-- B-765 (v2.0.8): the laptop's Cash Flow page, worked out on the laptop
            after each Sellerboard read and drawn with its own chart code
            (cashflow-lib.js is built from lib/s-chart.js). -->
@@ -879,6 +880,7 @@
   <script src="belowmin-view.js"></script>
   <script src="listing-health-view.js"></script>
   <script src="wizard-view.js"></script>
+  <script src="fba-plan-check-view.js"></script><!-- B-3049 (= lib/fba-plan-check-view.js) -->
   <script src="ship-rows-fold.js"></script><!-- B-2072 (v2.0.158) -->
   <!-- B-1089 (v2.0.55): the box-word outbox (before app.js and boxes.js). -->
   <script src="box-outbox.js"></script>

@@ -1,0 +1,23 @@
+/* lib/fba-plan-check.css - B-3049: the Amazon shipment check card. remote/fba-plan-check.css is a byte-identical copy. Colours are --s-* tokens only. */
+.fpc { min-width: 0; }
+.fpc-title { margin: 0; font-size: 18px; line-height: 1.3; color: var(--s-text); }
+.fpc-sub { margin: 4px 0 8px; font-size: 14px; color: var(--s-text-muted); }
+.fpc-item { border-top: 1px solid var(--s-line-soft); padding: 4px 0; }
+.fpc-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--s-text); font: inherit; text-align: left; cursor: pointer; }
+.fpc-name { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.fpc-state { flex: 0 0 auto; padding: 3px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--s-surface-2); color: var(--s-text); }
+.fpc-s-matches { background: var(--s-green-bg); color: var(--s-green-ink); }
+.fpc-s-differences { background: var(--s-red-bg); color: var(--s-red-ink); }
+.fpc-s-watching { background: var(--s-accent-bg); color: var(--s-accent); }
+.fpc-caret { flex: 0 0 auto; color: var(--s-text-muted); }
+.fpc-detail { padding: 2px 0 10px; }
+.fpc-group { margin: 10px 0 4px; font-size: 13px; font-weight: 700; color: var(--s-text-muted); }
+.fpc-line { display: flex; gap: 8px; padding: 2px 0; font-size: 15px; line-height: 1.4; color: var(--s-text); overflow-wrap: anywhere; }
+.fpc-line > span:last-child { min-width: 0; }
+.fpc-mark { flex: 0 0 14px; font-weight: 700; }
+.fpc-ok .fpc-mark { color: var(--s-green-ink); }
+.fpc-bad { color: var(--s-red-ink); }
+.fpc-info .fpc-mark { color: var(--s-text-muted); }
+.fpc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.fpc-when { font-size: 13px; color: var(--s-text-muted); }
+#fbaCheckHost.fpc { margin-top: 14px; padding: 14px; border: 1px solid var(--s-line-soft); border-radius: var(--s-r-sm); background: var(--s-surface); }
