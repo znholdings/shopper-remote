@@ -374,14 +374,16 @@
       const c = FIX_CMDS[a.id];
       if (!c) continue;
       const b = btn(clip(a.label, 40), "ops-fix-" + a.id);
-      b.addEventListener("click", () => run({ name: c.name, payload: { sku: clip(r.sku, 60) }, confirm: c.confirm, btn: b, ok: c.ok, done: c.remove ? () => line.remove() : undefined }));
+      const note = a.title ? clip(a.title, 120) : ""; // B-3069: "Amazon already refuses $X; this puts back $Y."
+      b.addEventListener("click", () => run({ name: c.name, payload: { sku: clip(r.sku, 60) }, confirm: note && c.confirm ? note + " " + c.confirm : c.confirm, btn: b, ok: c.ok, done: c.remove ? () => line.remove() : undefined }));
+      if (note) { b.title = note; line.appendChild(el("div", "muted small ops-fix-note", note)); }
       row.appendChild(b);
     }
     if (row.childNodes.length) line.appendChild(row);
   }
 
   function fixesCard(fx) {
-    const rows = arr(Array.isArray(fx) ? fx : obj(fx).rows).filter((r) => !(r && r.otherError === true)); // B-2764: an other-error stop shows under Listing problems
+    const rows = arr(Array.isArray(fx) ? fx : obj(fx).rows).filter((r) => !(r && r.otherError === true && !(r.verdict && r.verdict.again))); // B-2764: an other-error stop shows under Listing problems; B-3069: flagged again = also here, with "Fix this one"
     if (!rows.length) return null;
     const card = el("section", "ops-card ops-pricing-fixes");
     card.appendChild(el("h3", "", "Price fixes (" + rows.length + ")"));
@@ -401,6 +403,7 @@
       const acts = r.verdict && Array.isArray(r.verdict.actions) ? r.verdict.actions
         : r.canDismiss === true ? [{ id: "dismiss", label: "Dismiss" }]
         : ["arming", "checking", "repricing", "watching", "settled"].includes(r.state) ? [{ id: "stop", label: "Stop" }] : [];
+      if (r.verdict && r.verdict.again && self.ShopperPhoneFix) line.appendChild(self.ShopperPhoneFix.build(clip(r.sku, 60))); // B-3069: "Fix this one" first
       fixActions(line, r, acts.map((x) => (x.id === "stop" ? { ...x, label: "Stop this fix" } : x)));
       card.appendChild(line);
     }

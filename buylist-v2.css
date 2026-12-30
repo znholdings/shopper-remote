@@ -256,6 +256,7 @@
 :root[data-v2] body #buylistItems:not(#bl-x) .bl-rec .bs-label { font: 700 11px/14px var(--s-font); letter-spacing: .02em; text-transform: none; color: var(--s-v2-muted); }
 :root[data-v2] body #buylistItems:not(#bl-x) .bl-rec .bs-value { font: 700 16px/20px var(--s-font); font-variant-numeric: tabular-nums; }
 :root[data-v2] body #buylistItems:not(#bl-x) .bl-rec-cover { font: 500 11px/14px var(--s-font); color: var(--s-v2-muted); white-space: nowrap; }
+:root[data-v2] body #buylistItems:not(#bl-x) .bl-rec-wants { font: 500 11px/14px var(--s-font); color: var(--s-v2-muted); } /* B-3071 */
 :root[data-v2] body #buylistItems:not(#bl-x) .buy-controls .qty-input {
   box-sizing: border-box; width: 100%; min-width: 0; height: 44px; margin: 0; padding: 0 4px; text-align: center; font: 700 16px/20px var(--s-font); font-variant-numeric: tabular-nums;
   border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-panel); color: var(--s-v2-ink); -moz-appearance: textfield; appearance: textfield;

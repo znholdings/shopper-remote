@@ -355,6 +355,15 @@
 
   function clearThumbs(doc) {
     for (const n of doc.querySelectorAll("#lines .bs-shot")) n.remove();
+    for (const row of doc.querySelectorAll("#lines .line.bqd")) cardAge(row, "");
+  }
+
+  // B-3074: a finished line's card says the picture's age with its details ("" = no picture, nothing said).
+  function cardAge(row, text) {
+    const age = row.querySelector(".bqd-age");
+    if (!age) return;
+    age.textContent = String(text || "").replace(/^Last picture \u00b7 /, "");
+    age.hidden = age.previousElementSibling.hidden = !text;
   }
 
   // B-1641: the newest skip is under 2 min old and no picture is newer than it.
@@ -412,6 +421,7 @@
       let btn = row.querySelector(".bs-shot");
       if (!e || !e.path) {
         if (btn) btn.remove();
+        cardAge(row, "");
         continue;
       }
       if (needsSign(e.path, nowMs)) {
@@ -432,8 +442,10 @@
         btn.appendChild(img);
         btn.appendChild(cap);
         btn.addEventListener("click", () => openFull(doc, btn.getAttribute("data-url"), btn.getAttribute("data-cap"), row.getAttribute("data-line-id"), btn.getAttribute("data-path")));
+        const slot = row.querySelector(".bqd-pic"); // B-3074: a card has its own place for it
         const top = row.querySelector(".l-title") || row.querySelector(".l-top");
-        if (top && top.nextSibling) row.insertBefore(btn, top.nextSibling);
+        if (slot) slot.appendChild(btn);
+        else if (top && top.nextSibling) row.insertBefore(btn, top.nextSibling);
         else row.appendChild(btn);
       }
       if (btn.getAttribute("data-path") !== e.path) {
@@ -444,6 +456,7 @@
       btn.setAttribute("data-url", url);
       btn.setAttribute("data-cap", text);
       btn.querySelector(".bs-cap").textContent = text;
+      cardAge(row, text);
       shown++;
     }
     const wanted = followFull(doc); // B-2965: the open viewer, whether or not its line is in the list below

@@ -70,7 +70,9 @@
       const v = my.mine ? rowVerdict(value, my.mine, o.name) : null;
       if (v) {
         my.stop = true;
-        try { if (v.text && typeof R.toast === "function") R.toast(v.text, v.bad); } catch (e) { /* a toast only */ }
+        let onBar = false; // B-3076: the bar by the Start says it, when it is still up
+        try { onBar = !!(root.ShopperRunPressUI && root.ShopperRunPressUI.verdict(v)); } catch (e) { /* the toast says it */ }
+        try { if (v.text && !onBar && typeof R.toast === "function") R.toast(v.text, v.bad); } catch (e) { /* a toast only */ }
         try { if (v.refresh && root.ShopperQueuePreview && typeof root.ShopperQueuePreview.refresh === "function") root.ShopperQueuePreview.refresh({ tapped: true }); } catch (e) { /* a tap still loads it */ }
         return;
       }

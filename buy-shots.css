@@ -23,6 +23,10 @@
   border: 1px solid var(--s-line, currentColor);
   background: var(--s-surface-2, transparent);
 }
+/* B-3074: a finished line's card - the picture alone, small (its age is with the details) */
+.bqd-pic .bs-shot { margin: 0; }
+.bqd-pic .bs-shot img { width: 44px; height: 44px; object-position: center; }
+.bqd-pic .bs-cap { display: none; }
 .bs-cap { min-width: 0; font-size: 12px; color: var(--muted, var(--s-text-muted)); overflow-wrap: anywhere; }
 .bs-hint { margin: 2px 0 8px; font-size: 12px; color: var(--muted, var(--s-text-muted)); }
 .bs-full {

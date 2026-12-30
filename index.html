@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="v2.0.351">
+<html lang="en" data-build="v2.0.352">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -384,7 +384,7 @@
           </label>
           <!-- B-2324 (v2.0.203): one "Start on <computer>" button per computer (app.js fillRunOn) - the same buttons as the Buylist's Buy card. -->
           <div id="startBtns" class="start-btns"></div>
-          <button id="resumeSavedBtn" class="secondary-btn" hidden>Resume saved queue</button>
+          <button id="resumeSavedBtn" class="secondary-btn" data-press="resumeSaved" hidden>Resume saved queue</button>
           <button id="discardSavedBtn" class="danger-btn" hidden>Discard saved queue</button>
           <button id="previewBtn" class="ghost-btn" title="Refresh preview" aria-label="Refresh preview">Preview</button>
         </div>
@@ -396,15 +396,14 @@
           <span id="currentStep" class="step-text"></span>
         </div>
         <div id="controlRow" class="controls" hidden>
-          <button id="pauseBtn" class="secondary-btn">Pause</button>
-          <button id="resumeBtn" class="primary-btn" hidden>Resume</button>
-          <button id="retryFailedBtn" class="secondary-btn" hidden>Retry failed buy</button>
-          <!-- P-53: a paused run offered Resume / Retry / Abort and no way
-               to give up on just the one line that failed. skipLine was
-               already whitelisted and already wired for a line in flight. -->
-          <button id="skipFailedBtn" class="secondary-btn" hidden>Skip failed buy</button>
-          <button id="finishNowBtn" class="secondary-btn" hidden>Finish now</button>
-          <button id="abortBtn" class="danger-btn">Abort</button>
+          <button id="pauseBtn" class="secondary-btn" data-press="pause">Pause</button>
+          <button id="resumeBtn" class="primary-btn" data-press="resume" hidden>Resume</button>
+          <button id="retryFailedBtn" class="secondary-btn" data-press="retryFailed" hidden>Retry failed buy</button>
+          <!-- P-53 / B-3075: Skip is "Skip this line" (the line being bought) while running, and the failed buy's own Skip while paused
+               on a failure. It acts only on the line it was drawn for (remote/app.js drawSkipRetry). -->
+          <button id="skipFailedBtn" class="secondary-btn" data-press-role="skip" hidden>Skip failed buy</button>
+          <button id="finishNowBtn" class="secondary-btn" data-press="finishNow" hidden>Finish now</button>
+          <button id="abortBtn" class="danger-btn" data-press="abort">Abort</button>
         </div>
         <div id="queuePreviewHost"></div><!-- B-1927: remote/queue-preview-view.js -->
         <!-- B-774 (v2.0.9): RIGHT NOW - the line, order k of N, and the step of
@@ -861,6 +860,8 @@
   <script src="config.js"></script>
   <script src="confirm-inline.js"></script><!-- B-2180 (v2.0.175): inPageConfirm, the one in-page confirm (before every view) -->
   <script src="work-bar.js"></script><!-- B-3037: the work-in-progress bar (= lib/work-bar.js), before the views that draw it -->
+  <script src="run-press.js"></script><!-- B-3076: = lib/run-press.js (byte copy) -->
+  <script src="run-press-bar.js"></script><!-- B-3076: = lib/run-press-bar.js (byte copy) -->
   <!-- B-1088 (v2.0.55): the one "Updated N min ago" line on Stock / FBA / Home. -->
   <script src="updated-line.js"></script>
   <!-- B-510 (v4.61): fba-lib.js is GENERATED from lib/ (test/_fba-bundle.mjs). -->
@@ -947,6 +948,7 @@
   <script src="pane-flag.js"></script><!-- B-2983: <body data-pane-on> -->
   <script src="buylist-patch.js"></script><!-- B-2983 = lib/buylist-patch.js (byte copy): only the tapped Buy list card is redrawn -->
   <script src="owed-view.js"></script><!-- B-3037: the Pipeline rows' work bar -->
+  <script src="buyqueue-done-view.js"></script><!-- B-3074: the finished Buy Queue lines as cards (before app.js) -->
   <script src="app.js"></script>
   <!-- B-1233 (v2.0.73): the sidebar navigation (after app.js, which wires each tab button). -->
   <script src="pages-view.js"></script><!-- B-1792 (v2.0.135): the registry the new pages hang on -->

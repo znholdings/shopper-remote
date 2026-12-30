@@ -3,9 +3,9 @@
 // Two jobs, and deliberately no third:
 //   1. Show a push when the laptop reports that a run has stopped and
 //      needs an answer.
-//   2. Focus the app when that push is tapped.
+//   2. When it is tapped: leave a note of which one it was (B-3073: the app opens the related page), then focus or open the app.
 //
-// ⚠ It never answers a prompt, never caches state, and never acts on the
+// ⚠ It never answers a prompt, never caches app state (only that one short note), and never acts on the
 // run. A notification is a notification.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
@@ -30,15 +30,17 @@ self.addEventListener("push", (event) => {
 });
 
 self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  // B-3026: the app opens on Pipeline; a run waiting for an answer opens on the Buy Queue
-  const url = String(event.notification.tag || "").startsWith("shopper-prompt") ? "index.html?open=run" : "index.html";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const c of list) {
-        if ("focus" in c) return c.focus();
-      }
-      return self.clients.openWindow(url);
-    })
-  );
+  const n = event.notification;
+  const note = { tag: String(n.tag || ""), title: String(n.title || ""), body: String(n.body || ""), at: Date.now() };
+  n.close();
+  // B-3026: a run waiting for an answer opens on the Buy Queue (?open=run)
+  const url = note.tag.startsWith("shopper-prompt") ? "index.html?open=run" : "index.html?open=note";
+  event.waitUntil((async () => {
+    try { const cache = await caches.open("shopper-note"); await cache.put("open-note.json", new Response(JSON.stringify(note))); } catch { /* still focus or open */ }
+    const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of list) {
+      if ("focus" in c) { try { c.postMessage({ shopperNote: note }); } catch { /* the saved copy is read on coming back */ } return c.focus(); }
+    }
+    return self.clients.openWindow(url);
+  })());
 });

@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.351";
+const APP_BUILD = "v2.0.352";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -211,11 +211,35 @@ function commandTarget(name, payload, follow) {
 }
 // B-2427: commands whose issued_at is left to the relay (Supabase default now()) - see sendCommand.
 const SERVER_STAMPED_COMMANDS = new Set(["amazonAssistBooked"]);
+// B-3076: a Buy Queue button shows what is happening until the run shows it (remote/run-press.js, remote/run-press-bar.js). Display only.
+const runPress = self.ShopperRunPressBar ? self.ShopperRunPressBar.create({
+  payload: () => lastPayload,
+  place: (press, host) => placeRunPress(press, host),
+  read: () => poll(),
+}) : null;
+self.ShopperRunPressUI = runPress;
+// Under the pressed button's row; when that row is gone (the run ended, the question closed) by the run's own row.
+function placeRunPress(press, host) {
+  const shownNow = (n) => !!n && n.getClientRects().length > 0;
+  const put = (parent, after) => {
+    if (after) { if (after.nextSibling !== host) after.after(host); } else if (host.parentNode !== parent) parent.appendChild(host);
+  };
+  if (press.place === "line") {
+    const row = [...els.lines.querySelectorAll(".line[data-line-id]")].find((r) => r.getAttribute("data-line-id") === press.lineId);
+    if (shownNow(row)) return put(row, null);
+  }
+  const anchor = press.place === "prompt" ? els.promptActions : press.place === "start" ? els.startRow : press.place === "resumeSaved" ? els.resumeSavedBtn.parentNode : null;
+  if (anchor && shownNow(anchor)) return put(null, anchor);
+  return els.controlRow.hidden ? put(null, els.controlRow) : put(els.controlRow, null);
+}
 async function sendCommand(name, payload = {}, opts = {}) {
   if (!deviceId) return;
   // B-843 (v2.0.22): `quiet` = a background sync (Receive counts) - no "Sent" toast, no progress pill,
   // no error toast; the caller retries on its own.
   const quiet = !!(opts && opts.quiet);
+  // B-3076: a pressed run button. null = that command is already on its way: never send it twice.
+  const press = opts && opts.press && runPress ? runPress.begin(name, payload, opts.press) : undefined;
+  if (press === null) return null;
   const res = await sb("commands", { timeoutMs: Number(opts && opts.timeoutMs) || 0, // B-2039: only rcSync asks for one
     // ⚠ P-28 (v2.93): was `return=minimal`, which threw away the row id -
     // and with it any way to ever find out what happened to the command.
@@ -235,16 +259,17 @@ async function sendCommand(name, payload = {}, opts = {}) {
     }],
   });
   // B-2739: the Buy list's own caller says "Couldn't approve <line> - not sent" (it knows the line); and there is no "Sent" toast for it.
-  if (!res.ok) { if (!quiet && name !== "buylistAction") toast(`Could not send: ${res.reason}`, true); return null; }
+  if (!res.ok) { if (press) runPress.sendFailed(press, `Could not send: ${res.reason}`); else if (!quiet && name !== "buylistAction") toast(`Could not send: ${res.reason}`, true); return null; }
   const row = Array.isArray(res.json) ? res.json[0] : null;
   if (quiet) return row && row.id ? row.id : null;
+  if (press) { if (row && row.id) runPress.sent(press, row.id); else runPress.sendFailed(press, "Could not send it to the computer."); }
   if (row && row.id && self.ShopperOwed) self.ShopperOwed.note(name, payload, row.id); // B-3037
   if (row && row.id) {
     inFlight.set(row.id, { name, at: Date.now(), targetId: payload && payload.targetId ? String(payload.targetId) : "" }); // B-1955: where a Start was asked to run
     if (name === "resumeSaved") inFlight.get(row.id).payload = payload; // B-2838 review H: a Resume's own payload, to send again after "Yes"
     renderInFlight();
   }
-  if (name !== "buylistAction" && name !== "buylistSetPrepCenter" && name !== "hazmatSet") toast("Sent"); // B-2739: Approve is already on the card (with its saving dot) - no toast on top
+  if (!press && name !== "buylistAction" && name !== "buylistSetPrepCenter" && name !== "hazmatSet") toast("Sent"); // B-2739: Approve is already on the card (with its saving dot) - no toast on top
   // Poll straight away so the effect shows without waiting a full tick.
   setTimeout(poll, 400);
   // v4.74: the row id, so remote/parity.js can wait for the laptop's answer
@@ -374,7 +399,7 @@ async function askResumeAgain(pending, row) {
   const text = String(row.result.reason || row.reason || "Resume anyway?").slice(0, 600);
   const still = () => { const r = lastPayload && lastPayload.run; return r ? [r.queueId, ["running", "paused", "collecting_urls", "aborting"].includes(r.status)] : null; };
   const yes = await inPageConfirmStill(els.resumeSavedBtn, text, still, null, () => toast("That changed while you were being asked - look again, then press again.", true));
-  if (yes) sendCommand("resumeSaved", { ...(pending.payload || {}), [flag]: true });
+  if (yes) sendCommand("resumeSaved", { ...(pending.payload || {}), [flag]: true }, { press: { at: "resumeSaved" } });
 }
 
 async function pollCommandOutcomes() {
@@ -388,6 +413,10 @@ async function pollCommandOutcomes() {
   for (const row of res.json) {
     const pending = inFlight.get(row.id);
     if (!pending) continue;
+    // B-3076: said = the bar by the pressed button is telling how this one went (a question back is not an ending).
+    const asksBack = pending.name === "resumeSaved" && row.result && row.result.needsConfirm === true && RESUME_ASK_FLAG[row.result.ask];
+    if (runPress && asksBack) runPress.drop(row.id);
+    const said = !!(runPress && !asksBack && runPress.row(row));
     if (row.status === "pending" || row.status === "running") continue;
 
     inFlight.delete(row.id);
@@ -403,7 +432,7 @@ async function pollCommandOutcomes() {
     if (row.status === "done") {
       // B-1569 (v2.0.115): an approve that was saved but could not resume the
       // run says so - otherwise the phone looked like nothing happened.
-      if (row.result && row.result.resumed === false) toast(`${label}: ${row.result.note || "approved, but the run is still paused - press Resume"}`, true);
+      if (row.result && row.result.resumed === false && !said) toast(`${label}: ${row.result.note || "approved, but the run is still paused - press Resume"}`, true);
       // A success is already visible in the state that came back with it -
       // saying so again for every tap would be noise. Stay quiet.
       // B-1535: ... except where a Start ran (or waits) on the other computer.
@@ -415,7 +444,7 @@ async function pollCommandOutcomes() {
       const SW = globalThis.ShopperStartWatch;
       if (SW && (pending.name === "start" || pending.name === "resumeSaved")) SW.afterDone({ label, result: row.result, targetId: pending.targetId || "", sentAt: pending.at, fromId: deviceId });
       // B-1999 (v2.0.151): a Pause / Abort that went on to the other computer says where it went (the computer's page says it too).
-      if ((pending.name === "pause" || pending.name === "abort") && row.result && row.result.sentToOther && row.result.reason) toast(`${label}: ${String(row.result.reason).slice(0, 300)}`);
+      if (!said && (pending.name === "pause" || pending.name === "abort") && row.result && row.result.sentToOther && row.result.reason) toast(`${label}: ${String(row.result.reason).slice(0, 300)}`);
     } else if (row.status !== "pending" && pending.name === "markNotBought" && ((row.result && row.result.settled === true) || /booked as bought, not failed \(B-2641\)\.$/.test(String(row.reason || "")))) {
       // B-2641: Not bought found the order's confirmation mail and booked the line - that is good news, not a failure
       toast(String((row.result && row.result.reason) || row.reason), true);
@@ -424,9 +453,9 @@ async function pollCommandOutcomes() {
       // too and sends the SAME Resume again with the answer. "Cancel" sends nothing.
       askResumeAgain(pending, row).catch((err) => toast(`${label}: ${err && err.message ? err.message : err}`, true));
     } else if (fmt) {
-      toast(fmt(label, row.reason), true);
+      if (!said) toast(fmt(label, row.reason), true);
       if (pending.name === "start" && self.ShopperQueuePreview) self.ShopperQueuePreview.refresh({ tapped: true }); // B-1936: a refused Start re-reads the buy lines
-    } else {
+    } else if (!said) {
       toast(`${label}: ${row.status}${row.reason ? ` - ${row.reason}` : ""}`, true);
     }
   }
@@ -438,7 +467,7 @@ async function pollCommandOutcomes() {
     if (now - c.at < COMMAND_TIMEOUT_MS) continue;
     inFlight.delete(id);
     settleWaiter(id, "timeout");
-    toast(`${REMOTE_LABELS[c.name] || c.name}: no response from the laptop after 5 minutes.`, true);
+    if (!(runPress && runPress.timedOut(id))) toast(`${REMOTE_LABELS[c.name] || c.name}: no response from the laptop after 5 minutes.`, true);
   }
   renderInFlight();
 }
@@ -532,6 +561,28 @@ els.modeSelect.addEventListener("change", () => {
 // B-2324 (v2.0.203): one "Start on <computer>" button per computer (Main first; an offline one is disabled) - the Buylist card's buttons.
 // A button is the pick AND the press: phoneStart(id) below is the old Start handler with that computer as the target.
 // B-2965 (V2 Stage 2): remote/buyqueue-v2-view.js while it is on (V2); null = everything below works as before.
+// B-3075: the run row's Skip / Retry. Running: only the line being bought can be skipped. Paused on a failed buy: the same two
+// answers as the "A buy failed" card (Skip = resume). Anything else: neither. Never another line.
+function drawSkipRetry(p, run, status) {
+  const skip = els.skipFailedBtn, retry = els.retryFailedBtn;
+  const lines = p.lines || [];
+  const byId = (id) => (id ? lines.find((l) => l.lineId === id) : null);
+  const q = status === "paused" && p.prompt && p.prompt.kind === "failure" ? p.prompt : null;
+  const cur = byId(run && run.currentLineId);
+  let line = null;
+  if (q) line = { lineId: q.lineId, asin: q.asin, mode: "resume", word: (q.labels && q.labels.resume) || "Skip failed buy", title: (byId(q.lineId) || {}).title };
+  else if (status === "running" && cur && cur.status === "buying") line = { lineId: cur.lineId, asin: cur.asin, mode: "skipLine", word: "Skip this line", title: cur.title };
+  retry.hidden = !q;
+  if (q) retry.textContent = (q.labels && q.labels.retryFailed) || "Retry failed buy";
+  skip.hidden = !line;
+  if (!line) { delete skip.dataset.lineId; delete skip.dataset.asin; delete skip.dataset.mode; delete skip.dataset.press; skip.removeAttribute("aria-label"); return; }
+  skip.dataset.press = line.mode === "resume" ? "resume" : `skipLine:${line.lineId || ""}`;
+  skip.textContent = line.word;
+  skip.dataset.lineId = line.lineId || "";
+  skip.dataset.asin = line.asin || "";
+  skip.dataset.mode = line.mode;
+  skip.setAttribute("aria-label", `${line.word}: ${line.title || "this product"} (${line.asin || ""})`);
+}
 function bqV2() { const v = self.ShopperBuyQueueV2; return v && v.on() ? v : null; }
 function fillStartBtns(list) {
   const SP = globalThis.ShopperPhoneStartPicker;
@@ -925,14 +976,7 @@ function renderPayload() {
   els.pauseBtn.hidden = status !== "running";
   els.resumeBtn.hidden = status !== "paused";
   els.finishNowBtn.hidden = status !== "running";
-  // Rule OUTPUT from the laptop - never re-derived here. lib/buy-queue-status.js
-  // owns that rule and this page must not keep a second copy of it.
-  els.retryFailedBtn.hidden = !(p.lines || []).some((l) => l.retryFailedEligible);
-  // P-53 (v2.98): the same rule OUTPUT already used for Retry, now also
-  // offering the other answer - give up on this one line and let the rest
-  // of the queue run. Reuses skipLine, which has been on the whitelist and
-  // handled by background.js since v2.92.
-  els.skipFailedBtn.hidden = els.retryFailedBtn.hidden;
+  drawSkipRetry(p, run, status);
 
   els.discardSavedBtn.hidden = !(p.savedQueue && p.savedQueue.exists) || live;
   // B-1457 (v2.0.96): only while a Target line is still waiting to be ordered.
@@ -946,6 +990,7 @@ function renderPayload() {
   // isBeingEdited() for the full reasoning.
   if (!isBeingEdited(els.lines)) renderLines(p.lines || [], p.lineCount || 0, p.truncated, p.progress);
   // B-1173 (v2.0.64): the newest buy-tab snapshot on each line (or the "Snapshots off" hint).
+  if (runPress) setTimeout(() => runPress.sync(), 0); // B-3076: after this redraw, the pressed button is busy again
   if (self.ShopperBuyShotsPhone) { self.ShopperBuyShotsPhone.render(p, bsDeps()); bsAgeStart(); }
   // P-51: entries arrive pre-formatted as strings now (they were objects,
   // which join() turned into "[object Object]" for the whole log).
@@ -1257,6 +1302,7 @@ function syncHtml(l) {
   return bits.join("");
 }
 
+const RUN_OVER = new Set(["done", "aborted", "error"]);
 function renderLines(lines, total, truncated, progress) {
   const run = (lastPayload && lastPayload.run) || null;
   const fp = JSON.stringify([lines, total, truncated, progress, density, run && run.status, run && run.currentLineId, run && run.retryLaterLineIds]);
@@ -1277,7 +1323,7 @@ function renderLines(lines, total, truncated, progress) {
     for (const g of RL.runListGroups(lines, { currentLineId: run && run.currentLineId, queueStatus })) {
       if (!g.lines.length) continue;
       ordered.push({ head: g, count: g.lines.length });
-      g.lines.forEach((l, i) => ordered.push({ l, block: canMove ? g.reorder : null, index: i, n: g.lines.length }));
+      g.lines.forEach((l, i) => ordered.push({ l, block: canMove ? g.reorder : null, index: i, n: g.lines.length, group: g.key }));
     }
   } else {
     for (const l of lines) ordered.push({ l, block: null });
@@ -1299,16 +1345,21 @@ function renderLines(lines, total, truncated, progress) {
     // P-55: an error belongs on a line that is stopped and waiting on a
     // human, not on one that is mid-retry or already bought.
     const showError = !!l.error && ERROR_VISIBLE_STATUSES.has(l.status);
+    // B-3074: a finished line is a card (V2) - the "Done" group during a run, every line once the run is over.
+    const card = !!(bqV2() && self.ShopperBuyQueueDone && (item.group === "done" || RUN_OVER.has(queueStatus)) && l.status !== "buying");
+    const label = RL ? RL.outcomeLabel(l, QUEUE_STATUS_LABELS, { retryLater: run && run.retryLaterLineIds }) : statusLabel(l.status);
     const head =
       `<div class="l-top"><span class="l-asin">${escapeHtml(l.asin)}</span>` +
       // P-61: a label, not the raw enum.
-      `<span class="l-status">${escapeHtml(RL ? RL.outcomeLabel(l, QUEUE_STATUS_LABELS, { retryLater: run && run.retryLaterLineIds }) : statusLabel(l.status))}</span></div>` +
+      `<span class="l-status">${escapeHtml(label)}</span></div>` +
       `<div class="l-title">${escapeHtml(l.title)}</div>` +
       // B-1887: what Mark as bought is doing right now (the Sheets write can be slow)
       (l.status === "confirming" && l.recordingStep
         ? `<div class="l-meta">Recording: ${escapeHtml(l.recordingStep.text)} ${l.recordingStep.startedAt ? ` (${Math.max(0, Math.round((Date.now() - l.recordingStep.startedAt) / 1000))}s)` : ""}</div>`
         : "");
-    if (density === "compact") {
+    if (card) {
+      // drawn below, once its buttons are made (remote/buyqueue-done-view.js)
+    } else if (density === "compact") {
       // Status + title only, for scanning a long list - plus the error, if
       // this line is stopped, because a compact view that hides the one
       // thing needing attention is worse than no compact view.
@@ -1341,6 +1392,7 @@ function renderLines(lines, total, truncated, progress) {
       const b = lineBtn(`Retry ${sys.label}`, "retrySync", { lineId: l.lineId, asin: l.asin, system: sys.system });
       // B-1785 (v2.0.135): a retry still running on the computer cannot be pressed again.
       if (sys.retry && sys.retry.kind === "running" && Date.now() - sys.retry.startedAt < RPSB_RETRY_STALE_MS) b.disabled = true;
+      b.classList.add("l-sync-retry");
       b.title =
         `Retries the ${sys.label} "Ordered" write for this line's ${(l.sync && l.sync.qty) || 0} bought unit(s). ` +
         `If ${sys.label} recorded part of this before reporting failure, retrying could double it - check there first if a run ever looks off.`;
@@ -1432,7 +1484,15 @@ function renderLines(lines, total, truncated, progress) {
         actions.appendChild(lineBtn("Use it anyway", "addSourceUrl", { lineId: l.lineId, asin: l.asin, url: l.addUrlDoubt.url, override: true }));
       }
     }
-    if (actions.children.length) row.appendChild(actions);
+    if (card) {
+      self.ShopperBuyQueueDone.arrange(row, l, {
+        outcome, label, actions, openRows: bqV2().openRows,
+        syncHtml: syncHtml(l),
+        error: showError ? plainNote(l.error) : "",
+        stopReason: density === "extended" && l.stopReason ? plainNote(l.stopReason) : "",
+        recording: l.status === "confirming" && l.recordingStep ? `Recording: ${l.recordingStep.text}` : "",
+      });
+    } else if (actions.children.length) row.appendChild(actions);
     els.lines.appendChild(row);
   }
 }
@@ -1566,7 +1626,11 @@ function lineBtn(label, name, payload) {
   const b = document.createElement("button");
   b.className = "mini-btn";
   b.textContent = label;
-  b.addEventListener("click", () => sendCommand(name, payload));
+  // B-3076: Skip and Try again stay busy until the run shows it
+  const follow = name === "skipLine" || name === "retryLine" || name === "skipPlannedLine";
+  const opts = follow ? { press: { at: "line", role: name === "retryLine" ? "" : "skip" } } : undefined;
+  if (follow) { b.dataset.press = `${name}:${(payload && payload.lineId) || ""}`; if (name !== "retryLine") b.dataset.pressRole = "skip"; }
+  b.addEventListener("click", () => sendCommand(name, payload, opts));
   return b;
 }
 
@@ -1937,12 +2001,15 @@ function renderPrompt(prompt) {
   // B-911 (v2.0.34): the pack choice (B-906) - one button per pack option, as
   // on the laptop's Buy Queue; each sends approveOrder with choice = the
   // option id. An option that cannot be bought is shown disabled.
+  // B-3076: what a pressed answer tells the bar: the question it answers, and the button's own words
+  const answerPress = (word) => ({ at: "prompt", word, role: /^skip/i.test(word) ? "skip" : "", ask: self.ShopperRunPress ? self.ShopperRunPress.askId(prompt) : "" });
   for (const c of Array.isArray(prompt.choices) ? prompt.choices : []) {
     const b = document.createElement("button");
     b.className = c.recommended ? "primary-btn" : "secondary-btn";
     b.textContent = c.label;
     b.disabled = c.enabled !== true;
-    b.addEventListener("click", () => sendCommand("approveOrder", { ...getPayload(), approved: true, choice: c.id }));
+    b.dataset.press = `approveOrder:${c.id || ""}`;
+    b.addEventListener("click", () => sendCommand("approveOrder", { ...getPayload(), approved: true, choice: c.id }, { press: answerPress(c.label) }));
     els.promptActions.appendChild(b);
   }
 
@@ -1955,6 +2022,7 @@ function renderPrompt(prompt) {
     b.textContent = (prompt.labels && prompt.labels[name]) || ANSWER_LABELS[name] || name;
     // B-777 (v2.0.9): "Place order" sends approved: true (the laptop's own answer).
     if (name === "amazonAssistBooked" && azaIn) {
+      b.dataset.press = name;
       // B-2395: the number is checked here (the same 3-7-7 rule as the laptop), a typed total must be dollars and cents, then Zach confirms - and only then is it sent.
       b.addEventListener("click", async () => {
         const N = window.ShopperAmazonOrderNumber;
@@ -1968,11 +2036,14 @@ function renderPrompt(prompt) {
         const costWords = tot.total != null ? " for $" + tot.total.toFixed(2) : " at the checkout total the laptop read, or $0.00 if it did not read one (fix the cost on All Orders)";
         if (!(await inPageConfirm(b, "Book Amazon order " + num + " for " + prompt.asin + costWords + "? Shopper writes it to All Orders, the ledger and RP/SB. Only if you placed it on the ZN Holdings business account.", { yes: "Book it" }))) return;
         b.disabled = true;
-        await sendCommand("amazonAssistBooked", { asin: prompt.asin, lineId: prompt.lineId, choice: num, azaAskedAt: prompt.amazonAssist.askedAt, ...(tot.total != null ? { total: tot.total.toFixed(2) } : {}) });
+        await sendCommand("amazonAssistBooked", { asin: prompt.asin, lineId: prompt.lineId, choice: num, azaAskedAt: prompt.amazonAssist.askedAt, ...(tot.total != null ? { total: tot.total.toFixed(2) } : {}) }, { press: answerPress(b.textContent) });
         b.disabled = false;
       });
     } else {
-      b.addEventListener("click", () => sendCommand(name, name === "approveOrder" ? { ...getPayload(), approved: true } : getPayload()));
+      const words = b.textContent;
+      b.dataset.press = self.ShopperRunPress ? self.ShopperRunPress.keyOf(name, { lineId: prompt.lineId }) : name;
+      if (/^skip/i.test(words)) b.dataset.pressRole = "skip";
+      b.addEventListener("click", () => sendCommand(name, name === "approveOrder" ? { ...getPayload(), approved: true } : getPayload(), { press: answerPress(words) }));
     }
     els.promptActions.appendChild(b);
   }
@@ -2496,6 +2567,7 @@ function buylistCard(i) {
       whyBtn.setAttribute("aria-expanded", String(on));
       self.ShopperBlCard.setWhyOpen(i.asin || "", on);
     });
+    if (i.qtyWants) { const w = document.createElement("span"); w.className = "bl-rec-wants"; w.textContent = i.qtyWants; rec.appendChild(w); } // B-3071
     actions.append(rec, qty, setQty, whyBtn, approveBtn);
     head.appendChild(moreBtn); // the ⋯ at the card's top right (its text stays "More")
     row.appendChild(actions);
@@ -2503,6 +2575,7 @@ function buylistCard(i) {
   } else {
     actions.append(qty, setQty, moreBtn);
     row.appendChild(actions);
+    if (i.qtyWants) { const w = document.createElement("div"); w.className = "bl-owned muted"; w.textContent = i.qtyWants; row.appendChild(w); } // B-3071
   }
   // v4.74 (B-572): Ding + "Why this Buy Score" (remote/parity.js) - into the sheet (B-1080).
   if (self.ShopperParity) self.ShopperParity.decorateBuylistCard(sheetBox, i);
@@ -2561,7 +2634,7 @@ function phoneStart(pickId) {
   // B-2194 (v2.0.175): one extra confirmation - the House / Prep board (tap a tile to move it). Cancel = nothing sent. The moves ride in the Start.
   const RL = self.ShopperRunLib;
   const boardLines = Q && typeof Q.buyLines === "function" ? Q.buyLines() : [];
-  const send = (destChanges) => sendCommand("start", { approvalMode: pressMode, listSig: sigs.listSig, shownSig: sigs.shownSig, ...(pick ? { targetId: pick } : {}), ...(destChanges && destChanges.length ? { destChanges } : {}) });
+  const send = (destChanges) => sendCommand("start", { approvalMode: pressMode, listSig: sigs.listSig, shownSig: sigs.shownSig, ...(pick ? { targetId: pick } : {}), ...(destChanges && destChanges.length ? { destChanges } : {}) }, { press: { at: "start" } });
   if (!V && !boardLines.length) { send([]); return; }
   if (!RL || typeof RL.renderDestBoard !== "function") { toast("The House / Prep board did not load - reload the app, then press Start. Nothing was started.", true); return; }
   if (V) { V.openBoard({ lines: boardLines, sigs, mode: pressMode }); return; } // B-2965: named Start, facts, and a last check before it sends
@@ -2570,17 +2643,17 @@ function phoneStart(pickId) {
 els.resumeSavedBtn.addEventListener("click", () => {
   const pick = els.runOnSelect.value || null;
   if (pick && startBuilt && !startBuilt.online) { toast(startBuilt.note || "That computer is offline.", true); return; }
-  sendCommand("resumeSaved", pick ? { targetId: pick } : {});
+  sendCommand("resumeSaved", pick ? { targetId: pick } : {}, { press: { at: "resumeSaved" } });
 });
-els.pauseBtn.addEventListener("click", () => sendCommand("pause"));
-els.resumeBtn.addEventListener("click", () => sendCommand("resume"));
-els.retryFailedBtn.addEventListener("click", () => sendCommand("retryFailed"));
+const askNow = () => (self.ShopperRunPress && lastPayload ? self.ShopperRunPress.askId(lastPayload.prompt) : ""); // B-3076
+els.pauseBtn.addEventListener("click", () => sendCommand("pause", {}, { press: { at: "control" } }));
+els.resumeBtn.addEventListener("click", () => sendCommand("resume", {}, { press: { at: "control" } }));
+els.retryFailedBtn.addEventListener("click", () => sendCommand("retryFailed", {}, { press: { at: "control" } }));
+// B-3075: sends for the line the button was DRAWN for (drawSkipRetry), never another one found at the tap. The computer checks it again.
 els.skipFailedBtn.addEventListener("click", () => {
-  // The failing line is identifiable from the same projected flag the button
-  // itself is gated on, so there is nothing new to send from the laptop.
-  const line = ((lastPayload && lastPayload.lines) || []).find((l) => l.retryFailedEligible);
-  if (!line) return toast("No failed line to skip.", true);
-  sendCommand("skipLine", { lineId: line.lineId, asin: line.asin });
+  const { lineId, asin, mode } = els.skipFailedBtn.dataset;
+  if (!mode || !lineId) return toast("No line to skip.", true);
+  sendCommand(mode === "resume" ? "resume" : "skipLine", { asin, lineId }, { press: { at: "control", role: "skip", ask: mode === "resume" ? askNow() : "" } });
 });
 if (els.densityRow) {
   for (const btn of els.densityRow.querySelectorAll(".density-btn")) {
@@ -2604,7 +2677,7 @@ els.soundBtn.addEventListener("click", () => {
     toast("Sounds off.");
   }
 });
-els.finishNowBtn.addEventListener("click", () => sendCommand("finishNow"));
+els.finishNowBtn.addEventListener("click", () => sendCommand("finishNow", {}, { press: { at: "control" } }));
 // B-875 (v2.0.25): set every House count from its Receive tally.
 els.invReceiveAllBtn.addEventListener("click", invOpenReceiveAll);
 els.invFillHouseBtn.addEventListener("click", invOpenFillHouse);
@@ -2773,7 +2846,7 @@ els.targetDestPrepBtn.addEventListener("click", async () => {
   if (await inPageConfirmStill(els.targetDestPrepBtn, "Target orders still to come will ship to the PREP CENTER. Orders already placed keep where they went. Shopper picks the saved prep center address at Target checkout. Switch?", targetWaitingSig, null, movedToast)) sendCommand("targetDestPrep");
 });
 els.abortBtn.addEventListener("click", async () => {
-  if (await inPageConfirmStill(els.abortBtn, "Abort the run? Whatever is mid-purchase is interrupted.", liveRunSig, null, movedToast)) sendCommand("abort");
+  if (await inPageConfirmStill(els.abortBtn, "Abort the run? Whatever is mid-purchase is interrupted.", liveRunSig, null, movedToast)) sendCommand("abort", {}, { press: { at: "control" } });
 });
 // B-2359 / B-2360 (v2.0.205): Generate and "Add an ASIN" are the Buy page tab bar's (remote/buy-tabs-view.js) - one place each.
 // B-1741 (v2.0.127): Approve Adjusted - every undecided line in the adjusted list, after a confirm.
@@ -3113,13 +3186,13 @@ function maybePlaySounds(p) {
 const LAST_VIEW_KEY = "shopperLastView";
 const LAST_VIEW_TABS = ["dashboard", "run", "buylist", "inventory", "helper", "bags", "fba", "wizard", "belowmin", "catalog", "cashflow", "books", "settings", "daily", "manualbuy", "blacklist", "booksrules", "runstatus", "runreviews", "competitors", "leads", "asinscore", "reimb", "notifs"]; // B-2701: + ASIN Scorecard. B-2103: + Tracked Leads. B-2043: + Competitor ASINs. B-1792 (v2.0.135): + the pages the phone gained (bank stays out: it maps to Home) /* B-2804: + the bell's Notifications page (notifs). */
 const LAST_VIEW_SCROLL_MS = 30 * 60000;
+const FRESH_OPEN_MS = 15 * 60000; // B-3073 (Zach 12/29): away this long = a fresh open (Pipeline)
 let currentTab = "run";
 let pendingScrollY = null;
 function rememberView() {
   store.set(LAST_VIEW_KEY, { tab: currentTab, y: Math.max(0, Math.round(window.scrollY || 0)), at: Date.now() });
 }
-function restoreLastView(now = Date.now()) {
-  const v = store.get(LAST_VIEW_KEY);
+function restoreLastView(now = Date.now(), v = store.get(LAST_VIEW_KEY)) {
   if (!v || typeof v !== "object" || !LAST_VIEW_TABS.includes(v.tab)) return null;
   if (v.tab === "notifs") { let seen = ""; try { seen = localStorage.getItem("shopperBellSeen") || ""; } catch (e) { /* none */ } if (seen !== "1") return null; } // B-2804: this phone never saw the bell's table (it is not there yet) = no way into its page
   const y = Number(v.y) || 0;
@@ -4301,20 +4374,88 @@ function urlBase64ToUint8Array(base64String) {
   return out;
 }
 
-// B-3026: a fresh open lands on Pipeline. A reload inside the app keeps the page he was on (B-1074), and a tapped "needs an answer"
-// notification (sw.js, ?open=run) lands on the Buy Queue, where the answer card is.
+// B-3026 / B-3073: a tapped notification opens its own page (sw.js leaves a note); else a reload, or the last page when it is under 15 minutes
+// old (a phone closes a web app in the background within minutes); else Pipeline. ?open=run = the Buy Queue question, where the answer card is.
 function openFirstView() {
+  const saved = store.get(LAST_VIEW_KEY); // read before any switchTab() overwrites it
   const q = new URLSearchParams(location.search);
-  if (q.get("open") === "run") {
+  const open = q.get("open");
+  if (open) {
     q.delete("open");
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
-    switchTab("run");
-    return;
   }
   const nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
   const at = Number(q.get("r")); // the Reload buttons (here and load-guard.js): an older ?r= left in the address is a fresh open
   const reload = (nav && nav.type === "reload") || (at > 0 && Date.now() - at < 60000);
-  if (!reload || !restoreLastView()) switchTab("inventory");
+  const recent = !!saved && Number(saved.at) > 0 && Date.now() - Number(saved.at) < FRESH_OPEN_MS;
+  if (open === "run") switchTab("run");
+  else if (!(reload || recent) || !restoreLastView(Date.now(), saved)) switchTab("inventory");
+  takeOpenNote();
+}
+
+// B-3073: the note a tapped notification leaves (sw.js): Cache Storage, and a message to a window already open. A tap only opens a page.
+const OPEN_NOTE_CACHE = "shopper-note";
+const OPEN_NOTE_URL = "open-note.json";
+const OPEN_NOTE_MAX_AGE_MS = 2 * 60000;
+const OUTSIDE_TARGETS = ["voc", "health", "walmartSignIn", "samsSignIn", "amazonSignIn"]; // a phone blocks a new window that no tap inside the page asked for
+const pageLoaded = new Promise((resolve) => { if (document.readyState === "complete") resolve(); else window.addEventListener("load", () => resolve(), { once: true }); }); // push-actions-lib.js loads after this file
+let openNoteSeen = 0; // the note's own time: it arrives twice (message + saved copy) and acts once
+let openNoteActedAt = 0;
+// -> true when there was a note to act on
+async function takeOpenNote(sent) {
+  try {
+    await pageLoaded;
+    let note = sent || null;
+    let removed = false;
+    if (self.caches) {
+      const cache = await caches.open(OPEN_NOTE_CACHE);
+      if (!note) { const hit = await cache.match(OPEN_NOTE_URL); note = hit ? await hit.json() : null; }
+      if (note) removed = await cache.delete(OPEN_NOTE_URL); // removed first, so it acts once
+    }
+    if (!note || (!sent && !removed)) return false;
+    if (!(Date.now() - Number(note.at) < OPEN_NOTE_MAX_AGE_MS)) return false;
+    if (Number(note.at) === openNoteSeen) return true;
+    openNoteSeen = Number(note.at);
+    openNoteActedAt = Date.now();
+    openNotePage(note);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+// The page = the bell's own rules (push-actions-lib.js), as notifs-view.js act() opens it.
+function openNotePage(note) {
+  const P = self.ShopperPushActions;
+  const a = P ? P.pushActionFor({ tag: note.tag, title: note.title, body: note.body }) : null;
+  const target = a ? a.target : "";
+  if (target && !OUTSIDE_TARGETS.includes(target)) { glGo(target, a.family === "pf-hold" && a.asin ? { focus: a.asin } : undefined); return; }
+  let seen = ""; try { seen = localStorage.getItem("shopperBellSeen") || ""; } catch (e) { /* none */ }
+  switchTab(seen === "1" ? "notifs" : "inventory");
+}
+
+// B-3073: true while moving him would lose something: a sheet is open, a field holds typing, or something is still being sent.
+const typedFields = new Set();
+document.addEventListener("input", (e) => { const t = e.target; if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(search|checkbox|radio|range)$/.test(t.type)) typedFields.add(t); }, true);
+function holdingHim() {
+  const shown = (el) => el.isConnected && el.getClientRects().length > 0;
+  for (const el of typedFields) if (!el.isConnected) typedFields.delete(el);
+  if ([...typedFields].some((el) => shown(el) && String(el.value).trim() !== "")) return true;
+  if ([...document.querySelectorAll(".report-sheet, dialog[open], [aria-modal='true']")].some(shown)) return true;
+  if ([...inFlight.values()].some((c) => Date.now() - c.at < COMMAND_TIMEOUT_MS)) return true;
+  return rcSync.sending > 0 || rcSync.pending.size > 0;
+}
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  const noted = await takeOpenNote();
+  if (noted || Date.now() - openNoteActedAt < 10000) return; // the message may have taken the note a moment ago
+  if (away >= FRESH_OPEN_MS && !holdingHim()) switchTab("inventory");
+});
+if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.shopperNote) takeOpenNote(e.data.shopperNote); });
+  pageLoaded.then(() => { if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages(); });
 }
 
 // ------------------------------------------------------------ boot

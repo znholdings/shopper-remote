@@ -381,6 +381,7 @@
   const openRows = new Set();
   function foldRows(live) {
     for (const row of els.lines.querySelectorAll(":scope > .line")) {
+      if (row.classList.contains("bqd")) continue; // B-3074: a finished line's card opens by a tap on it (buyqueue-done-view.js)
       const acts = row.querySelector(":scope > .l-actions"), id = row.getAttribute("data-line-id") || "";
       let more = row.querySelector(":scope > .bqp-more");
       const fold = live && !!acts && acts.childElementCount > 0 && !row.classList.contains("oc-needsYou");
@@ -568,7 +569,7 @@
     const say = (phase, hold, text) => { if (go !== mine) return; Object.assign(mine, { phase, hold, text }); render(); };
     let id = null;
     try {
-      id = await sendCommand("start", { approvalMode: s.mode, listSig: s.listSig, shownSig: s.shownSig, ...(s.pick ? { targetId: s.pick } : {}), ...(destChanges && destChanges.length ? { destChanges } : {}) });
+      id = await sendCommand("start", { approvalMode: s.mode, listSig: s.listSig, shownSig: s.shownSig, ...(s.pick ? { targetId: s.pick } : {}), ...(destChanges && destChanges.length ? { destChanges } : {}) }, { press: { at: "start" } });
     } catch (e) { id = null; }
     if (!id) { mine.at = Date.now(); say("unsure", NO_RECEIPT_MS, "No receipt for the Start. Look for a running buy before you press again."); return; }
     say("sent", START_WAIT_MS, "Start sent to " + s.name + ". Not confirmed yet - checking.");
@@ -615,7 +616,7 @@
 
   try { build(); } catch (e) { fail(e); }
   if (dead) return;
-  self.ShopperBuyQueueV2 = Object.freeze({ on: () => !dead, render, fillStart, blocked, openBoard, drawPrompt });
+  self.ShopperBuyQueueV2 = Object.freeze({ on: () => !dead, render, fillStart, blocked, openBoard, drawPrompt, openRows });
   fillRunOn(typeof lastPayload !== "undefined" && lastPayload ? lastPayload.startTargets : null);
   render();
   setInterval(() => { if (!built.pane.hidden && !document.hidden) render(); }, 2000); // a held Start lets go, the list state moves
