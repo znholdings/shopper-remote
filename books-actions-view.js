@@ -206,8 +206,11 @@
     c.id = "bkmAuditCard"; // B-2543: the Audit tile scrolls here
     if (!months.length) { c.appendChild(el("p", "muted small", "No month to audit yet.")); return c; }
     const sel = select(months.map((m) => [m, mlabel(m)]), "Month"); // B-2540: "Dec 2026", value "2026-12"
-    const runB = btn("Run audit", "ops-audit-run");
-    runB.addEventListener("click", () => run({ name: "booksAuditRun", payload: { month: sel.value }, confirm: "Run the audit of " + mlabel(sel.value) + "? It calls the audit models.", btn: runB, ok: "Audit started on the computer" }));
+    // B-3082: two ways to check a month: overnight for about $1, or now for about $4
+    const tonightB = btn("Check tonight (about $1)", "ops-audit-tonight");
+    tonightB.addEventListener("click", () => run({ name: "booksAuditRun", payload: { month: sel.value, when: "night" }, btn: tonightB, ok: "Sent. The answers come overnight" }));
+    const runB = btn("Check now (about $4)", "ops-audit-run");
+    runB.addEventListener("click", () => run({ name: "booksAuditRun", payload: { month: sel.value }, confirm: "Check " + mlabel(sel.value) + " now with the three models? About $4.", btn: runB, ok: "Audit started on the computer" }));
     const top = el("div", "ops-row");
     // v2.0.144 (B-1893): send only the models whose last run failed (nothing is billed for a try that got no reply).
     const retryB = btn("Retry failed", "ops-audit-retry");
@@ -219,14 +222,15 @@
     // B-2543: open on the newest month that has an undecided finding (the newest month alone is often empty while older months hold them).
     const openMonth = months.find((m) => Number(obj(obj(pages.booksAudit)[m]).open) > 0);
     if (openMonth) sel.value = openMonth;
-    top.append(sel, runB, retryB);
+    top.append(sel, tonightB, runB, retryB);
     c.appendChild(top);
     const box = el("div", "ops-audit-findings");
     const draw = () => {
       box.textContent = "";
       const st = obj(obj(pages.booksAudit)[sel.value]);
       retryB.hidden = !arr(st.failed).length || !!st.running;
-      runB.textContent = st.at || arr(st.findings).length ? "Run audit again" : "Run audit"; // B-2543 (B-2539 section 5)
+      tonightB.disabled = !!st.running || !!st.night;
+      if (st.night) box.appendChild(el("p", "muted small", clip(st.night, 200)));
       if (st.running) box.appendChild(el("p", "muted small", "Audit running on the computer..."));
       const fs = arr(st.findings).slice(0, 30);
       if (!fs.length) { box.appendChild(el("p", "muted small", "No findings for " + mlabel(sel.value) + ".")); return; }
@@ -266,18 +270,30 @@
   // ---- close ----
   // B-3045: one press. The card lists the open notes before it (books.closeNotes) and sends their keys; the laptop asks again only for
   // something that was not on the screen ("Close anyway"). A computer not updated yet sends no closeNotes: the old two sends are used.
-  let pageAsk = null; // { month, notes:[{key,text}], legacy } - the answer to this page's press
+  let pageAsk = null; // { month, notes:[{key,text}], choose, why, choices } - the answer to this page's press
   let pressed = null; // { month, at, askAt } - "just pressed", until the laptop publishes the step (3 minutes at most)
   const sentSeen = new Map(); // month -> the keys this page last sent
   const DISMISS_KEY = "shopperBooksCloseAskDismissed";
   const dismissedAt = () => { try { return Number(localStorage.getItem(DISMISS_KEY)) || 0; } catch (e) { return 0; } };
   const STEP_WORDS = { checking: "Checking the books...", auditing: "Checking {m} with the three models...", writing: "Closing {m}..." };
+  // B-3081: = lib/book-close-onestep.js stepWords / stepLive (this page loads no modules)
+  const MODEL_NAMES = { claude: "Claude", openai: "OpenAI", gemini: "Gemini" };
+  let answered = null; // { month, at } - the answer to this page's press; a step from before it is over
+  let stepTimer = null;
+  function auditTail(ask) {
+    const out = arr(ask.waitFor).map((m) => MODEL_NAMES[m]).filter(Boolean);
+    const min = Number(ask.since) > 0 ? Math.floor((Date.now() - Number(ask.since)) / 60000) : 0;
+    const time = min >= 1 ? min + " minute" + (min === 1 ? "" : "s") + " so far" : "";
+    const names = out.length > 1 ? out.slice(0, -1).join(", ") + " and " + out[out.length - 1] : out[0] || "";
+    return names ? " Waiting for " + names + (time ? ", " + time : "") + "." : time ? " " + time + "." : "";
+  }
   let lastPayload = null;
   function redrawNow() { sig = ""; if (lastPayload) render(lastPayload); }
   // what is being done for `month` right now -> the words, or ""
   function closingWords(month, ask) {
-    const step = ask && ask.month === month && Date.now() - Number(ask.at) < 10 * 60 * 1000 ? STEP_WORDS[ask.state] : "";
-    if (step) return step.replace("{m}", mlabel(month));
+    const over = answered && answered.month === month && ask && Number(ask.at) <= answered.at + 60 * 1000;
+    const step = ask && ask.month === month && !over && Date.now() - Number(ask.at) < 10 * 60 * 1000 ? STEP_WORDS[ask.state] : "";
+    if (step) return step.replace("{m}", mlabel(month)) + (ask.state === "auditing" ? auditTail(ask) : "");
     if (pressed && pressed.month === month) {
       if (Date.now() - pressed.at < 3 * 60 * 1000 && (ask ? ask.at : 0) === pressed.askAt) return "Waiting for the computer...";
       pressed = null;
@@ -305,32 +321,46 @@
     const onePress = obj(books).closeNotes !== undefined; // the computer knows the one-press close
     const cn = obj(books).closeNotes && books.closeNotes.month === month ? books.closeNotes : null;
     const ca = obj(books).closeAsk && books.closeAsk.month === month ? books.closeAsk : null;
-    const kept = ca && ca.state === "ask" && Number(ca.at) > dismissedAt() ? { month, notes: arr(ca.notes) } : null;
-    const ask = pageAsk && pageAsk.month === month ? pageAsk : kept;
+    const fresh = ca && Number(ca.at) > dismissedAt();
+    // B-3082: "choose" = nothing has checked these books; Close never starts a check, he picks when
+    const kept = fresh && ca.state === "ask" ? { month, notes: arr(ca.notes), choices: arr(ca.choices) } : fresh && ca.state === "choose" ? { month, notes: [], choose: true, why: ca.why, choices: arr(ca.choices) } : null;
+    const mine = pageAsk && pageAsk.month === month ? pageAsk : kept;
+    const ask = mine && mine.choose && cn && cn.night ? null : mine; // the question is over once a night check is out
     const busy = ask ? "" : closingWords(month, ca);
     const b = btn("Close " + mlabel(month), "ops-close-go");
     b.disabled = !!ask || !!busy;
     sel.addEventListener("change", () => { closePick = sel.value; redrawNow(); }); // a month change redraws (the notes belong to one month)
     const drawn = []; // the keys of the lines this card shows
     const line = (host, x) => { host.appendChild(el("div", "muted small", x.text)); if (x.key) drawn.push(x.key); };
-    async function send(seen, legacy, button) {
+    async function send(seen, anyway, button, check) {
       if (seen.length > 40) { toast("Too many notes for the phone - close this month on the computer", true); return; }
+      if (check === "now" && !(await inPageConfirm(button, "Check " + mlabel(month) + " now with the three models? About $4."))) return;
       pressed = { month, at: Date.now(), askAt: ca ? ca.at : 0 };
       sentSeen.set(month, seen);
       pageAsk = null;
       const host = el("div", "ops-close-work");
       r.after(host);
-      host.appendChild(el("div", "muted small", "Closing " + mlabel(month) + "..."));
+      const doing = check === "tonight" ? "Sending " + mlabel(month) + " for the night check..." : check === "now" ? "Checking " + mlabel(month) + "..." : "Closing " + mlabel(month) + "...";
+      host.appendChild(el("div", "muted small", doing));
       const key = "books-close-" + month;
-      if (window.ShopperWork) window.ShopperWork.show(host, { key, text: "Closing " + mlabel(month) + "...", startedAt: pressed.at, slowMs: 6 * 60 * 1000 });
-      const payload = onePress ? { month, oneStep: true, seen, seenFrom: (cn && cn.day) || "", ...(legacy ? { closeAnyway: true } : {}) } : { month, ...(legacy ? { closeAnyway: true } : {}) };
-      const out = await run({ name: "booksClose", payload, btn: button, ok: "Closing on the computer" });
+      if (window.ShopperWork) window.ShopperWork.show(host, { key, text: doing, startedAt: pressed.at, slowMs: 16 * 60 * 1000 });
+      const payload = onePress ? { month, oneStep: true, seen, seenFrom: (cn && cn.day) || "", ...(anyway ? { closeAnyway: true } : {}), ...(check ? { check } : {}) } : { month, ...(anyway ? { closeAnyway: true } : {}) };
+      const out = await run({ name: "booksClose", payload, btn: button, ok: check === "tonight" ? "Sent to the computer" : check ? "Checking on the computer" : "Closing on the computer" });
       const res = obj(out && out.result);
       if (res.truncated === true) toast(CLOSE_TOO_LONG, true); // B-3024: never silence
-      if (!(out && out.ok && res.note === "no direct response")) pressed = null;
+      if (!(out && out.ok && res.note === "no direct response")) {
+        pressed = null;
+        if (out && out.row && res.state !== "working") answered = { month, at: Date.now() };
+      }
       const found = arr(res.findings).length ? arr(res.findings) : arr(res.auditFindings);
-      if (out && !out.ok && found.length) {
-        pageAsk = { month, notes: found.map((f) => ({ key: obj(f).key || "", text: clip(typeof f === "string" ? f : obj(f).text || "", 200) })), legacy: found.some((f) => !obj(f).key) };
+      if (out && !out.ok && res.state === "choose") {
+        pageAsk = { month, notes: [], choose: true, why: clip(res.error, 200), choices: arr(res.choices) };
+        if (window.ShopperWork) window.ShopperWork.fail(key, "Not checked yet.");
+      } else if (out && !out.ok && res.state === "night") {
+        toast("Sent. The answers come overnight");
+        if (window.ShopperWork) window.ShopperWork.done(key, mlabel(month) + " is being checked overnight.");
+      } else if (out && !out.ok && found.length) {
+        pageAsk = { month, notes: found.map((f) => ({ key: obj(f).key || "", text: clip(typeof f === "string" ? f : obj(f).text || "", 200) })), choices: arr(res.choices) };
         if (window.ShopperWork) window.ShopperWork.fail(key, "Not closed yet - see what is new.");
       } else if (window.ShopperWork) {
         if (out && out.ok && !pressed) window.ShopperWork.done(key, mlabel(month) + " closed.");
@@ -340,11 +370,17 @@
     }
     const r = el("div", "ops-row");
     r.append(sel, b);
+    // B-3082: a press on Close that says when to check the month first
+    const checkButtons = (choices) => [["tonight", "Check tonight (about $1)"], ["now", "Check now (about $4)"]].filter(([k]) => choices.includes(k)).map(([k, text]) => {
+      const cb = btn(text, "ops-close-check");
+      cb.addEventListener("click", () => send([...new Set(drawn)], false, cb, k));
+      return cb;
+    });
     c.appendChild(r);
     const box = el("div", "ops-line ops-close-gate");
     box.setAttribute("role", "status");
     if (ask) {
-      box.appendChild(el("div", "", "Not closed yet. This was not on the screen when you pressed:"));
+      box.appendChild(el("div", "", ask.choose ? clip(ask.why || "Not checked yet.", 200) : ask.notes.some((x) => /^say\|night\|/.test(x.key || "")) ? "Not closed yet. Before you close it:" : "Not closed yet. This was not on the screen when you pressed:"));
       for (const x of ask.notes) line(box, x);
       const before = sentSeen.get(month);
       if (before) drawn.push(...before);
@@ -353,18 +389,19 @@
         for (const x of arr(cn.says).concat(arr(cn.notes))) if (!had.has(x.key)) line(box, x);
       }
       const row = el("div", "ops-row");
-      const go = btn("Close anyway", "ops-close-anyway", () => send([...new Set(drawn)], ask.legacy === true, go));
+      const go = btn("Close anyway", "ops-close-anyway", () => send([...new Set(drawn)], true, go));
       const no = btn("Not now", "ops-close-cancel", () => {
         pageAsk = null;
         try { localStorage.setItem(DISMISS_KEY, String(Math.max(Date.now(), ca ? Number(ca.at) || 0 : 0))); } catch (e) { /* it shows again after a reload */ }
         redrawNow();
       });
-      row.append(go, no);
+      row.append(...checkButtons(arr(ask.choices)), ...(ask.choose ? [] : [go]), no);
       box.appendChild(row);
     } else if (cn) {
       box.appendChild(el("div", "", cn.head));
       for (const x of arr(cn.says)) line(box, x);
       for (const x of arr(cn.notes)) line(box, x);
+      if (cn.state === "none" && !busy) { const row = el("div", "ops-row"); row.append(...checkButtons(["tonight", "now"])); box.appendChild(row); } // B-3082
       if (cn.count > arr(cn.notes).length) box.appendChild(el("div", "muted small", cn.count + " in all, " + arr(cn.notes).length + " shown here - Close lists the rest."));
       if (ca && ca.state === "stopped" && ca.why) box.appendChild(el("div", "muted small", "Last press: " + ca.why));
     } else if (ca && ca.state === "stopped" && ca.why) box.appendChild(el("div", "muted small", "Last press: " + ca.why));
@@ -372,7 +409,9 @@
       const host = el("div", "ops-close-work");
       host.appendChild(el("div", "muted small", busy));
       r.after(host);
-      if (window.ShopperWork) window.ShopperWork.show(host, { key: "books-close-" + month, text: busy, startedAt: ca && ca.at ? Number(ca.at) : Date.now(), slowMs: 6 * 60 * 1000 });
+      if (window.ShopperWork) window.ShopperWork.show(host, { key: "books-close-" + month, text: busy, startedAt: ca && (ca.since || ca.at) ? Number(ca.since || ca.at) : Date.now(), slowMs: 16 * 60 * 1000 });
+      if (stepTimer) clearTimeout(stepTimer);
+      stepTimer = setTimeout(redrawNow, 30 * 1000); // B-3081: the minutes move, and a step nobody renews goes away by itself
     }
     b.addEventListener("click", () => send([...new Set(drawn)], false, b));
     if (box.childNodes.length) c.appendChild(box);

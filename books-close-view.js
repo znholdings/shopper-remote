@@ -154,7 +154,7 @@
     if (sw.status) c.append(el("p", "muted small bkm-intro", sw.status));
     if (sw.next) c.append(el("p", "muted small", sw.next));
     c.append(switchRow(AUTO_KEY, "Close months by themselves", "A month closes on its own once every account is tied and the audit is clean."));
-    c.append(switchRow(AUDIT_KEY, "Three-model audit before every close", "The audit runs first; a close with findings asks \"Close anyway?\"."));
+    c.append(switchRow(AUDIT_KEY, "Three-model audit before every close", "A month needs a finished audit on the same books before it closes; anything new it found is asked about first."));
     // B-2849 B1: the words follow the switch (Main builds both, books/close-auto-view.js answeredCloseWords); the stored value rules, a tap not yet saved shows its own words
     const ansOn = swValue(ANSWERED_KEY);
     const ansWords = ansOn === realValue(ANSWERED_KEY) && sw.answeredNote ? String(sw.answeredNote) : ansOn ? "On: Shopper closes a month by itself when every audit remark left is a minor one (rated low by the AIs) that your books or your standing decisions already answer, or one you rejected. Anything the AIs rate medium or high waits for you, and so does a remark nobody answered. A close you press yourself still lists every remark and asks Close anyway?" : "Off: remarks the books already answer are shown as answered, but they still hold the month - Shopper will not close it by itself; you press Close.";
