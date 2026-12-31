@@ -323,7 +323,7 @@
     const ca = obj(books).closeAsk && books.closeAsk.month === month ? books.closeAsk : null;
     const fresh = ca && Number(ca.at) > dismissedAt();
     // B-3082: "choose" = nothing has checked these books; Close never starts a check, he picks when
-    const kept = fresh && ca.state === "ask" ? { month, notes: arr(ca.notes), choices: arr(ca.choices) } : fresh && ca.state === "choose" ? { month, notes: [], choose: true, why: ca.why, choices: arr(ca.choices) } : null;
+    const kept = fresh && ca.state === "ask" ? { month, notes: arr(ca.notes), more: Number(ca.more) || 0, choices: arr(ca.choices) } : fresh && ca.state === "choose" ? { month, notes: [], choose: true, why: ca.why, choices: arr(ca.choices) } : null;
     const mine = pageAsk && pageAsk.month === month ? pageAsk : kept;
     const ask = mine && mine.choose && cn && cn.night ? null : mine; // the question is over once a night check is out
     const busy = ask ? "" : closingWords(month, ca);
@@ -333,7 +333,7 @@
     const drawn = []; // the keys of the lines this card shows
     const line = (host, x) => { host.appendChild(el("div", "muted small", x.text)); if (x.key) drawn.push(x.key); };
     async function send(seen, anyway, button, check) {
-      if (seen.length > 40) { toast("Too many notes for the phone - close this month on the computer", true); return; }
+      if (seen.length > 100) { toast("Too many notes for the phone - close this month on the computer", true); return; }
       if (check === "now" && !(await inPageConfirm(button, "Check " + mlabel(month) + " now with the three models? About $4."))) return;
       pressed = { month, at: Date.now(), askAt: ca ? ca.at : 0 };
       sentSeen.set(month, seen);
@@ -382,6 +382,7 @@
     if (ask) {
       box.appendChild(el("div", "", ask.choose ? clip(ask.why || "Not checked yet.", 200) : ask.notes.some((x) => /^say\|night\|/.test(x.key || "")) ? "Not closed yet. Before you close it:" : "Not closed yet. This was not on the screen when you pressed:"));
       for (const x of ask.notes) line(box, x);
+      if (ask.more > 0) line(box, { text: ask.more + (ask.more === 1 ? " more note is" : " more notes are") + " not shown." });
       const before = sentSeen.get(month);
       if (before) drawn.push(...before);
       else if (cn) { // the page was reloaded since: list the rest again
