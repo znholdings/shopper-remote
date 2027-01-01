@@ -498,7 +498,7 @@ const STEP_RULES = [
   // Waiting on a person is an overlay on the stage, not a stage.
   [/^paused\b|^waiting for you:/, null],
   [/waiting for your approval/, "approve"],
-  [/orders placed sheet|logging run to orders placed|updating replen pulse|updating sellerboard|order complete\b|recording /, "record"],
+  [/orders placed sheet|logging run to orders placed|updating the virtual bank|updating replen pulse|updating sellerboard|order complete\b|recording /, "record"],
   [/verifying order #|waiting for order confirmation|confirmation page|looking for the order number/, "verify"],
   [/placing order/, "place"],
   [/checkout|order review page|payment method|sms order updates/, "checkout"],
@@ -523,6 +523,19 @@ function stageForStep(text) {
     if (re.test(t)) return stage;
   }
   return null;
+}
+
+// B-3114: which part of Record is going on, so a slow sheet never looks like a slow Replen Pulse. "" = not known.
+const RECORD_PARTS = [
+  [/logging run to orders placed/, "Saving to All Orders"],
+  [/confirming the orders placed sheet/, "Checking the saved row"],
+  [/updating the virtual bank/, "Updating the Virtual Bank"],
+  [/updating replen pulse|updating sellerboard/, "Updating Replen Pulse and Sellerboard"],
+];
+function recordPartForStep(text) {
+  const t = cleanStepText(text).toLowerCase();
+  const hit = RECORD_PARTS.find(([re]) => re.test(t));
+  return hit ? hit[1] : "";
 }
 
 // The queue's own sentences (qStep). "Opening <title> (<asin>)..." starts a
@@ -557,10 +570,11 @@ function orderPosition(progress, stage) {
 // What the tracker draws. `waiting` = a pause prompt or a pause is on
 // screen: the current step turns amber ("waiting on you") instead of moving.
 // The Approve step shows only when the run asks for approvals or is on it.
-function trackerModel({ stage = null, status = "", waiting = false, approvalMode = "auto" } = {}) {
+function trackerModel({ stage = null, status = "", waiting = false, approvalMode = "auto", step = "" } = {}) {
   const finished = status === "done" || status === "aborted" || status === "error" || stage === "finished";
   const showApprove = stage === "approve" || (approvalMode && approvalMode !== "auto");
-  const stages = BUY_STAGES.filter((s) => !s.optional || showApprove);
+  const part = stage === "record" ? recordPartForStep(step) : ""; // B-3114
+  const stages = BUY_STAGES.filter((s) => !s.optional || showApprove).map((s) => (part && s.id === "record" ? { ...s, long: part } : s));
   const cur = isBuyStage(stage) ? stages.findIndex((s) => s.id === stage) : -1;
   const steps = stages.map((s, i) => {
     let state = "todo";
@@ -576,7 +590,7 @@ function trackerModel({ stage = null, status = "", waiting = false, approvalMode
   else if (current) headline = waiting ? `Waiting on you - ${current.long.toLowerCase()}` : current.long;
   return { steps, current: current ? current.id : null, queueStage: isQueueStage(stage) ? stage : null, finished, headline };
 }
-__m["buy-stage.js"] = { BUY_STAGES, QUEUE_STAGES, isBuyStage, isQueueStage, stageIndex, cleanStepText, stageForStep, stageForQueueStep, orderPosition, trackerModel };
+__m["buy-stage.js"] = { BUY_STAGES, QUEUE_STAGES, isBuyStage, isQueueStage, stageIndex, cleanStepText, stageForStep, recordPartForStep, stageForQueueStep, orderPosition, trackerModel };
 })();
 // ---- lib/spend-left.js ----
 (function () {

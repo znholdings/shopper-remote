@@ -62,10 +62,10 @@
     const order = $("rhOrder");
     order.hidden = !prog || finished;
     if (prog) order.textContent = RL.orderPosition(prog, stage).text;
-    const model = RL.trackerModel({ stage, status, waiting, approvalMode: run.approvalMode || "auto" });
+    const model = RL.trackerModel({ stage, status, waiting, approvalMode: run.approvalMode || "auto", step: run.engineStep });
     $("rhStage").textContent = finished ? "" : p.prompt ? `Waiting on you - ${p.prompt.title}` : model.headline || "";
     const tr = $("runTracker");
-    const key = JSON.stringify(model.steps.map((s) => [s.id, s.state]));
+    const key = JSON.stringify(model.steps.map((s) => [s.id, s.state, s.long]));
     if (tr.dataset.key !== key) {
       tr.dataset.key = key;
       tr.textContent = "";

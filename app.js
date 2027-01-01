@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.367";
+const APP_BUILD = "v2.0.368";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -579,17 +579,24 @@ els.modeSelect.addEventListener("change", () => {
 // B-2965 (V2 Stage 2): remote/buyqueue-v2-view.js while it is on (V2); null = everything below works as before.
 // B-3075: the run row's Skip / Retry. Running: only the line being bought can be skipped. Paused on a failed buy: the same two
 // answers as the "A buy failed" card (Skip = resume). Anything else: neither. Never another line.
+// B-3092: the pause after a Claude recovery counts as a failed buy too.
+function failedPause(p) {
+  const q = p && p.run && p.run.status === "paused" ? p.prompt : null;
+  return q && (q.kind === "failure" || q.kind === "recoveryReview") ? q : null;
+}
 function drawSkipRetry(p, run, status) {
   const skip = els.skipFailedBtn, retry = els.retryFailedBtn;
   const lines = p.lines || [];
   const byId = (id) => (id ? lines.find((l) => l.lineId === id) : null);
-  const q = status === "paused" && p.prompt && p.prompt.kind === "failure" ? p.prompt : null;
+  const q = status === "paused" ? failedPause(p) : null;
   const cur = byId(run && run.currentLineId);
   let line = null;
   if (q) line = { lineId: q.lineId, asin: q.asin, mode: "resume", word: (q.labels && q.labels.resume) || "Skip failed buy", title: (byId(q.lineId) || {}).title };
   else if (status === "running" && cur && cur.status === "buying") line = { lineId: cur.lineId, asin: cur.asin, mode: "skipLine", word: "Skip this line", title: cur.title };
-  retry.hidden = !q;
-  if (q) retry.textContent = (q.labels && q.labels.retryFailed) || "Retry failed buy";
+  const canRetry = !!q && (q.answers || []).includes("retryFailed");
+  if (q && q.lineId) els.resumeBtn.hidden = true; // Skip is the same press
+  retry.hidden = !canRetry;
+  if (canRetry) retry.textContent = (q.labels && q.labels.retryFailed) || "Retry failed buy";
   skip.hidden = !line;
   if (!line) { delete skip.dataset.lineId; delete skip.dataset.asin; delete skip.dataset.mode; delete skip.dataset.press; skip.removeAttribute("aria-label"); return; }
   skip.dataset.press = line.mode === "resume" ? "resume" : `skipLine:${line.lineId || ""}`;
@@ -1334,7 +1341,8 @@ function syncHtml(l) {
 const RUN_OVER = new Set(["done", "aborted", "error"]);
 function renderLines(lines, total, truncated, progress) {
   const run = (lastPayload && lastPayload.run) || null;
-  const fp = JSON.stringify([lines, total, truncated, progress, density, run && run.status, run && run.currentLineId, run && run.retryLaterLineIds]);
+  const paused = failedPause(lastPayload); // B-3092
+  const fp = JSON.stringify([lines, total, truncated, progress, density, run && run.status, run && run.currentLineId, run && run.retryLaterLineIds, paused && paused.lineId]);
   if (fp === lastRenderedLinesFp) return;
   lastRenderedLinesFp = fp;
   els.lineCount.textContent = truncated ? `${lines.length} of ${total}` : String(total);
@@ -1428,6 +1436,7 @@ function renderLines(lines, total, truncated, progress) {
       actions.appendChild(b);
     }
     if (l.retryable) actions.appendChild(lineBtn("Try again", "retryLine", { lineId: l.lineId, asin: l.asin }));
+    if (paused && paused.lineId && paused.lineId === l.lineId) actions.appendChild(pausedSkipBtn(l)); // B-3092
     if (l.status === "needs_confirmation") {
       // ⚠ "Bought" needs an order number, a real quantity and a real dollar
       // amount - the same three the laptop's own modal collects, and the
@@ -1660,6 +1669,21 @@ function lineBtn(label, name, payload) {
   const opts = follow ? { press: { at: "line", role: name === "retryLine" ? "" : "skip" } } : undefined;
   if (follow) { b.dataset.press = `${name}:${(payload && payload.lineId) || ""}`; if (name !== "retryLine") b.dataset.pressRole = "skip"; }
   b.addEventListener("click", () => sendCommand(name, payload, opts));
+  return b;
+}
+
+// B-3092: Skip on the line the pause is about - the same press as the run row's Skip.
+function pausedSkipBtn(l) {
+  const b = document.createElement("button");
+  b.className = "mini-btn";
+  b.textContent = "Skip";
+  b.dataset.press = "resume";
+  b.dataset.pressRole = "skip";
+  b.addEventListener("click", () => {
+    const q = failedPause(lastPayload);
+    if (!q || q.lineId !== l.lineId) return toast("The run is no longer paused on this line.", true);
+    sendCommand("resume", { lineId: l.lineId, asin: l.asin }, { press: { at: "line", role: "skip", ask: askNow() } });
+  });
   return b;
 }
 
@@ -1920,7 +1944,7 @@ function renderPrompt(prompt) {
   // on a phone. Nothing about detectPausePrompt() changes - this is purely
   // how the same text is laid out.
   const detail = prompt.detail || "";
-  const reason = shortReason(detail);
+  const reason = prompt.reason || shortReason(detail); // B-3092: the computer's own sentence first
   els.promptReason.textContent = reason;
   els.promptReason.hidden = !reason;
   // B-1557 (v2.0.114): the second look's own line (a buy-failure pause only).
