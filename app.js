@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.357";
+const APP_BUILD = "v2.0.358";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -129,17 +129,32 @@ function signIn() {
   location.href = `${CFG.url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;
 }
 
+// B-3103: only the server saying "this sign-in is no longer good" signs the phone out. No signal, a timeout or a server error keeps the sign-in
+// and the next look tries again. One renewal at a time (a renewal code works once).
+let renewing = null;
 async function token() {
   if (!session) return null;
   if (Date.now() < session.expiresAt - 60000) return session.access_token;
+  if (!renewing) renewing = renewToken().finally(() => { renewing = null; });
+  return renewing;
+}
+async function renewToken() {
+  const mine = session;
   const resp = await fetch(`${CFG.url}/auth/v1/token?grant_type=refresh_token`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: CFG.anonKey },
     body: JSON.stringify({ refresh_token: session.refresh_token }),
   }).catch(() => null);
-  if (!resp || !resp.ok) { signOut(); return null; }
+  if (session !== mine) return session ? session.access_token : null; // signed out, or in again, meanwhile
+  const stillGood = () => (Date.now() < mine.expiresAt ? mine.access_token : null);
+  if (!resp) return stillGood();
+  if (!resp.ok) {
+    if ([400, 401, 403].includes(resp.status)) { signOut(); return null; }
+    return stillGood();
+  }
   const j = await resp.json().catch(() => null);
-  if (!j || !j.access_token) { signOut(); return null; }
+  if (session !== mine) return session ? session.access_token : null;
+  if (!j || !j.access_token) return stillGood();
   session = { access_token: j.access_token, refresh_token: j.refresh_token || session.refresh_token, expiresAt: Date.now() + (Number(j.expires_in) || 3600) * 1000 };
   store.set("shopper_session", session);
   return session.access_token;
@@ -148,6 +163,7 @@ async function token() {
 function signOut() {
   stopPhoneLive(); // B-2740
   session = null;
+  if (globalThis.ShopperRowChanges) globalThis.ShopperRowChanges.drop();
   store.del("shopper_session");
   store.del("shopper_device");
   render();
@@ -155,7 +171,7 @@ function signOut() {
 
 async function sb(path, { method = "GET", body, prefer, timeoutMs = 0 } = {}) { // B-2039: timeoutMs > 0 = give up after that long (reason "timed out")
   const t = await token();
-  if (!t) return { ok: false, json: null, reason: "signed out" };
+  if (!t) return { ok: false, json: null, reason: session ? "no connection" : "signed out" };
   const headers = { apikey: CFG.anonKey, Authorization: `Bearer ${t}`, "Content-Type": "application/json" };
   if (prefer) headers.Prefer = prefer;
   const ac = timeoutMs > 0 && typeof AbortController === "function" ? new AbortController() : null;
@@ -620,6 +636,19 @@ function readFresh(whole) { readState.any = readState.whole = ""; if (whole) rea
 const runSig = (p) => JSON.stringify([p && p.run ? p.run.status : null, (p && p.prompt) || null]);
 async function readComputerRow() {
   if (readState.device !== String(deviceId)) { readState.device = String(deviceId); readFresh(true); }
+  const RC = globalThis.ShopperRowChanges;
+  if (RC && lastPayload && RC.ready(readState.device)) { // B-3108: only the pieces that changed
+    const seq = ++readState.asked;
+    const got = await RC.read(sb, readState.device, readState.whole);
+    if (!got || readState.device !== String(deviceId) || seq < readState.shown) return null;
+    if (!got.whole) {
+      readState.shown = seq;
+      if (got.same) return { same: true, part: false };
+      readState.any = readState.whole = String(got.row.updated_at || "");
+      return { row: got.row, part: false, payload: got.payload };
+    }
+    readFresh(true);
+  }
   const part = currentTab === "buylist" && !!lastPayload && !!readState.wholeAt && Date.now() - readState.wholeAt < WHOLE_READ_MS;
   const since = part ? readState.any : readState.whole;
   const select = part ? BUYLIST_PARTS.map((k) => `${k}:payload->${k}`).join(",") : "payload";
@@ -632,7 +661,7 @@ async function readComputerRow() {
   const row = res.json[0];
   if (!row) return since ? { same: true, part } : null;
   readState.any = String(row.updated_at || "");
-  if (!part) { readState.whole = readState.any; return { row, part, payload: row.payload || null }; }
+  if (!part) { readState.whole = readState.any; if (RC) RC.hold(readState.device, row.payload || null); return { row, part, payload: row.payload || null }; }
   const payload = { ...lastPayload };
   for (const k of BUYLIST_PARTS) payload[k] = row[k] === undefined ? null : row[k];
   if (runSig(payload) !== runSig(lastPayload)) readFresh(true); // the run moved on or asks something: everything is read at the next look
