@@ -40,7 +40,7 @@
   var addForm = null; // { id, batchId, unsure } - the add id, made once per form and kept until "done"
   var prepOpen = {}; // "shelf:ASIN" / "back:BATCHID:ASIN" -> true: the Edit prep panels that are open (B-2852)
   var hold = null; // a note shown at the top after a press
-  var finished = false;
+  var finishSent = false; // B-3094: was a second "finished" and broke the green bar above
   var f = {}; // the persistent nodes
   var redrawLater = false;
 
@@ -855,7 +855,7 @@
   function flushRedraw() { if (redrawLater) setTimeout(function () { if (!editing()) { redrawLater = false; var p = root.lastPayload || (typeof lastPayload !== "undefined" ? lastPayload : null); if (p) { sig = ""; render(p); } } }, 50); }
   doc.addEventListener("focusout", flushRedraw);
   function shown() {
-    if (!finished) { finished = true; U.send("helperFinish", {}, null); } // a press that stopped half way is finished from its record
+    if (!finishSent) { finishSent = true; U.send("helperFinish", {}, null); } // a press that stopped half way is finished from its record
     var p = root.lastPayload || (typeof lastPayload !== "undefined" ? lastPayload : null);
     if (p) { sig = ""; render(p); }
   }
