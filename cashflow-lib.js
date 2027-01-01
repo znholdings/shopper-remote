@@ -1494,7 +1494,7 @@ function bpvWhat(b, st, save) {
   if (!st.choice) st.choice = { ...(b.track && b.track.plan ? b.track.plan.choice : same) };
   const s = st.choice, last = BPV_MONTHS[Number(c.months[c.months.length - 1].slice(5)) - 1];
   const head = bpvCard("What if?"), pre = bpvEl("div", "bpv-presets");
-  head.append(bpvP("Move anything. Nothing here changes your real goal."), pre);
+  head.append(bpvP("Move anything. Nothing here changes your real goal."), pre, bpvP(`The last three also move ${bigPresets(c)[1][1].units} units a week from Proven Prep to your helper by ${last} and drop $${bigPresets(c)[1][1].soft} a month of software.`, "bpv-note"));
   const answer = bpvEl("section", "bpv-hero bpv-answer"), chart = bpvCard("Card debt after cash, month by month"), sliders = bpvEl("section", "bpv-card bpv-sliders");
   const buys = b.what.bought || c.hist, most = Math.max(...buys), notes = [], was = c.debtDay ? `On ${Number(c.debtDay.slice(5, 7))}/${Number(c.debtDay.slice(8, 10))}` : "Today";
   const DEFS = [
