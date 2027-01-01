@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.354";
+const APP_BUILD = "v2.0.355";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -4767,8 +4767,9 @@ function glRow(r) {
   // label, e.g. "Pricing" / "Old run reviews", is the card's accessible name);
   // "expand" rows open in place, and a tap inside the opened part does not
   // fold them again.
-  const canGo = !notif || (!!r.go.label && glGoHas(r.go.target)); // B-1773: a notification with no phone page just opens its details
-  const label = r.go.target === "runreviews" ? "Open Old run reviews" : self.ShopperGlance.doNextVerb(r); // B-2279 (v2.0.196): the same words as the laptop; B-2283 L3 / Q16: the phone's own Old run reviews page
+  const gusto = notif && /^https:\/\/(?:[a-z0-9-]+\.)*gusto\.com\//i.test(notif.openUrl || "") ? notif.openUrl : ""; // B-3089: the payment's own page
+  const canGo = !notif || !!gusto || (!!r.go.label && glGoHas(r.go.target)); // B-1773: a notification with no phone page just opens its details
+  const label = gusto ? "Open Gusto" : r.go.target === "runreviews" ? "Open Old run reviews" : self.ShopperGlance.doNextVerb(r); // B-2279 (v2.0.196): the same words as the laptop; B-2283 L3 / Q16: the phone's own Old run reviews page
   const openState = () => {
     row.classList.toggle("gl-open", !body.hidden);
     for (const x of [row, more]) if (x && x.hasAttribute("aria-expanded")) x.setAttribute("aria-expanded", String(!body.hidden));
@@ -4800,6 +4801,7 @@ function glRow(r) {
   openState();
   const act = () => {
     if (!canGo) return flip();
+    if (gusto) { window.open(gusto, "_blank", "noopener"); return; }
     if (r.go.target !== "expand") return glGo(r.go.target);
     flip();
   };

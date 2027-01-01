@@ -34,6 +34,9 @@ self.addEventListener("notificationclick", (event) => {
   const note = { tag: String(n.tag || ""), title: String(n.title || ""), body: String(n.body || ""), at: Date.now() };
   n.close();
   // B-3026: a run waiting for an answer opens on the Buy Queue (?open=run)
+  // B-3089: a Prep Helper payment opens its own Gusto page (only here, inside the tap, may a phone open another site)
+  const gusto = note.tag === "helper-pay" && /https:\/\/(?:[a-z0-9-]+\.)*gusto\.com\/[^\s<>"'()]*/i.exec(note.body);
+  if (gusto) { event.waitUntil(self.clients.openWindow(gusto[0])); return; }
   const url = note.tag.startsWith("shopper-prompt") ? "index.html?open=run" : "index.html?open=note";
   event.waitUntil((async () => {
     try { const cache = await caches.open("shopper-note"); await cache.put("open-note.json", new Response(JSON.stringify(note))); } catch { /* still focus or open */ }

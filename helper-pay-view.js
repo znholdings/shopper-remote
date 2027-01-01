@@ -5,7 +5,7 @@
   "use strict";
   var ui = { busy: false, msg: "", over: null, drop: "", loaded: false };
   var OPEN = ["preparing", "waiting", "submitted", "unclear"];
-  var WORDS = { preparing: "being prepared", waiting: "waiting for you to submit it in Gusto", submitted: "submitted - Gusto has not finished it", unclear: "unclear - look in Gusto before anything else", paid: "paid", canceled: "not sent" };
+  var WORDS = { preparing: "being prepared", waiting: "waiting for you to submit it in Gusto", submitted: "submitted - Gusto has not finished it. Shopper marks it paid by itself", unclear: "unclear - look in Gusto before anything else", paid: "paid", canceled: "not sent" };
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   function money(c) { return "$" + (Math.abs(c || 0) / 100).toFixed(2); }
   function day(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); return m ? Number(m[2]) + "/" + Number(m[3]) : ""; }
@@ -56,6 +56,7 @@
     if (pay.contractorId) {
       open.forEach(function (r) {
         box.appendChild(text(money(r.cents) + " for " + r.units + " units (" + r.id + ") - " + WORDS[r.state] + "."));
+        if (r.submit) box.appendChild(text(r.submit + ". After that, press nothing: Shopper marks it paid by itself."));
         if (r.why) box.appendChild(text(r.why));
         var acts = pay.main && r.state !== "preparing" ? [
           r.askSubmitted ? button("It was submitted", function () { press("confirm", { runId: r.id }); }) : null,
@@ -63,7 +64,11 @@
         ] : [];
         box.appendChild(row.apply(null, [link(r.link)].concat(acts)));
       });
-      if (!open.length) box.appendChild(text(pay.cents > 0
+      var p = pay.plan; // B-3089: { prepare, pay, by } in words; an older main computer sends none
+      if (!open.length && p) box.appendChild(text(pay.cents > 0
+        ? money(pay.cents) + " for " + pay.units + " units is prepared " + p.prepare + " at 7 PM Central. Submit it in Gusto by " + p.by + " and it is paid " + p.pay + "."
+        : "Nothing to prepare. " + (pay.contractorName || "") + " is picked; the next look is " + p.prepare + " at 7 PM Central, for pay on " + p.pay + "."));
+      else if (!open.length) box.appendChild(text(pay.cents > 0
         ? money(pay.cents) + " for " + pay.units + " units is prepared " + DAYS[pay.day] + " 7 PM Central (" + day(pay.weekDate) + "), for you to submit in Gusto."
         : "Nothing to prepare. " + (pay.contractorName || "") + " is picked; the next look is " + DAYS[pay.day] + " 7 PM Central."));
       var c = pay.candidate;

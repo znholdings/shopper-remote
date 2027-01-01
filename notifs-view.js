@@ -181,7 +181,7 @@
     if (card.note) c.appendChild(el("span", "nf-note nf-note-" + card.state, card.note));
     var btns = el("div", "nf-btns");
     if (card.action && card.action.target) btns.appendChild(button(card.action.label, "primary-btn nf-go", function () { act(card, false); }));
-    if (card.action && card.action.url) btns.appendChild(button("Seller Central", "secondary-btn nf-sc", function () { act(card, true); }));
+    if (card.action && card.action.url) btns.appendChild(button(card.action.target ? "Seller Central" : card.action.label, "secondary-btn nf-sc", function () { act(card, true); }));
     if (card.state === "needs") btns.appendChild(button("Done", "secondary-btn nf-done", function () { mark([card.id], true); }));
     if (card.handled) btns.appendChild(button("Undo", "secondary-btn nf-undo", function () { mark([card.id], false); }));
     if (btns.childNodes.length) c.appendChild(btns);

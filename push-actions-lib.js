@@ -38,6 +38,12 @@ function sellerCentralLink(text) {
   }
 }
 
+// B-3089: the same for Gusto (https, gusto.com or a name under it, no login in front).
+function gustoLink(text) {
+  const m = /https:\/\/(?:[a-z0-9-]+\.)*gusto\.com\/[^\s<>"'()]*/i.exec(t(text));
+  return m ? m[0].replace(/[.,;:!?]+$/, "") : "";
+}
+
 const NONE = Object.freeze({ family: "other", key: "other", needs: false, label: "", target: "", asin: "", sku: "", url: "" });
 const act = (family, key, needs, label, target, extra) => Object.freeze({ family, key, needs: !!needs, label, target, asin: "", sku: "", url: "", ...(extra || {}) });
 
@@ -133,6 +139,9 @@ function pushActionFor(row) {
     const closedClean = / closed$/i.test(title) && /nothing waiting/i.test(body);
     return act("books", "books:" + m[1], !closedClean, "Open Books", "books", { month: m[1] });
   }
+
+  // B-3089: a Prep Helper payment waiting for him in Gusto - the button opens the page named in the push. The others (an answer, a sign-in) hold no link.
+  if (tag === "helper-pay" && gustoLink(body)) return act("helper-pay", "helper-pay", true, "Open Gusto", "", { url: gustoLink(body) });
 
   if (tag === "amazon-trial") return act("amazon-trial", "amazon-trial", true, "Open Buy Queue", "buyqueue");
   if (tag === "amazon-trial-off") return act("amazon-trial", "amazon-trial", false, "Open Buy Queue", "buyqueue");
@@ -284,7 +293,7 @@ function pushTableMissing(res) {
   if (/\b42P01\b/.test(text)) return true;
   return Number(res.status) === 404 && /\bPGRST205\b/.test(text);
 }
-__m["push-actions.js"] = { SC_ORIGIN, sellerCentralLink, pushActionFor, stillNeedsWhy, stillNeeds, needsCount, dayKey, dayLabel, timeLabel, buildNotifList, NOTIF_PAGES, NOTIF_TARGETS, NOTIF_HEALTH_URL, validIds, pushTableMissing };
+__m["push-actions.js"] = { SC_ORIGIN, sellerCentralLink, gustoLink, pushActionFor, stillNeedsWhy, stillNeeds, needsCount, dayKey, dayLabel, timeLabel, buildNotifList, NOTIF_PAGES, NOTIF_TARGETS, NOTIF_HEALTH_URL, validIds, pushTableMissing };
 })();
 root.ShopperPushActions = Object.freeze(Object.assign({}, ...Object.values(__m)));
 })(self);
