@@ -5,7 +5,8 @@
 :root[data-v2][data-theme="retro"] { --s-cf-strip: #1c0d2480; }
 
 :root[data-v2] #cashFlowPane:not([data-cfm-mode="fixed"]) #cfmFixedHost { display: none; }
-:root[data-v2] #cashFlowPane[data-cfm-mode="fixed"] :is(#cfmBody, #cfmRange, #cfmCustom, #cfmStatus, #cfmBanner, #cfmClaude, .cfm-head:has(> #cfmReload)):not(#no-id#no-id#no-id) { display: none !important; }
+:root[data-v2] #cashFlowPane:not([data-cfm-mode="big"]) #cfmBigHost { display: none; }
+:root[data-v2] #cashFlowPane:is([data-cfm-mode="fixed"], [data-cfm-mode="big"]) :is(#cfmBody, #cfmRange, #cfmCustom, #cfmStatus, #cfmBanner, #cfmClaude, .cfm-head:has(> #cfmReload)):not(#no-id#no-id#no-id) { display: none !important; }
 :root[data-v2] #cashFlowPane:is([data-cfm-mode="margin"], [data-cfm-mode="goal"]) :is(#cfmRange, #cfmCustom):not(#no-id#no-id#no-id) { display: none !important; } /* Retro's strip rule pins display: the range belongs to Cash only */
 :root[data-v2] body #cashFlowPane .s55-closed > .s55-head .cfm-tabs:not(#no-id#no-id#no-id) { display: none !important; } /* a closed card is its title only */
 

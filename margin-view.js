@@ -10,7 +10,7 @@
   const VIEW_KEY = "shopperMarginPhoneView";
   const view = { mode: "cash" };
   try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || "{}")); } catch (e) { /* defaults */ }
-  if (view.mode === "fixed" && !self.ShopperMarginV2) view.mode = "cash"; // B-2962: the Fixed costs & worth view is V2 only
+  if ((view.mode === "fixed" || view.mode === "big") && !self.ShopperMarginV2) view.mode = "cash"; // B-2962: the Fixed costs & worth view is V2 only
   let block = null;
   let sbStyle = null; // B-2878 part A: the proof table's block (cashFlow.sbStyle - the laptop words it, lib/sb-style-view.js)
   let drawn = "";
@@ -262,7 +262,7 @@
   function shown() { draw(true); }
   function wire() {
     for (const b of document.querySelectorAll("#cfmMode button")) b.addEventListener("click", () => {
-      view.mode = b.dataset.mode === "margin" || b.dataset.mode === "goal" || b.dataset.mode === "fixed" ? b.dataset.mode : "cash"; // B-2560: + the Goal view (remote/goal-view.js)
+      view.mode = b.dataset.mode === "margin" || b.dataset.mode === "goal" || b.dataset.mode === "fixed" || b.dataset.mode === "big" ? b.dataset.mode : "cash"; // B-2560: + the Goal view (remote/goal-view.js)
       try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* fine */ }
       draw(true);
     });

@@ -64,7 +64,7 @@
   const MG_NOTE = "Next month starts from this goal plus your growth %.";
   const usd = (n) => "$" + Math.round(Number(n)).toLocaleString("en-US");
   const thisMonth = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 7);
-  const mg = { node: null, input: null, save: null, said: null, label: null, typed: false, busy: false, saved: null };
+  const mg = { node: null, use: null, input: null, save: null, said: null, label: null, typed: false, busy: false, saved: null };
   function mgCurrent(month) { // dollars, or null when this month's goal is not known here
     const g = block && block.monthGoal;
     const pub = g && g.month === month ? Math.round(g.cents / 100) : null;
@@ -77,6 +77,9 @@
     if (!mg.typed) mg.input.value = cur == null ? "" : usd(cur);
     mg.input.disabled = mg.save.disabled = mg.busy;
     mg.save.textContent = mg.busy ? "Saving..." : "Save";
+    const hold = block && block.holdCents ? Math.round(block.holdCents / 100) : null; // B-3132: the advice's own amount
+    mg.use.hidden = hold == null || hold === cur || mg.busy;
+    if (hold != null) { mg.use.textContent = `Use ${usd(hold)}`; mg.use.dataset.dollars = String(hold); }
   }
   async function mgSave() {
     if (mg.busy) return;
@@ -110,7 +113,9 @@
       mg.input.addEventListener("keydown", (e) => { if (e.key === "Enter") mgSave(); });
       mg.save = el("button", "primary-btn gvm-month-save", "Save"); mg.save.type = "button";
       mg.save.addEventListener("click", mgSave);
-      const row = el("div", "gvm-month-row"); row.append(mg.input, mg.save);
+      mg.use = el("button", "secondary-btn gvm-month-save", ""); mg.use.type = "button"; mg.use.setAttribute("data-v2-figure", "");
+      mg.use.addEventListener("click", () => { mg.input.value = usd(mg.use.dataset.dollars); mg.typed = true; mgSave(); });
+      const row = el("div", "gvm-month-row"); row.append(mg.input, mg.save, mg.use);
       mg.said = note(MG_NOTE); mg.said.setAttribute("role", "status");
       mg.node.append(mg.label, row, mg.said);
     }
@@ -239,7 +244,7 @@
   function draw(force) {
     const host = $("cfmGoalHost");
     if (!host) return;
-    const key = JSON.stringify([block ? block.at : 0, block ? block.currentDailyCents : 0, block ? block.monthGoal : 0, mode(), visible()]);
+    const key = JSON.stringify([block ? block.at : 0, block ? block.holdCents : 0, block ? block.currentDailyCents : 0, block ? block.monthGoal : 0, mode(), visible()]);
     if (!force && key === drawn) return;
     drawn = key;
     const typing = mg.input && document.activeElement === mg.input;

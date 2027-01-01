@@ -696,7 +696,19 @@ const signed0 = (c) => (c < 0 ? "-" : "+") + money0(Math.abs(c) / 100);
 // g = lib/sustain-glance.js sustainGlance(). The Apply button only shows when there is a real difference in whole dollars.
 // v2.0.139 (G2): the card's one verdict (pill / tone / headline), the gap, the actual pace, the 7-day and 5-day goal rows, the
 // business worth with its days posted, and the "as of" dates - all of it reaches the phone through this tile.
+// B-3132: the advice as a month's amount - the same words the Cash Flow page leads with.
+function adviceTile(g) {
+  const lines = [g.headline, ...(g.adviceLines || [])].filter(Boolean);
+  for (const o of g.others || []) if (o && o.cents != null && o.id !== "own" && o.id !== "bought") lines.push(`${o.label}: ${money0(num(o.cents) / 100)}${o.monthly ? "/month" : ""}${o.note ? " \u00b7 " + o.note : ""}`);
+  if (g.worthNowCents != null) lines.push(`What you own after debts: ${money0(g.worthNowCents / 100)}${g.worthSinceAsOf && g.worthDeltaCents != null ? `, ${g.worthDeltaCents >= 0 ? "up" : "down"} ${money0(Math.abs(g.worthDeltaCents) / 100)} since ${mdShort(g.worthSinceAsOf)}` : ""}`);
+  if (g.walkMin && g.walkMin.cents != null) lines.push(`Lowest Chase ${money0(num(g.walkMin.cents) / 100)} on ${mdShort(g.walkMin.day)}`);
+  const asOf = g.asOf ? [["Books", g.asOf.books], ["Plaid", g.asOf.plaid], ["Sellerboard", g.asOf.sellerboard]].filter((x) => x[1]).map((x) => `${x[0]} ${mdShort(x[1])}`) : [];
+  if (asOf.length) lines.push("Figures as of " + asOf.join(" \u00b7 "));
+  return { id: "sustain", label: `Spend goal \u00b7 ${g.leadLabel}`, value: `${money0(num(g.leadCents) / 100)}/month`, sub: [g.pill, g.monthlyGoal && g.monthlyGoal.monthlyCents != null ? `goal ${money0(num(g.monthlyGoal.monthlyCents) / 100)}` : ""].filter(Boolean).join(" \u00b7 "), tone: SUSTAIN_TONE[g.tone] || "flat", target: "cashflow", status: g.status, missing: Array.isArray(g.missing) ? g.missing.filter(Boolean) : [], lines: lines.map((x) => String(x).slice(0, 220)) };
+}
+
 function sustainTile(g) {
+  if (g.monthly && g.leadCents != null) return adviceTile(g);
   const sug = centsDollars(g.suggestedDailyCents, true); // Apply rounds DOWN (lib/sustainable-spend.js goalDollarsFor)
   const cur = centsDollars(g.currentDailyCents);
   const ready = g.status !== "not-ready" && sug != null;
@@ -714,7 +726,7 @@ function sustainTile(g) {
   const lines = [];
   if (g.headline) lines.push(g.headline);
   else if (g.reason) lines.push(g.reason);
-  if (g.backtest && g.backtest.breakEvenDailyCents != null) lines.push(`${SHORT_MONTHS[Number(String(g.backtest.month).slice(5, 7)) - 1] || "Last month"} break-even ${money0(num(g.backtest.breakEvenDailyCents) / 100)}/day${g.backtest.flagged ? " - the suggestion is above it" : ""}`);
+  if (g.backtest && g.backtest.breakEvenDailyCents != null) lines.push(`${SHORT_MONTHS[Number(String(g.backtest.month).slice(5, 7)) - 1] || "Last month"} ${g.backtest.label || "break-even"} ${money0(num(g.backtest.breakEvenDailyCents) / 100)}/day${g.backtest.flagged ? " - the suggestion is above it" : ""}`);
   // B-1827: the business worth, with how many days of the month are in it
   if (g.worthNowCents != null) {
     const n = g.worthDaysIn != null ? num(g.worthDaysIn) : null;

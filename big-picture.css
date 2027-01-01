@@ -1,0 +1,76 @@
+/* lib/big-picture.css - B-3133 to B-3136: Big picture, What if and Plans on Cash Flow. remote/big-picture.css is a byte copy for the phone. V2 tokens only. */
+:root[data-v2] .bpv { display: flex; flex-direction: column; gap: 14px; min-width: 0; color: var(--s-v2-ink); font-family: var(--s-font); font-variant-numeric: tabular-nums; }
+:root[data-v2] .bpv :is(h1, h2, p, ol, ul) { margin: 0; }
+:root[data-v2] .bpv-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; max-width: 460px; width: 100%; box-sizing: border-box; padding: 4px; border-radius: 10px; background: var(--s-v2-track); }
+:root[data-v2] .bpv-nav[hidden] { display: none; }
+:root[data-v2] .bpv button.bpv-tab { min-height: 40px; margin: 0; padding: 4px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--s-v2-ink); font: 600 15px/20px var(--s-font); cursor: pointer; }
+:root[data-v2] .bpv button.bpv-tab[aria-pressed="true"] { background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); }
+:root[data-v2] .bpv-body { columns: 2 420px; column-gap: 14px; min-width: 0; }
+:root[data-v2] .bpv-body > * { break-inside: avoid; margin: 0 0 14px; }
+:root[data-v2] .bpv-card, :root[data-v2] .bpv-hero { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; min-width: 0; padding: 18px 20px; border-radius: var(--s-v2-radius); }
+:root[data-v2] .bpv-card { border: var(--s-v2-edge) solid var(--s-v2-rule); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); }
+:root[data-v2] .bpv-hero { background: var(--s-v2-outlook); color: var(--s-v2-hero-ink); }
+:root[data-v2] .bpv-body > .bpv-hero:first-child { column-span: all; }
+:root[data-v2] .bpv .bpv-h { font: 700 18px/24px var(--s-font); color: inherit; }
+:root[data-v2] .bpv .bpv-title { font: 700 27px/33px var(--s-font); color: inherit; }
+:root[data-v2] .bpv :is(.bpv-p, .bpv-list li) { font-size: 15px; line-height: 21px; color: inherit; }
+:root[data-v2] .bpv .bpv-hero-p { font-size: 15px; line-height: 21px; color: inherit; }
+:root[data-v2] .bpv .is-strong { font-weight: 600; }
+:root[data-v2] .bpv .bpv-note { font-size: 13px; line-height: 18px; color: var(--s-v2-muted); }
+:root[data-v2] .bpv .bpv-kicker { font-size: 14px; line-height: 19px; color: inherit; opacity: .88; }
+:root[data-v2] .bpv .bpv-figure { font: 700 24px/31px var(--s-font); color: inherit; }
+:root[data-v2] .bpv-answer { gap: 14px; }
+:root[data-v2] .bpv-pill { align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: var(--s-v2-track); color: var(--s-v2-ink); font: 600 13px/18px var(--s-font); }
+:root[data-v2] .bpv-pill.is-good { background: var(--s-green-bg); color: var(--s-green-ink); }
+:root[data-v2] .bpv-pill.is-warn { background: var(--s-yellow-bg); color: var(--s-yellow-ink); }
+:root[data-v2] .bpv-pill.is-bad { background: var(--s-red-bg); color: var(--s-red-ink); }
+:root[data-v2] .bpv svg { display: block; width: 100%; }
+:root[data-v2] .bpv-bars.is-sales { height: 84px; color: var(--s-v2-margin); }
+:root[data-v2] .bpv-bars.is-profit { height: 60px; color: var(--s-v2-roi); }
+:root[data-v2] .bpv-bars rect { fill: color-mix(in srgb, currentColor 34%, var(--s-v2-panel)); }
+:root[data-v2] .bpv-bars rect.is-on { fill: currentColor; }
+:root[data-v2] .bpv-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 16px; color: var(--s-v2-muted); }
+:root[data-v2] .bpv-need { display: flex; flex-direction: column; gap: 5px; }
+:root[data-v2] .bpv-need-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; line-height: 19px; }
+:root[data-v2] .bpv-need-head b { white-space: nowrap; }
+:root[data-v2] .bpv-need-bar { position: relative; height: 10px; border-radius: 5px; background: var(--s-v2-track); }
+:root[data-v2] .bpv-need-bar i { position: absolute; top: 0; height: 10px; }
+:root[data-v2] .bpv-need-lo { left: 0; border-radius: 5px 0 0 5px; background: color-mix(in srgb, var(--s-v2-margin) 42%, var(--s-v2-track)); }
+:root[data-v2] .bpv-need-hi { min-width: 2px; background: var(--s-v2-margin); }
+:root[data-v2] .bpv-need-bar i.bpv-need-you { top: -3px; width: 3px; height: 16px; margin-left: -1px; background: var(--s-v2-ink); }
+:root[data-v2] .bpv-steps { display: flex; flex-direction: column; gap: 14px; padding: 0; list-style: none; }
+:root[data-v2] .bpv-steps li { display: flex; gap: 12px; }
+:root[data-v2] .bpv-steps li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:root[data-v2] .bpv-steps b { font-size: 15px; line-height: 28px; }
+:root[data-v2] .bpv-num { flex: none; width: 28px; height: 28px; border-radius: 14px; background: var(--s-v2-action-bg); color: var(--s-v2-action); font: 700 15px/28px var(--s-font); text-align: center; }
+:root[data-v2] .bpv-list { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; list-style: disc; }
+:root[data-v2] .bpv-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+:root[data-v2] .bpv button.bpv-btn { min-height: 44px; margin: 0; padding: 8px 14px; border: 1px solid var(--s-v2-faint); border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-panel); color: var(--s-v2-ink); font: 600 14px/18px var(--s-font); cursor: pointer; }
+:root[data-v2] .bpv button.bpv-btn:is(.is-main, [aria-pressed="true"]) { border-color: var(--s-v2-action); background: var(--s-v2-action); color: var(--s-v2-on-action); }
+:root[data-v2] .bpv button.bpv-btn.is-quiet { align-self: flex-start; border-color: transparent; margin-left: -14px; background: transparent; color: var(--s-v2-action); }
+:root[data-v2] .bpv button:disabled { opacity: .6; cursor: default; }
+:root[data-v2] .bpv :is(button, input, select):focus-visible { outline: 2px solid var(--s-v2-action); outline-offset: 2px; }
+:root[data-v2] .bpv-sliders { gap: 18px; }
+:root[data-v2] .bpv-slider { display: flex; flex-direction: column; gap: 2px; }
+:root[data-v2] .bpv :is(.bpv-slider, .bpv-form) label { color: var(--s-v2-ink); letter-spacing: 0; text-transform: none; }
+:root[data-v2] .bpv .bpv-slider label { font: 400 15px/21px var(--s-font); }
+:root[data-v2] .bpv-slider .bpv-need-head { font-size: 15px; line-height: 21px; }
+:root[data-v2] .bpv input[type="range"] { width: 100%; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; accent-color: var(--s-v2-action); }
+:root[data-v2] .bpv-save { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+:root[data-v2] .bpv .bpv-chart { max-width: 460px; }
+:root[data-v2] .bpv-band { fill: color-mix(in srgb, var(--s-v2-margin) 34%, var(--s-v2-panel)); }
+:root[data-v2] .bpv-mid { fill: none; stroke: var(--s-v2-margin); stroke-width: 2.5; }
+:root[data-v2] .bpv-zero { stroke: var(--s-v2-ink); stroke-width: 1; }
+:root[data-v2] .bpv-today { stroke: var(--s-v2-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+:root[data-v2] .bpv-axis { font: 400 12px/1 var(--s-font); fill: var(--s-v2-muted); }
+:root[data-v2] .bpv-plan-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+:root[data-v2] .bpv-plan-head .bpv-pill { flex: none; align-self: auto; }
+:root[data-v2] .bpv-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+:root[data-v2] .bpv-form { display: flex; flex-direction: column; gap: 6px; }
+:root[data-v2] .bpv-form label { margin-top: 4px; font: 600 13px/18px var(--s-font); }
+:root[data-v2] .bpv .bpv-input { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 8px 10px; border: 1px solid var(--s-v2-faint); border-radius: var(--s-v2-ctl-radius); background: var(--s-v2-panel); color: var(--s-v2-ink); font: 400 16px/22px var(--s-font); }
+:root[data-v2] .bpv-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+:root[data-v2] .bpv-scroll { overflow-x: auto; }
+:root[data-v2] .bpv-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; }
+:root[data-v2] .bpv-table :is(th, td) { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--s-v2-rule); text-align: left; white-space: nowrap; }
+@media (max-width: 720px) { :root[data-v2] .bpv { gap: 12px; } :root[data-v2] .bpv-body > * { margin-bottom: 12px; } :root[data-v2] .bpv-card, :root[data-v2] .bpv-hero { padding: 16px; } }

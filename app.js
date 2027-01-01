@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.371";
+const APP_BUILD = "v2.0.372";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -736,6 +736,7 @@ function startPolling() {
 // the progress pill. Kept here rather than imported because this page is
 // a plain script - the laptop's REMOTE_COMMANDS carries the same labels.
 const REMOTE_LABELS = {
+  cashPlanSet: "Save a Cash Flow plan", // B-3135
   monthlyGoalSet: "Save the month's goal", // B-3128
   start: "Start Buy Queue", preview: "Refresh preview", pause: "Pause", resume: "Resume",
   abort: "Abort queue", finishNow: "Finish queue now", retryFailed: "Retry failed buy",
@@ -1073,6 +1074,7 @@ function renderPayload() {
   if (self.ShopperMarginView) self.ShopperMarginView.render(p.cashFlow); // B-2397 (v2.0.210)
   if (self.ShopperGoalView) self.ShopperGoalView.render(p); // B-2560 (v2.0.232)
   if (self.ShopperFixedView) self.ShopperFixedView.render(p); // B-2962 (V2)
+  if (self.ShopperBigView) self.ShopperBigView.render(p); // B-3133
   // B-1058 / B-1059 (v2.0.53): Claude's box on the FBA and Cash tabs (remote/claude-screens.js).
   if (self.ShopperClaudeScreens) self.ShopperClaudeScreens.render(p, { offline: !!laptopStaleness(lastUpdatedAt, Date.now()) || !!(p.liveness && p.liveness.status === "offline"), offlineText: offlineWords("Claude can't be asked now.") });
   // B-1023 (v2.0.49): the Catalog tab.
