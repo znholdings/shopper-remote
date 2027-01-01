@@ -96,7 +96,6 @@ input.pg-input.hpk-qty { flex: none; width: 96px; max-width: 96px; text-align: r
 .bsk-row .bsk-sel { width: auto; }
 .bsk-name { min-width: 0; overflow-wrap: anywhere; }
 .bsk-hint { color: var(--s-text-muted); min-width: 0; overflow-wrap: anywhere; }
-.bsk-warn { font-weight: 700; }
 .bsk-err { color: var(--s-red-ink); }
 .bsk-tick { display: inline-flex; align-items: center; gap: 5px; }
 .bsk-ship { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

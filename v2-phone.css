@@ -132,13 +132,11 @@
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab,
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
-:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab-icon,
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab:active,
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active,
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
-:root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
 :root[data-v2]:is([data-theme="dark"], [data-theme="retro"]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }
@@ -158,13 +156,11 @@
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab,
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
-  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab-icon,
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab:active,
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active,
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
-  :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
   :root[data-v2]:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }

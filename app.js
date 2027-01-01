@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.358";
+const APP_BUILD = "v2.0.359";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -3337,14 +3337,6 @@ function invTitleParts(tag, cls, r) {
   return { thumb: self.ShopperRowThumbs ? self.ShopperRowThumbs.node(r.th, r.asin) : null, title };
 }
 
-// B-2679: the "Amazon 3 x 4.6 oz" chip on its own line under an Arrivals / What showed up row (the photo is 44 px + the row's gap).
-function invSizeLine(r) {
-  const chip = self.ShopperPackOfEdit ? self.ShopperPackOfEdit.sizeChip(r, { label: true }) : null;
-  if (!chip) return null;
-  const line = invNode("div", "inv-size-line");
-  line.appendChild(chip);
-  return line;
-}
 
 // B-645 (v4.84): partial units as a fraction ("1,060 1/3"). A copy of
 // lib/unit-fraction.js formatUnitsFraction (this page is a classic script);

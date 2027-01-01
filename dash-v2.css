@@ -4,8 +4,7 @@
 
 /* ---- the page: gap between blocks, Do next as a panel ---- */
 :root[data-v2] body #dashboardPane { display: flex; flex-direction: column; gap: 0; }
-:root[data-v2] body #dashboardPane > .section.dash-do,
-:root[data-v2] body #dashboardPane > .section.dash-perf-panel { margin: 0 0 12px; }
+:root[data-v2] body #dashboardPane > .section.dash-do { margin: 0 0 12px; }
 :root[data-v2] body #dashboardPane > .section.dash-do {
   box-sizing: border-box; padding: 12px 14px 8px; border: var(--s-v2-edge) solid var(--s-v2-rule); border-radius: var(--s-v2-radius);
   background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow);

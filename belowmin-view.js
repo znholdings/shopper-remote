@@ -42,9 +42,6 @@
   const rowFor = (r) => ({ cost: r.calc && r.calc.cost, additionalCost: r.calc && r.calc.additionalCost, fees: (r.calc && r.calc.fees) || {} });
   const bad = (v) => v != null && Number(v) < 0;
 
-  function pickedCount() {
-    return Object.values(choices).filter((c) => c && c.action).length;
-  }
   // B-1202 (v2.0.68): a Custom min under cost / at a loss is HELD (choice.held
   // = the refusal words, set by its card) until the card's "Send below cost"
   // is ticked - the laptop refuses it otherwise (lib/min-loss-check.js, the

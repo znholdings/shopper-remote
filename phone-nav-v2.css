@@ -26,13 +26,11 @@
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab,
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
-:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab-icon,
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab:active,
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active,
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
-:root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
 :root[data-theme="light"] .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }
@@ -70,13 +68,11 @@
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab,
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head { color: var(--s-v2nav-text); border-radius: var(--s-v2nav-radius); }
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.pn-sub { color: var(--s-v2nav-child); }
-  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab-icon,
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-gicon { color: var(--s-v2nav-icon); }
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab:active,
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-group-head:active { background: var(--s-v2nav-hover); }
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active,
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active:active { background: var(--s-v2nav-active); color: var(--s-v2nav-text-on); }
-  :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .tab-icon,
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-gicon { color: var(--s-v2nav-text-on); }
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-group .pn-badge { background: var(--s-v2nav-badge); color: var(--s-v2nav-text-on); }
   :root:not([data-theme]) .pn-drawer.pn-drawer .pn-list .tab.active .pn-badge { background: var(--s-v2nav-badge-on); }

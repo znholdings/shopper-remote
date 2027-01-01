@@ -22,7 +22,6 @@
   // follows the laptop's list - the Full stack); a test holds the two equal.
   const PHONE_SERIES_VERSION = 6;
   const SPARK_W = 300, SPARK_H = 56;
-  const NS = "http://www.w3.org/2000/svg";
 
   let data = null;          // the projection (payload.fba)
   let points = [];          // decoded + merged

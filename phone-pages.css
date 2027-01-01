@@ -13,9 +13,9 @@
 .pg-card { padding: 10px; margin: 8px 0; border: 1px solid var(--s-line-soft); border-radius: var(--s-r-sm); overflow-wrap: anywhere; }
 .pg-kv { padding: 2px 0; }
 .pg-log { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
-.pg-bl-row, .pg-loan { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pg-bl-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .pg-bl-main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.pg-bl-row button, .pg-loan button { flex: none; min-height: 44px; }
+.pg-bl-row button { flex: none; min-height: 44px; }
 .pg-rule { overflow-wrap: anywhere; }
 .pg-sev-high, .pg-sev-critical { border-color: var(--s-danger, var(--s-line)); }
 /* The action views (builders D / E) draw buttons with long, changing words ("Restore from <date> (<n>)"): let them wrap, never push the page sideways. */

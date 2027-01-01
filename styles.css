@@ -562,25 +562,16 @@ button { font: inherit; cursor: pointer; }
 /* ------------------------------------------------------ v4.56 */
 /* B-494: Shoppy in the top bar. */
 .brand { display: inline-flex; align-items: center; gap: 7px; }
-.brand-logo { width: 26px; height: 26px; object-fit: contain; }
 
 /* B-490: the Dashboard tab. */
 .dash-sec h3 { font-size: 14px; margin: 4px 0 8px; }
-.dash-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
 .dash-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .dash-card.owed { border-color: var(--warn); }
-.dash-card.caught-up { border-color: color-mix(in srgb, var(--s-green) 55%, transparent); }
 .dash-head { font-size: 16px; font-weight: 800; }
-.dash-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .dash-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
 .dash-tile.wide { grid-column: 1 / -1; }
 .dash-tile b { display: block; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .dash-tile .dash-money { display: block; font-size: 12px; color: var(--muted); }
-.dash-flow .dash-house { border-top: 3px solid var(--s-green); }
-.dash-flow .dash-prep { border-top: 3px solid var(--s-violet); }
-.dash-flow .dash-transit { border-top: 3px solid var(--s-cyan); }
-.dash-banner { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--s-blue) 12%, transparent); color: var(--text); }
-.dash-banner-warn { background: color-mix(in srgb, var(--s-yellow) 16%, transparent); color: var(--warn); }
 .dash-notif { border-left: 3px solid var(--line); }
 .dash-notif.sev-critical { border-left-color: var(--bad); }
 .dash-notif.sev-high { border-left-color: var(--warn); }
@@ -680,14 +671,6 @@ button { font: inherit; cursor: pointer; }
 .fba-paper .ai-table th, .fba-paper .ai-table td { padding: 5px 8px; border-bottom: 1px solid var(--s-n1); text-align: left; }
 .fba-paper .ai-table .ai-num { text-align: right; font-variant-numeric: tabular-nums; }
 .fba-paper .fba-foot { margin-top: 10px; }
-/* B-511: the Dashboard card (dark, like the other Dashboard tiles). */
-.dash-fba-sec { cursor: pointer; }
-.dash-fba .fba-available { border-top: 3px solid var(--s-blue); }
-.dash-fba .fba-inboundAll { border-top: 3px solid var(--s-orange); }
-.dash-fba .fba-reservedTotal { border-top: 3px solid var(--s-n2); }
-.dash-fba .fba-unfulfillable { border-top: 3px solid var(--s-red); }
-/* B-547 (v4.68): Shopper's Ordered tile - full width, apart from Amazon's four. */
-.dash-fba .fba-ordered { border-top: 3px dotted var(--s-orange); grid-column: 1 / -1; }
 /* B-603 (v4.78): FBA tab, phone pass. */
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 50; pointer-events: none; }
 html { scroll-padding-top: env(safe-area-inset-top, 0px); }
@@ -726,16 +709,10 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 .fba-paper .fba-table-wrap .ai-table th { position: sticky; top: 0; background: var(--s-n0); }
 .fba-paper .fba-table-wrap .ai-table td:first-child, .fba-paper .fba-table-wrap .ai-table th:first-child { position: sticky; left: 0; background: var(--s-n0); }
 .fba-paper #fbaTrend .ai-legend { gap: 3px 10px; font-size: 11px; }
-.fba-spark { margin-top: 8px; }
-.fba-spark-svg { width: 100%; height: 56px; display: block; }
-.fba-spark-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.fba-spark-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 4px; }
-.fba-spark-key { display: inline-flex; align-items: center; gap: 5px; }
 
 /* B-662 / B-663 (v4.85): tappable Bank tile and arrivals line; the Bank view. */
 .dash-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dash-tile.dash-tap .dash-money { color: var(--accent); }
-.dash-banner.dash-tap::after { content: " \203A"; }
 .linkish { background: none; border: 0; color: var(--accent); padding: 6px 0; font-weight: 700; }
 /* B-2717: the Bank list is four columns - Date | Item | Change | Balance - under a heading row (the laptop's Bank tab has the same). */
 .bank-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 68px 76px; gap: 6px; align-items: start; }
@@ -784,7 +761,6 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 .need-qty { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
 .need-qty .need-qty-input { width: 84px; appearance: textfield; -moz-appearance: textfield; }
 .need-qty .need-qty-input::-webkit-inner-spin-button, .need-qty .need-qty-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.need-split-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 /* B-1251 (v2.0.73): a stayed-behind card answers per product. */
 .need-stayed-row { display: flex; flex-direction: column; gap: 4px; padding: 6px 0 2px; border-top: 1px solid var(--s-line-soft); }
 .parity-edit, .parity-ding { flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -802,7 +778,6 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 .bx-box-title { font-weight: 700; font-size: 14px; margin-bottom: 3px; overflow-wrap: anywhere; }
 .bx-questions select, .bx-questions input { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--s-n0); color: var(--text); font-size: 16px; }
 .bx-questions h4 { margin: 10px 0 4px; }
-.bx-replace { display: block; margin: 8px 0; font-size: 14px; }
 .bx-upload { width: 100%; margin-top: 6px; }
 /* B-711 (v4.95): the saved box list line and each card's Remove button. */
 .bx-saved { font-weight: 700; margin: 6px 0; color: var(--text); }
@@ -841,7 +816,6 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 body { background: var(--s-bg); color: var(--s-text); font-family: var(--s-font); }
 #app { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
-.brand-word { background: var(--s-brand); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
 .theme-btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px !important; }
 .primary-btn { border-radius: 10px; }
 
@@ -1172,7 +1146,6 @@ html, body { overscroll-behavior: none; }
 .gl-rank { flex: 0 0 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--s-accent-bg); color: var(--s-accent); font-size: 12px; font-weight: 800; }
 .gl-main { flex: 1 1 auto; min-width: 0; }
 .gl-title { display: block; font-size: 15px; overflow-wrap: anywhere; }
-.gl-go { width: 100%; }
 .gl-expand { display: grid; gap: 6px; }
 /* B-1287 (v2.0.75): Mark done / Dismiss / Undo under a Do next notification. */
 .gl-notif-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }

@@ -51,10 +51,6 @@
 :root[data-v2][data-theme="retro"] .s-v2-ring .steps { display: inline; stroke: var(--s-v2-panel); stroke-width: 10; stroke-dasharray: 1 4; pointer-events: none; }
 @media (max-width: 720px) { :root[data-v2] .s-v2-ring { width: 90px; } }
 
-/* ---- sparkline: <svg class="s-v2-spark"><polyline points="..."/></svg>; no scan lines behind data ---- */
-:root[data-v2] .s-v2-spark { display: block; width: 100%; height: 40px; overflow: visible; color: var(--s-v2-action); background: none; }
-:root[data-v2] .s-v2-spark polyline { stroke: currentColor; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
-
 /* ---- gradient hero faces (white text on the face; the page keeps the number / label markup) ---- */
 :root[data-v2] .s-v2-hero { --s-v2-hero-ink: #ffffff; box-sizing: border-box; color: var(--s-v2-hero-ink); border-radius: var(--s-v2-radius, 15px); background: var(--s-v2-profit); }
 :root[data-v2] .s-v2-hero[data-face="profit"] { background: var(--s-v2-profit); }

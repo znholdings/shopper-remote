@@ -49,7 +49,7 @@
 /* 8. Retro quiet links / buttons: readable contrast */
 :root[data-theme="retro"] body :is(.s-btn-quiet, .link-btn, .cfm-tab[aria-pressed="false"]) { color: var(--s-n7); }
 
-#cashPane .cfm-stat-spark, .cfm-stat .cfm-stat-spark { margin: 2px 0; max-width: 100%; overflow: hidden; } /* B-2717 */
+.cfm-stat .cfm-stat-spark { margin: 2px 0; max-width: 100%; overflow: hidden; } /* B-2717 */
 [hidden] { display: none !important; }
 
 /* 9. B-2986: an iPhone zooms the whole page (and leaves it zoomed) when a box with text under 16 px gets the cursor, so every box that takes text is 16 px in every

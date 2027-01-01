@@ -34,7 +34,6 @@
 .hlp-q-text { padding: 0 4px; font-weight: 700; max-width: 100%; }
 .hlp-q-opt { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 700; }
 .hlp-q-opt input { width: 20px; height: 20px; accent-color: var(--s-accent); }
-.hlp-warn { border-radius: var(--s-r-sm); padding: 6px 8px; background: var(--s-yellow-bg); border: 1px solid var(--s-yellow-soft); color: var(--s-yellow-ink); font-size: 13px; }
 .hlp-back-sum { font-weight: 700; }
 input.pg-input.hlp-qty { flex: none; width: 84px; max-width: 84px; text-align: right; }
 .hlp-rows { display: flex; flex-direction: column; min-width: 0; }

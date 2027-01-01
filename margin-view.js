@@ -46,7 +46,6 @@
     rows.forEach((r) => { const tr = tb.insertRow(); r.forEach((v, i) => { const td = tr.insertCell(); if (i) td.className = "num"; td.textContent = v; }); });
     return t;
   }
-  const fp = (v) => (v == null ? "-" : Number(v).toFixed(1) + "%");
   const fmoney = (v) => (v == null ? "-" : (v < 0 ? "-" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
   function legendOf(items) {
     const lg = el("div", "s-legend");

@@ -66,7 +66,6 @@
 }
 :root[data-theme="retro"] body { background: var(--s-bg); }
 :root[data-theme="retro"] .topbar { border-bottom: 3px solid var(--s-n7); padding-bottom: var(--rt-2); }
-:root[data-theme="retro"] .brand-word { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--s-accent); -webkit-text-fill-color: currentColor; font-family: var(--s-pixel) !important; font-weight: 400; font-size: var(--rt-h3); }
 :root[data-theme="retro"] #deviceName { font-family: var(--s-pixel) !important; font-size: var(--rt-cap); text-transform: uppercase; }
 :root[data-theme="retro"] .live-banner { border: var(--rt-line); box-shadow: var(--rt-raise); font-family: var(--s-pixel) !important; font-size: var(--rt-label); text-transform: uppercase; padding: var(--rt-3); }
 

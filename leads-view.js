@@ -58,7 +58,6 @@
   var FR = root.ShopperLeadFirstRead || null; // B-3055
   function blank(r, words) { return FR ? FR.blankWords(r, words, arch()) : words; }
   function money(v) { return v == null ? "-" : "$" + Number(v).toFixed(2); }
-  function pct(v) { return v == null ? "-" : v + "%"; }
   function nz(v) { return v == null ? "-" : String(v); }
   function link(text, href) { var a = U.el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
 

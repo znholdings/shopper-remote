@@ -6,8 +6,6 @@
   // ---- shared tiny kit (same text in every *-actions-view.js; see test v20135-phone-buy-actions) ----
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
   const say = (t, bad) => { try { if (typeof toast === "function") toast(t, !!bad); } catch (e) { /* no toast */ } };
-  const pl = () => { try { return typeof lastPayload !== "undefined" ? lastPayload : null; } catch (e) { return null; } };
-  const pg = () => { const p = pl(); return p && p.pages && typeof p.pages === "object" ? p.pages : {}; };
   const labels = (o) => { try { if (typeof REMOTE_LABELS !== "undefined") Object.assign(REMOTE_LABELS, o); } catch (e) { /* labels are cosmetic */ } };
   // One command; waits for the laptop's answer; a refusal or {ok:false} toasts its reason. -> { ok, result } | null
   async function act(name, body, o) {
@@ -37,7 +35,6 @@
     }
   }
   const btnOf = (text, cls, fn) => { const b = el("button", cls || "mini-btn", text); b.type = "button"; b.addEventListener("click", () => fn(b)); return b; };
-  const typing = (host) => { const a = document.activeElement; return !!(a && host && host.contains(a) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")); };
   labels({ bankAddManualEntry: "Add a Bank entry" });
   function build() {
     const rows = document.getElementById("bankRows");

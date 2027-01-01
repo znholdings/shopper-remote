@@ -743,12 +743,6 @@
     return e;
   }
 
-  function btn(cls, text, onClick) {
-    var b = h("button", "rc-btn " + cls, text);
-    b.type = "button";
-    b.addEventListener("click", onClick);
-    return b;
-  }
 
   function hiddenWithin(el, stop) {
     for (var n = el; n && n !== stop; n = n.parentNode) if (n.hidden) return true;
