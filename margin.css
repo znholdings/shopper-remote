@@ -96,6 +96,9 @@
 .gvm-fig { font-weight: 600; color: var(--s-text); overflow-wrap: anywhere; }
 .gvm-fig-note { margin-top: 2px; font-size: 11px; color: var(--s-text-muted); line-height: 1.4; overflow-wrap: anywhere; }
 .gvm-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.gvm-month-row { display: flex; gap: 8px; align-items: stretch; margin-top: 8px; }
+.gvm-month-input { flex: 1 1 auto; min-width: 0; margin: 0; font-variant-numeric: tabular-nums; }
+.gvm-month-save { flex: none; width: auto; margin: 0; }
 .gvm-goal { padding: 8px 0; border-bottom: 1px solid var(--s-line-soft); }
 .gvm-goal:last-of-type { border-bottom: 0; }
 .gvm-goal-name { font-weight: 600; font-size: 14px; color: var(--s-text); overflow-wrap: anywhere; }

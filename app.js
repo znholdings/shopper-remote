@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.369";
+const APP_BUILD = "v2.0.370";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -736,6 +736,7 @@ function startPolling() {
 // the progress pill. Kept here rather than imported because this page is
 // a plain script - the laptop's REMOTE_COMMANDS carries the same labels.
 const REMOTE_LABELS = {
+  monthlyGoalSet: "Save the month's goal", // B-3128
   start: "Start Buy Queue", preview: "Refresh preview", pause: "Pause", resume: "Resume",
   abort: "Abort queue", finishNow: "Finish queue now", retryFailed: "Retry failed buy",
   resumeSaved: "Resume saved queue", discardSaved: "Discard saved queue",

@@ -56,6 +56,68 @@
     return b;
   }
 
+  // B-3128: "January's spend goal [$75,000] Save" - the laptop page's box (cashflow/monthly-goal-box.js; the limits, the reading and the question are
+  // lib/monthly-goal-typed.js, copied here because this is a classic script). One node that the redraws put back, so typed text stays. The laptop
+  // checks the amount and the month again and writes the sheet.
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const MG_MIN = 1000, MG_MAX = 300000;
+  const MG_NOTE = "Next month starts from this goal plus your growth %.";
+  const usd = (n) => "$" + Math.round(Number(n)).toLocaleString("en-US");
+  const thisMonth = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 7);
+  const mg = { node: null, input: null, save: null, said: null, label: null, typed: false, busy: false, saved: null };
+  function mgCurrent(month) { // dollars, or null when this month's goal is not known here
+    const g = block && block.monthGoal;
+    const pub = g && g.month === month ? Math.round(g.cents / 100) : null;
+    if (mg.saved && (mg.saved.month !== month || mg.saved.dollars === pub || Date.now() - mg.saved.at > 10 * 60 * 1000)) mg.saved = null;
+    return mg.saved ? mg.saved.dollars : pub; // the amount just saved, until the laptop publishes it
+  }
+  function mgShow() {
+    const month = thisMonth(), cur = mgCurrent(month);
+    mg.label.textContent = MONTHS[Number(month.slice(5, 7)) - 1] + "'s spend goal";
+    if (!mg.typed) mg.input.value = cur == null ? "" : usd(cur);
+    mg.input.disabled = mg.save.disabled = mg.busy;
+    mg.save.textContent = mg.busy ? "Saving..." : "Save";
+  }
+  async function mgSave() {
+    if (mg.busy) return;
+    const month = thisMonth(), cur = mgCurrent(month), name = MONTHS[Number(month.slice(5, 7)) - 1];
+    const s = mg.input.value.trim();
+    const n = /^\$?\s*(\d+|\d{1,3}(,\d{3})+)$/.test(s) ? Number(s.replace(/[$,\s]/g, "")) : NaN;
+    if (!Number.isInteger(n) || n < MG_MIN || n > MG_MAX) { mg.said.textContent = `Type a whole dollar amount from ${usd(MG_MIN)} to ${usd(MG_MAX)}.`; return; }
+    if (n === cur) { mg.typed = false; mgShow(); mg.said.textContent = `${name}'s goal is already ${usd(n)}.`; return; }
+    if (typeof self.inPageConfirm !== "function") return; // no confirm card = nothing is sent
+    if (!(await self.inPageConfirm(mg.save, cur == null ? `Set ${name}'s goal to ${usd(n)}?` : `Change ${name}'s goal from ${usd(cur)} to ${usd(n)}?`)) || mg.busy) return;
+    const R = self.ShopperRemote;
+    mg.busy = true; mg.said.textContent = "Sent to the laptop, saving to the sheet..."; mgShow();
+    let status = "not sent", row = null;
+    try {
+      const id = await R.sendCommand("monthlyGoalSet", { monthlyDollars: n, month });
+      if (id) { status = await R.waitFor(id); row = await R.commandRow(id); }
+    } catch (e) { /* said below */ }
+    mg.busy = false;
+    if (status === "done") { mg.saved = { month, dollars: n, at: Date.now() }; mg.typed = false; mg.said.textContent = (row && row.result && row.result.note) || `${name}'s goal is now ${usd(n)}.`; }
+    else if (status === "timeout") mg.said.textContent = "No answer from the laptop yet, so the goal may not be saved.";
+    else mg.said.textContent = "Not saved" + (row && row.reason ? `: ${row.reason}` : ".");
+    mgShow();
+  }
+  function monthGoalCard() {
+    if (!mg.node) {
+      mg.node = el("section", "cfm-card gvm-card gvm-month");
+      mg.label = el("label", "cfm-h"); mg.label.htmlFor = "gvmMonthGoal";
+      mg.input = el("input", "inv-filter gvm-month-input");
+      mg.input.id = "gvmMonthGoal"; mg.input.type = "text"; mg.input.inputMode = "numeric"; mg.input.autocomplete = "off"; mg.input.maxLength = 12; mg.input.placeholder = "$";
+      mg.input.addEventListener("input", () => { mg.typed = true; mg.said.textContent = MG_NOTE; });
+      mg.input.addEventListener("keydown", (e) => { if (e.key === "Enter") mgSave(); });
+      mg.save = el("button", "primary-btn gvm-month-save", "Save"); mg.save.type = "button";
+      mg.save.addEventListener("click", mgSave);
+      const row = el("div", "gvm-month-row"); row.append(mg.input, mg.save);
+      mg.said = note(MG_NOTE); mg.said.setAttribute("role", "status");
+      mg.node.append(mg.label, row, mg.said);
+    }
+    mgShow();
+    return mg.node;
+  }
+
   function miniTable(head, rows, cls) {
     const t = el("table", "mgm-mini " + (cls || ""));
     const hr = t.createTHead().insertRow();
@@ -177,10 +239,13 @@
   function draw(force) {
     const host = $("cfmGoalHost");
     if (!host) return;
-    const key = JSON.stringify([block ? block.at : 0, mode(), visible()]);
+    const key = JSON.stringify([block ? block.at : 0, block ? block.currentDailyCents : 0, block ? block.monthGoal : 0, mode(), visible()]);
     if (!force && key === drawn) return;
     drawn = key;
+    const typing = mg.input && document.activeElement === mg.input;
     host.textContent = "";
+    host.append(monthGoalCard());
+    if (typing) mg.input.focus();
     if (!block) { host.append(el("p", "muted small", "The laptop has not worked out the spend goal yet - it does when Sellerboard and the Books are read.")); return; }
     const head = el("div", "gvm-head");
     head.append(el("span", "ai-banner " + (TONE[block.tone] || ""), block.pill));
