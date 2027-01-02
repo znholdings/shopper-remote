@@ -104,7 +104,7 @@
         d.append(grid);
       }
       const extra = [];
-      if (c.table) { const tw = el("div", "mgm-table-wrap cfm-keep"); tw.append(miniTable(c.table.head, c.table.rows, c.id === "needed" ? "mgm-needed-table" : c.tableKind === "bridge" ? "mgm-why-table mgm-bridge-table" : "mgm-why-table")); extra.push(tw); if (c.tableNote) extra.push(el("p", "cfm-note cfm-keep mgm-table-note", c.tableNote)); }
+      if (c.table) { const tw = el("div", "mgm-table-wrap cfm-keep"); tw.append(miniTable(c.table.head, c.table.rows, c.tableKind === "bridge" ? "mgm-why-table mgm-bridge-table" : "mgm-why-table")); extra.push(tw); if (c.tableNote) extra.push(el("p", "cfm-note cfm-keep mgm-table-note", c.tableNote)); }
       if (c.sentence && c.sentence.length > 130) extra.push(el("p", "cfm-note cfm-keep", c.sentence));
       for (const t of c.more || (c.sub ? [c.sub] : [])) extra.push(el("p", "cfm-note cfm-keep", t));
       if (extra.length) {
@@ -181,7 +181,7 @@
               } else lc.append(el("p", "cfm-note", block.liftNote || ""));
       host.append(lc);
     }
-    // 2. Margin trend (28-day, expected after the usual shortfall, needed for everything) + the reconcile lines
+    // 2. Margin trend (28-day, expected after the usual shortfall) + the reconcile lines
     if (block.trend && C && C.drawTrendChart) {
       const T = block.trend;
       const tc = chartCard("Margin trend, last 90 days", tk.trend);
@@ -189,9 +189,8 @@
       const box = el("div", "cfm-chart"); box.id = "mgmTrend";
       const days = []; for (let i = 0; i < T.days; i++) days.push(addDays(T.start, i));
       const lines = [];
-      if (T.needed != null) lines.push({ values: days.map(() => T.needed), cls: "s-mark-5", label: "needed for everything", dash: true });
       lines.push({ values: T.exp, cls: "s-mark-4", label: T.priceBased ? "expected at buy (price-based)" : T.adjusted ? "expected (after shortfall)" : "expected", dash: true }, { values: T.r28, cls: "s-mark-1", label: "28-day" });
-      tc.append(box, legendOf([["k1", "28-day"], ["k4 dash", T.priceBased ? "expected at buy (price-based days only)" : T.adjusted ? "expected, after shortfall" : "expected at buy"], ...(T.needed != null ? [["k5 dash", "needed for everything"]] : [])]));
+      tc.append(box, legendOf([["k1", "28-day"], ["k4 dash", T.priceBased ? "expected at buy (price-based days only)" : T.adjusted ? "expected, after shortfall" : "expected at buy"]]));
       if (T.caption) tc.append(el("p", "cfm-note cfm-keep mgm-haircut", T.caption));
       if (block.reconcile && block.reconcile.length) { const tw = el("div", "mgm-table-wrap cfm-keep"); tw.id = "mgmReconcile"; tw.append(miniTable(["Contribution to Sellerboard net profit", "Amount"], block.reconcile.map((r) => [r.label, fmoney(r.amount)]), "mgm-reconcile")); tc.append(tw); }
       draws.push(() => C.drawTrendChart(box, { days, lines, yMin: T.axis.min, yMax: T.axis.max, ticks: T.axis.ticks, yFormat: (v) => v + "%", height: 210, title: "margin, 28-day, last 90 days" }));

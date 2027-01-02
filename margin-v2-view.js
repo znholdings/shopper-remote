@@ -38,7 +38,7 @@
     (first || []).forEach((t) => { if (t) b.append(note(t)); });
     if (c.table) {
       const w = el("div", "mgm-table-wrap cfm-keep");
-      w.append(table(c.table.head, c.table.rows, c.id === "needed" ? "mgm-needed-table" : c.tableKind === "bridge" ? "mgm-why-table mgm-bridge-table" : "mgm-why-table"));
+      w.append(table(c.table.head, c.table.rows, c.tableKind === "bridge" ? "mgm-why-table mgm-bridge-table" : "mgm-why-table"));
       b.append(w);
       if (c.tableNote) b.append(note(c.tableNote, "mgm-table-note"));
     }

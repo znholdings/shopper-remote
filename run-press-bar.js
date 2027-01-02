@@ -27,7 +27,9 @@
         const key = b.dataset.press;
         const own = presses.get(key);
         // Retry and Skip answer the same failed line: one of them holds the other. Abort is never held by another press.
-        const blocked = !own && ((key === "retryFailed" && open.some(P.isSkip)) || ((b.dataset.pressRole === "skip") && open.some((x) => x.name === "retryFailed")));
+        const retrying = (n) => n === "retryFailed" || n === "rightItem"; // B-3143
+        // Retry and "That's the right item" also hold each other: both run the same line.
+        const blocked = !own && ((retrying(key) && open.some((x) => P.isSkip(x) || retrying(x.name))) || ((b.dataset.pressRole === "skip") && open.some((x) => retrying(x.name))));
         if (own || blocked) {
           if (!b.dataset.pressHeld) { b.dataset.pressHeld = "1"; b.dataset.pressWas = b.disabled ? "1" : ""; }
           b.disabled = true;
@@ -93,7 +95,8 @@
       if (name !== "start") {
         if (presses.has(key)) return null;
         const open = [...presses.values()];
-        if ((name === "retryFailed" && open.some(P.isSkip)) || (m.role === "skip" && open.some((x) => x.name === "retryFailed"))) return null;
+        const retrying = (n) => n === "retryFailed" || n === "rightItem"; // B-3143
+        if ((retrying(name) && open.some((x) => P.isSkip(x) || retrying(x.name))) || (m.role === "skip" && open.some((x) => retrying(x.name)))) return null;
       }
       const p = state();
       const run = p.run || null;

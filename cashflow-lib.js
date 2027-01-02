@@ -1290,7 +1290,7 @@ __m["cash-flow-range.js"] = { RANGE_DAYS, addDays, daysIn, isDay, spanText, reso
 // lib/year-outlook.js - B-3134: a year of buying, profit and card debt worked out month by month, as a range. PURE; also bundled for the phone, so it imports
 // nothing. Money = dollars. The constants (c) come measured and dated from the stored result (outlookConstants); the numbers below are only what no record measures.
 //   c = { asOf, hist: [3 months' buying], base, margins: [low, high], cogs, unsold: [low, high], perUnit: [low, high], bills, loan, loanLeft, draws, debt, helperWeek, wide, months: ["2027-01", ...] }
-//   choice = { buy, pts, draws, units, soft }
+//   choice = { buy, pts, draws, units, soft, claims }   claims = B-3140: what Amazon pays back a month. It lowers the stock that never sells; it is not margin.
 const OUTLOOK_LAG = Object.freeze([0.25, 0.45, 0.2, 0.1]); // a month's buying sells over this month and the next three
 const EXTRA_RATE = 0.7; // stock above the usual buying earns this share of the usual rate (assumed: a third to all of it is possible)
 const WEEKS = 4.345;
@@ -1313,16 +1313,17 @@ function pathOf(c, s, { margin, shrink, perUnit }) {
     const first = Math.min(100, s.units), moved = first + (s.units - first) * (n > 1 ? i / (n - 1) : 1);
     const save = moved * WEEKS * perUnit - Math.max(0, c.helperWeek - moved) * WEEKS * HELPER_RATE + (i > 0 ? s.soft : 0);
     const pay = Math.min(c.loan, left); left -= pay;
-    net += m.sold + m.gross - c.bills - pay - s.draws - s.buy + save;
+    const back = Math.min(s.claims || 0, Math.max(0, m.gone - m.sold));
+    net += m.sold + m.gross - c.bills - pay - s.draws - s.buy + save + back;
     stock += s.buy - m.gone;
-    out.push({ gross: m.gross, sold: m.sold, debt: c.debt - net, profit: m.gross - c.bills - (m.gone - m.sold) + save, worth: net + stock + (c.loanLeft - left) });
+    out.push({ gross: m.gross, sold: m.sold, debt: c.debt - net, profit: m.gross - c.bills - (m.gone - m.sold - back) + save, worth: net + stock + (c.loanLeft - left) });
   }
   return out;
 }
 
 /** Every month's range: { months, gross, sold, debt, profit, worth: [[low, high], ...] }. Widened by c.wide (a share of the profit before bills), added up over the months for debt and worth. */
 function outlookRange(c, choice) {
-  const s = { buy: Number(choice.buy), pts: Number(choice.pts) || 0, draws: Number(choice.draws), units: Number(choice.units) || 0, soft: Number(choice.soft) || 0 };
+  const s = { buy: Number(choice.buy), pts: Number(choice.pts) || 0, draws: Number(choice.draws), units: Number(choice.units) || 0, soft: Number(choice.soft) || 0, claims: Number(choice.claims) || 0 };
   const paths = [];
   for (const margin of c.margins) for (const shrink of c.unsold) for (const perUnit of c.perUnit) paths.push(pathOf(c, s, { margin, shrink, perUnit }));
   const out = { months: c.months, gross: [], sold: [], debt: [], profit: [], worth: [] };
@@ -1336,10 +1337,11 @@ function outlookRange(c, choice) {
   return out;
 }
 const outlookMid = (a) => (a[0] + a[1]) / 2;
-const nothingChanged = (c) => ({ buy: Math.round(c.base / 1000) * 1000, pts: 0, draws: c.draws, units: 0, soft: 0 });
+const nothingChanged = (c) => ({ buy: Math.round(c.base / 1000) * 1000, pts: 0, draws: c.draws, units: 0, soft: 0, claims: 0 });
+const CLAIMS_PRESET = 150; // dollars a month, from two weeks of payments (1/1/2027)
 
 /** The four ready-made choices of What if. */
-const bigPresets = (c) => { const b = nothingChanged(c), u = Math.min(270, c.unitsMax), v = { units: u, soft: 58 }; return [["Hold, change nothing", b], ["Hold, 2 points more", { ...b, ...v, pts: 2 }], [`$${(b.buy + 5000).toLocaleString("en-US")}, same margin`, { ...b, ...v, buy: b.buy + 5000 }], [`$${(b.buy + 5000).toLocaleString("en-US")}, 2 points more`, { ...b, ...v, buy: b.buy + 5000, pts: 2 }]]; };
+const bigPresets = (c) => { const b = nothingChanged(c), u = Math.min(270, c.unitsMax), v = { units: u, soft: 58, claims: CLAIMS_PRESET }; return [["Hold, change nothing", b], ["Hold, 2 points more", { ...b, ...v, pts: 2 }], [`$${(b.buy + 5000).toLocaleString("en-US")}, same margin`, { ...b, ...v, buy: b.buy + 5000 }], [`$${(b.buy + 5000).toLocaleString("en-US")}, 2 points more`, { ...b, ...v, buy: b.buy + 5000, pts: 2 }]]; };
 
 /** What one $5,000 step up costs at the better margin: the most extra card debt, the month it is paid back, the extra profit a month after that. */
 function stepCost(c, step = 5000) {
@@ -1399,7 +1401,7 @@ function outlookConstants({ advice: a, month, debtCents, debtDay = "", loanLeftC
     replay: replay ? { m3: replay.m3, m6: replay.m6 } : null, months: Array.from({ length: n }, (_, i) => addMonths(month, i)),
   };
 }
-__m["year-outlook.js"] = { OUTLOOK_LAG, EXTRA_RATE, WEEKS, HELPER_RATE, HELPER_WEEK, outlookRange, outlookMid, nothingChanged, bigPresets, stepCost, HOLD_SHARE, outlookReplay, outlookConstants };
+__m["year-outlook.js"] = { OUTLOOK_LAG, EXTRA_RATE, WEEKS, HELPER_RATE, HELPER_WEEK, outlookRange, outlookMid, nothingChanged, CLAIMS_PRESET, bigPresets, stepCost, HOLD_SHARE, outlookReplay, outlookConstants };
 })();
 // ---- lib/big-picture-view.js ----
 (function () {
@@ -1491,10 +1493,10 @@ function bpvWhat(b, st, save) {
   const c = b.what && b.what.c;
   if (!c) { const e = bpvCard("What if?"); e.append(bpvP((b.what && b.what.reason) || "Not worked out yet.")); return [e]; }
   const same = nothingChanged(c);
-  if (!st.choice) st.choice = { ...(b.track && b.track.plan ? b.track.plan.choice : same) };
+  if (!st.choice) st.choice = { ...same, ...(b.track && b.track.plan ? b.track.plan.choice : {}) };
   const s = st.choice, last = BPV_MONTHS[Number(c.months[c.months.length - 1].slice(5)) - 1];
   const head = bpvCard("What if?"), pre = bpvEl("div", "bpv-presets");
-  head.append(bpvP("Move anything. Nothing here changes your real goal."), pre, bpvP(`The last three also move ${bigPresets(c)[1][1].units} units a week from Proven Prep to your helper by ${last} and drop $${bigPresets(c)[1][1].soft} a month of software.`, "bpv-note"));
+  head.append(bpvP("Move anything. Nothing here changes your real goal."), pre, bpvP(`The last three also move ${bigPresets(c)[1][1].units} units a week from Proven Prep to your helper by ${last} and drop $${bigPresets(c)[1][1].soft} a month of software, with $${bigPresets(c)[1][1].claims} a month paid back by Amazon.`, "bpv-note"));
   const answer = bpvEl("section", "bpv-hero bpv-answer"), chart = bpvCard("Card debt after cash, month by month"), sliders = bpvEl("section", "bpv-card bpv-sliders");
   const buys = b.what.bought || c.hist, most = Math.max(...buys), notes = [], was = c.debtDay ? `On ${Number(c.debtDay.slice(5, 7))}/${Number(c.debtDay.slice(8, 10))}` : "Today";
   const DEFS = [
@@ -1503,6 +1505,7 @@ function bpvWhat(b, st, save) {
     ["draws", "Your draws each month", 4000, Math.max(16000, Math.ceil(c.draws / 1000) * 1000 + 4000), 100, bpvUsd, () => `The last 3 months averaged about ${bpvUsd(c.draws)}.`],
     ["units", `Units a week moved off Proven Prep by ${last}`, 0, c.unitsMax, 10, String, () => `Your helper is at ${c.helperWeek} a week now, only some from Proven Prep. ${c.unitsMax} would be all of it.`],
     ["soft", "Software dropped each month", 0, c.softMax, 1, bpvUsd, () => `You pay about ${bpvUsd(c.softMax)} a month. SellerAmp and Distill are $58. Seller Snap alone is $500.`],
+    ["claims", "Amazon pays back a month", 0, 1000, 10, bpvUsd, () => "About $100 to $300, from two weeks of payments."],
   ];
   const result = (label, value, note) => { const d = bpvEl("div"); d.append(bpvEl("p", "bpv-kicker", label), bpvEl("p", "bpv-figure", value)); if (note) d.append(bpvEl("p", "bpv-kicker", note)); return d; };
   const base = outlookRange(c, same);

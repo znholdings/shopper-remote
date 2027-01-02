@@ -20,11 +20,13 @@
     return name === "approveOrder" ? name + ":" + (p.choice || "") : name;
   }
   const isSkip = (press) => press.role === "skip" || press.name === "skipLine" || press.name === "skipPlannedLine";
-  const isRetry = (press) => press.name === "retryFailed" || press.name === "retryLine";
+  // B-3143: "That's the right item" is a Retry press too.
+  const isRetry = (press) => press.name === "retryFailed" || press.name === "retryLine" || press.name === "rightItem";
   // the words on the pressed button
   function busyWord(press) {
     if (isSkip(press)) return "Skipping...";
     if (press.name === "pause") return "Pausing...";
+    if (press.name === "rightItem") return "Saving...";
     if (isRetry(press)) return "Retrying...";
     if (press.name === "resume" || press.name === "resumeSaved") return "Resuming...";
     if (press.name === "finishNow") return "Finishing...";
@@ -39,6 +41,7 @@
     if (press.name === "abort") return "Stopping the run.";
     if (press.name === "start") return "Starting the run.";
     if (press.name === "resume" || press.name === "resumeSaved") return "Resuming the run.";
+    if (press.name === "rightItem") return "Saving that item, then trying the line again.";
     if (isRetry(press)) return "Trying that line again.";
     return "Waiting for the computer to act on it.";
   }
@@ -73,7 +76,7 @@
       if (line && press.fromLineStatus && line.status !== press.fromLineStatus) return "Trying again";
       return accepted && press.fromStatus === "running" ? "Queued to try again" : "";
     }
-    if (n === "resume" || n === "retryFailed") return status === "running" ? (isSkip(press) ? "Skipped" : n === "resume" ? "Resumed" : "Running again") : "";
+    if (n === "resume" || n === "retryFailed" || n === "rightItem") return status === "running" ? (isSkip(press) ? "Skipped" : n === "resume" ? "Resumed" : "Running again") : "";
     return accepted ? "Done" : "";
   }
 

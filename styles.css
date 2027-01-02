@@ -197,6 +197,8 @@ h2 { font-size: 14px; margin: 14px 0 6px; }
 .p-field { display: block; margin-bottom: 8px; }
 .p-field span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
 .p-field input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--s-n0); color: var(--text); font-size: 16px; }
+/* B-3143: Walmart's title of the item "That's the right item" would accept. */
+.p-right-item { font-size: 13px; margin-bottom: 8px; overflow-wrap: anywhere; }
 .prompt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .statline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; min-width: 0; }

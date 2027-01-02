@@ -17,7 +17,7 @@ const CFG = window.SHOPPER_REMOTE_CONFIG || {};
 
 // Bumped by hand with every PWA upload. If this does not match what you
 // just deployed, the phone is serving a cached copy - see P-35.
-const APP_BUILD = "v2.0.373";
+const APP_BUILD = "v2.0.374";
 const POLL_MS = 3000;
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +28,7 @@ for (const id of [
   "promptCard","promptTitle","promptDetail","promptExpiry","promptFields","promptActions",
   "runStatus","currentStep","tSpent","tNeeded","tToday","tBought","tDefaultNote",
   "startRow","modeSelect","runOnSelect","runOnNote","startBtns","resumeSavedBtn","controlRow","pauseBtn","resumeBtn",
-  "retryFailedBtn","finishNowBtn","abortBtn","targetDestRow","targetDestHouseBtn","targetDestPrepBtn","unstickNote",
+  "retryFailedBtn","rightItemBtn","finishNowBtn","abortBtn","targetDestRow","targetDestHouseBtn","targetDestPrepBtn","unstickNote",
   "lineCount","lines","log","approveAllBtn","blMatchLine","buylistMeta","buylistApproved",
   "buylistApprovedBar","buylistApprovedFill","buylistItems","toast","installHint",
   "progress","progressText","genCard","genStep","genLog","previewBtn","discardSavedBtn",
@@ -594,6 +594,13 @@ function drawSkipRetry(p, run, status) {
   if (q) line = { lineId: q.lineId, asin: q.asin, mode: "resume", word: (q.labels && q.labels.resume) || "Skip failed buy", title: (byId(q.lineId) || {}).title };
   else if (status === "running" && cur && cur.status === "buying") line = { lineId: cur.lineId, asin: cur.asin, mode: "skipLine", word: "Skip this line", title: cur.title };
   const canRetry = !!q && (q.answers || []).includes("retryFailed");
+  // B-3143: the third button of a wrong-item stop
+  const right = els.rightItemBtn, ri = q && (q.answers || []).includes("rightItem") ? q.rightItem : null;
+  if (right) {
+    right.hidden = !ri;
+    if (ri) Object.assign(right.dataset, { lineId: q.lineId || "", asin: q.asin || "", itemId: ri.itemId });
+    else { delete right.dataset.lineId; delete right.dataset.asin; delete right.dataset.itemId; }
+  }
   if (q && q.lineId) els.resumeBtn.hidden = true; // Skip is the same press
   retry.hidden = !canRetry;
   if (canRetry) retry.textContent = (q.labels && q.labels.retryFailed) || "Retry failed buy";
@@ -740,6 +747,7 @@ const REMOTE_LABELS = {
   monthlyGoalSet: "Save the month's goal", // B-3128
   start: "Start Buy Queue", preview: "Refresh preview", pause: "Pause", resume: "Resume",
   abort: "Abort queue", finishNow: "Finish queue now", retryFailed: "Retry failed buy",
+  rightItem: "That's the right item",
   resumeSaved: "Resume saved queue", discardSaved: "Discard saved queue",
   retryLine: "Try again", skipLine: "Skip line", skipPlannedLine: "Skip planned line",
   markBought: "Mark as bought", markNotBought: "Mark not bought", addSourceUrl: "Add source URL",
@@ -2024,6 +2032,12 @@ function renderPrompt(prompt) {
     getPayload = () => ({ asin: prompt.asin, lineId: prompt.lineId, confirmedSize: Number(size.value) || 1 });
   }
 
+  // B-3143: what "That's the right item" would accept, in Walmart's own words
+  if (prompt.rightItem) {
+    const r = prompt.rightItem;
+    els.promptFields.appendChild(Object.assign(document.createElement("div"), { className: "p-right-item", textContent: `Walmart's item in the cart: ${r.title || "(no title read)"} (item ${r.itemId}). Press "That's the right item" only if this is the product you want.` }));
+  }
+
   // B-2395: an Amazon line Zach buys himself - open the product, type the order number (and, if he likes, what he paid) and "I bought it" books it.
   if (prompt.amazonAssist) {
     const aza = prompt.amazonAssist;
@@ -2099,7 +2113,9 @@ function renderPrompt(prompt) {
       const words = b.textContent;
       b.dataset.press = self.ShopperRunPress ? self.ShopperRunPress.keyOf(name, { lineId: prompt.lineId }) : name;
       if (/^skip/i.test(words)) b.dataset.pressRole = "skip";
-      b.addEventListener("click", () => sendCommand(name, name === "approveOrder" ? { ...getPayload(), approved: true } : getPayload(), { press: answerPress(words) }));
+      // B-3143: "That's the right item" names the item this card showed - the computer refuses any other
+      const extra = name === "approveOrder" ? { approved: true } : name === "rightItem" && prompt.rightItem ? { itemId: prompt.rightItem.itemId } : {};
+      b.addEventListener("click", () => sendCommand(name, { ...getPayload(), ...extra }, { press: answerPress(words) }));
     }
     els.promptActions.appendChild(b);
   }
@@ -2133,6 +2149,7 @@ const ANSWER_LABELS = {
   // B-904 (v2.0.28): the safety-cap prompt's skip (its own label wins).
   skipLine: "Skip this line",
   retryFailed: "Retry failed buy",
+  rightItem: "That's the right item",
   multipackOk: "Yes, proceed",
   multipackCancel: "No, skip this buy",
   resume: "Resume (skip it)",
@@ -2705,6 +2722,10 @@ const askNow = () => (self.ShopperRunPress && lastPayload ? self.ShopperRunPress
 els.pauseBtn.addEventListener("click", () => sendCommand("pause", {}, { press: { at: "control" } }));
 els.resumeBtn.addEventListener("click", () => sendCommand("resume", {}, { press: { at: "control" } }));
 els.retryFailedBtn.addEventListener("click", () => sendCommand("retryFailed", {}, { press: { at: "control" } }));
+els.rightItemBtn.addEventListener("click", () => { // B-3143: what was drawn on the button, checked again by the computer
+  const { lineId, asin, itemId } = els.rightItemBtn.dataset;
+  if (itemId) sendCommand("rightItem", { lineId, asin, itemId }, { press: { at: "control" } });
+});
 // B-3075: sends for the line the button was DRAWN for (drawSkipRetry), never another one found at the tap. The computer checks it again.
 els.skipFailedBtn.addEventListener("click", () => {
   const { lineId, asin, mode } = els.skipFailedBtn.dataset;
@@ -4732,17 +4753,8 @@ function glTile(t) {
     }
     n.appendChild(row);
   }
-  // B-1479 (v2.0.99): Sustainable Spend - what is missing, and its own labelled Apply (old -> new in the confirmation).
+  // B-1479 (v2.0.99): what is missing.
   if (Array.isArray(t.missing) && t.missing.length) n.appendChild(invNode("span", "sustain-missing", "Missing: " + t.missing.join("; ")));
-  if (t.apply) {
-    const ap = invNode("button", "primary-btn sustain-apply", t.apply.label + " $" + t.apply.toDollars + "/day");
-    ap.type = "button";
-    ap.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      if (await inPageConfirm(ap, t.apply.confirm + " (Sets this month's goal on the sheet - both computers and the phone.)")) sendCommand("sustainApply", { dailyCents: t.apply.dailyCents });
-    });
-    n.appendChild(ap);
-  }
   return glTap(n, () => glGo(t.id === "stock" ? "pipelineAll" : t.target));
 }
 
