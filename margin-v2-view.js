@@ -143,39 +143,18 @@
     return c;
   }
 
-  // The months of a row as a small line; the figures beside it are the information.
-  function spark(vals) {
-    const v = vals.filter((x) => x != null), s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "polyline");
-    if (v.length < 2) return "";
-    const lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), pts = [];
-    vals.forEach((x, i) => { if (x != null) pts.push(`${(2 + (i / (vals.length - 1)) * 76).toFixed(1)},${(hi === lo ? 12 : 21 - ((x - lo) / (hi - lo)) * 18).toFixed(1)}`); });
-    s.setAttribute("class", "mv2-spark"); s.setAttribute("viewBox", "0 0 80 24"); s.setAttribute("aria-hidden", "true");
-    p.setAttribute("points", pts.join(" "));
-    s.append(p);
-    return s;
-  }
-  function months(b) {
-    const x = b.v2.matrix, last = x.months[x.months.length - 1];
-    const c = card("months", x.title, last ? `${last.name}: ${last.margin}` : x.early.length ? `${x.early[0].name}: ${x.early[0].text}` : "", x.tone, x.verdict);
-    c.append(note(x.sub));
-    if (x.months.length) {
-      const wrap = el("div", "mv2-scroll cfm-keep");
-      wrap.tabIndex = 0; wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", x.title);
-      const t = table([""].concat(x.months.map((m) => m.short), ["Trend"]), x.rows.map((r) => [r[1]].concat(x.months.map((m) => m[r[0]]), [""])), "mv2-months");
-      t.id = "mgmMonths";
-      x.rows.forEach((r, i) => { const tr = t.tBodies[0].rows[i]; tr.cells[x.months.length + 1].append(spark(x.months.map((m) => m[r[2]]))); x.months.forEach((m, j) => { if (m.early) tr.cells[j + 1].classList.add("mgm-early"); }); });
-      wrap.append(t);
-      const cue = el("p", "mv2-cue", "\u2039 older months");
-      cue.hidden = x.months.length <= 3; // three months and the trend fit; more scroll
-      c.append(wrap, cue);
-    }
-    x.early.forEach((m) => {
-      const s = el("div", "mv2-early"), td = el("div", "mv2-early-meter");
-      meter(td, m.maturedPct, (b.v2.caps || {}).matured || 100, `${Math.round(m.maturedPct)}%`);
-      s.append(el("b", null, `${m.name} buys`), td, el("span", null, m.text), el("span", "mv2-early-speed", `Sold by 30 / 60 days: ${m.speed}`));
-      c.append(s);
+  // B-3152: the buy months as a heatmap (lib/cf-viz-heat.js, in cashflow-lib.js); a picked month marks its buy weeks. The exact table keeps its id.
+  const C = self.ShopperChart, heatSt = { m: null, metric: "margin" };
+  function months(b, weeksCard) {
+    const x = b.v2.matrix, X = b.v2.weeks || [], tone = { good: "good", bad: "bad", warn: "warn" }[x.tone], c = C.cfvCard({ title: x.title, pill: x.verdict, tone, line: x.sentence }), hint = el("p", "cfv-note");
+    c.dataset.card = "months";
+    const heat = C.cfvHeat(x, x.rows, heatSt, (m) => {
+      let n = 0;
+      weeksCard.querySelectorAll("tr.mv2-row").forEach((tr, i) => { const on = !!m && !!X[i] && X[i].month === m; if (on) n++; tr.classList.toggle("is-on", on); tr.classList.toggle("is-off", !!m && !on); });
+      hint.textContent = n ? `Its ${n} buy week${n === 1 ? " is" : "s are"} marked in the card above.` : "Tap a month to keep it.";
     });
-    c.append(why({ id: "months", more: (x.notes || []).map((n) => `${n[0]}: ${n[1]}`) }, "mgm-why-months", [x.sentence].concat(x.partial || [])));
+    c.append(heat.node, hint, C.cfvHeatMore(x, x.rows, [["What counts", x.sub]].concat(x.notes || []), "margin:months", "mgmMonths"));
+    requestAnimationFrame(() => heat.toNewest());
     return c;
   }
 
@@ -185,8 +164,9 @@
     if (meters) { meters.dispose(); meters = null; }
     if (!usable(b)) return false;
     meters = self.ShopperMeter ? self.ShopperMeter.makeMeters() : null;
-    host.append(outlook(b), weeks(b));
-    if (b.v2.matrix.has) host.append(months(b));
+    const w = weeks(b);
+    host.append(outlook(b), w);
+    if (b.v2.matrix.has && C && C.cfvHeat) host.append(months(b, w));
     return true;
   }
   // Summary of a chart card = the first whole sentence of its takeaway (all of it stands inside the open card).
@@ -203,8 +183,6 @@
       const hd = head(h.textContent, sum);
       h.replaceWith(hd);
     });
-    const m = host.querySelector(".mv2-scroll");
-    if (m) m.scrollLeft = m.scrollWidth;
   }
   self.ShopperMarginV2 = Object.freeze({ top, finish, head });
 })();

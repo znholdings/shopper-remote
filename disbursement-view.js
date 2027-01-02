@@ -94,6 +94,7 @@
     chart.setAttribute("aria-label", "Disbursement: tonight and the next 13 nights");
     nights.forEach((n) => {
       const col = el("div", "dsb-col");
+      col.dataset.day = n.day; // B-3152
       const cents = n.cents == null ? 0 : n.cents;
       col.style.setProperty("--p", String(Math.max(0, cents) / max)); // B-2714: the bar's share of the column (CSS leaves room for the two labels)
       // review: solid = Amazon-dated (Main's amazonCents: exact times + the placeholder's own night); older copies: exact releases only. Same rule as lib/disbursement-view.js dsbBarParts.
@@ -131,6 +132,7 @@
     if (old) old.remove();
     body.insertBefore(cardEl(m && m.disbursement), body.firstChild);
     if (self.ShopperAutoPayoutView) self.ShopperAutoPayoutView.mount(body.querySelector(".dsb-card"), m && m.autoPayout); // B-2670: the automatic payout switch
+    if (self.ShopperCashFlowView && self.ShopperCashFlowView.nights) self.ShopperCashFlowView.nights(body.querySelector(".dsb-card .dsb-bars"), m && m.disbursement); // B-3152: V2, one date across the charts
     for (const b of body.querySelectorAll(".cfm-tabs button")) if (b.textContent === "Est. payout") b.textContent = "Est. payout (sale day)";
     for (const h of body.querySelectorAll(".cfm-h")) if (h.textContent === "Payouts: 7 / 14 / 30 days") h.textContent = "Estimated payouts: 7 / 14 / 30 days";
   }

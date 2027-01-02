@@ -94,6 +94,15 @@
     return c;
   }
 
+  // B-3152: what changed the worth, and the household months, as charts above the exact cards. The laptop's own words give the figures (whole dollars).
+  const C = self.ShopperChart, picked = {};
+  function charts(host) {
+    if (!C || !C.cfvWorthCard) return;
+    if (block.worth && block.worth.rows.length) host.append(C.cfvWorthCard(C.cfvWorthWords(block.worth.rows), picked, { slack: 5 }));
+    const rows = block.household ? block.household.rows.map((r) => ({ month: r[0].slice(0, 7), partial: /so far/.test(r[0]), out: C.cfvNum(r[1]), in: C.cfvNum(r[2]) })) : [];
+    if (rows.length) host.append(C.cfvHouseholdCard(rows));
+  }
+
   function draw(force) {
     const host = $("cfmFixedHost"), p = pane();
     if (!host || !p) return;
@@ -108,6 +117,7 @@
     h.append(el("span", "mv2-pill " + (PILL[block.tone] || PILL.info), block.pill));
     if (block.asOf) h.append(el("span", "fvm-asof", block.asOf));
     host.append(h, el("p", "fvm-where", "Recompute, Confirm / Dismiss and Leave out are on the laptop (Cash Flow \u2192 Fixed costs & worth)."));
+    charts(host);
     if (block.household) host.append(household(block.household));
     if (block.amex) host.append(amex(block.amex));
     if (block.worth) host.append(worth(block.worth));

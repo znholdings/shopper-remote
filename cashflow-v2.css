@@ -101,20 +101,7 @@
 
 /* ---- buy months: the names stay, the months scroll inside their own box ---- */
 :root[data-v2] .mv2-scroll { max-width: 100%; margin-top: 6px; overflow-x: auto; overscroll-behavior-inline: contain; }
-:root[data-v2] .mv2-scroll:has(> .mv2-months) { container-type: inline-size; scroll-snap-type: x mandatory; scroll-padding-left: 112px; }
-:root[data-v2] .mv2-cue { margin: 4px 0 0; padding-left: 112px; font: 500 12px/16px var(--s-font); color: var(--s-v2-action); }
-:root[data-v2] .mv2-cue[hidden] { display: none; }
 :root[data-v2] .mv2-scroll:focus-visible { outline: 3px solid var(--s-v2-action); outline-offset: 1px; }
-:root[data-v2] body #cashFlowPane .mv2-months { width: 100%; font-size: 13px; border-spacing: 0; }
-:root[data-v2] body #cashFlowPane .mv2-months :is(th, td) { height: 40px; min-width: calc((100cqi - 112px) / 4); scroll-snap-align: start; box-sizing: border-box; padding: 2px 2px; text-align: center; font-variant-numeric: tabular-nums; }
-:root[data-v2] body #cashFlowPane .mv2-months :is(th, td):first-child { position: sticky; left: 0; z-index: 1; width: 112px; min-width: 112px; max-width: 112px; padding-left: 0; text-align: left; white-space: normal; line-height: 16px; }
-:root[data-v2] body #cashFlowPane .mv2-months td:first-child { background: var(--s-v2-panel); }
-:root[data-v2] body #cashFlowPane .mv2-months td.mgm-early { font-size: 11px; line-height: 14px; font-style: italic; color: var(--s-v2-muted); }
-:root[data-v2] .mv2-spark { display: block; width: 100%; max-width: 80px; height: 20px; margin: 0 auto; }
-:root[data-v2] .mv2-spark polyline { fill: none; stroke: var(--s-v2-mark-1); stroke-width: 1.6; }
-:root[data-v2] .mv2-early { display: grid; grid-template-columns: auto minmax(60px, 1fr); align-items: center; gap: 4px 12px; margin-top: 10px; padding: 10px 12px; border-radius: min(var(--s-v2-radius), 8px); background: var(--s-v2-action-bg); font: 500 13px/18px var(--s-font); color: var(--s-v2-ink-2); }
-:root[data-v2] .mv2-early > b { color: var(--s-v2-ink); }
-:root[data-v2] .mv2-early > span { grid-column: 1 / -1; }
 
 /* ---- Fixed costs & worth ---- */
 :root[data-v2] .fvm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; }
@@ -134,8 +121,8 @@
 :root[data-v2] .fvm-meta { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: var(--s-v2-muted); }
 
 /* ---- Retro ---- */
-:root[data-v2][data-theme="retro"] body #cashFlowPane :is(.mv2-weeks, .fvm-worth, .fvm-hh, .mv2-months) th { font: 700 12px/15px var(--s-font) !important; text-transform: none !important; }
-:root[data-v2][data-theme="retro"] body #cashFlowPane :is(.mv2-weeks, .fvm-worth, .mv2-months, .mv2-early) :is(td, .s-v2-meter, .s-v2-meter > span) { font-size: 13px !important; }
+:root[data-v2][data-theme="retro"] body #cashFlowPane :is(.mv2-weeks, .fvm-worth, .fvm-hh) th { font: 700 12px/15px var(--s-font) !important; text-transform: none !important; }
+:root[data-v2][data-theme="retro"] body #cashFlowPane :is(.mv2-weeks, .fvm-worth) :is(td, .s-v2-meter, .s-v2-meter > span) { font-size: 13px !important; }
 :root[data-v2][data-theme="retro"] body #cashFlowPane .mv2-weeks :is(.s-v2-meter, .s-v2-meter > span), :root[data-v2][data-theme="retro"] body #cashFlowPane .fvm-hh :is(td, td > span) { font-size: 12px !important; }
 :root[data-v2][data-theme="retro"] body #cashFlowPane .fvm-sub { font: 700 15px/20px var(--s-font) !important; text-transform: none !important; }
 :root[data-v2][data-theme="retro"] body #cashFlowPane .cfm-h.s-sl-body { font-weight: 700 !important; }
@@ -151,3 +138,10 @@
 :root[data-v2] body #cashFlowPane .s-v2-meter[data-place="plain"][data-sign="pos"] { background: linear-gradient(var(--s-v2-track), var(--s-v2-track)) 0 100% / 100% 5px no-repeat; border-radius: 0; }
 :root[data-v2] body #cashFlowPane .s-v2-meter[data-place="plain"][data-sign="pos"]::before { width: var(--extent, 0%); top: auto; bottom: 0; height: 5px; border-radius: 0; }
 :root[data-v2] body #cashFlowPane .s-v2-meter[data-place="plain"][data-sign="pos"] > span { top: 0; height: auto; line-height: 16px; }
+
+/* ---- Cash (B-3152): each figure once, the last 30 days beside the picked range ---- */
+:root[data-v2] .cfm-pairs { display: grid; gap: 10px; margin: 4px 0 10px; }
+:root[data-v2] body #cashFlowPane .cfm-pair { padding: 12px 14px; border: 1px solid var(--s-v2-rule); border-radius: var(--s-v2-radius); background: var(--s-v2-panel); box-shadow: var(--s-v2-shadow); }
+:root[data-v2] body #cashFlowPane .cfm-pair > .cfm-h { margin: 0 0 6px; }
+:root[data-v2] .cfm-pair-in { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; }
+:root[data-v2] body #cashFlowPane .cfm-pair .cfm-stat:not(#v2-rc#v2-rc#v2-rc) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }

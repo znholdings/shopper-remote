@@ -153,6 +153,19 @@
     return c;
   }
 
+  // B-3152 (V2): the month's verdict beside the lowest day, the cash walk as a chart, the exact figures one tap away. Same block, same words.
+  const C = self.ShopperChart, V = document.documentElement.hasAttribute("data-v2") && C && C.cfvVerdict ? C : null, walkPick = { i: null };
+  function charts(host) {
+    const L = block.lead && block.lead.mode === "lead" ? block.lead : null, q = (block.questions || []).find((x) => x.id === "dip"), W = q && q.walk ? q.walk.rows : [];
+    const rows = V.cfvWalkRows(W, (r) => r.c), min = W.findIndex((r) => r.min), floor = block.floorCents != null ? block.floorCents / 100 : null;
+    const cash = q ? V.cfvCashCard({ q, rows, min, floor, urgent: block.urgent || q.lines, st: walkPick }) : null; // an older laptop does not say which lines are urgent: all stay in sight
+    if (L) host.append(V.cfvVerdict({ label: L.label, value: L.value, headline: block.headline, low: cash && min >= 0 ? { amount: V.cfvUsd(rows[min].bal), day: rows[min].label, short: q.tone === "warn" } : null, onLow: () => cash.open() }));
+    else if (block.headline) host.append(el("p", "gvm-headline cfm-keep", block.headline));
+    if (cash) { cash.node.dataset.q = q.id; host.append(cash.node); }
+    const a = L && V.cfvGoalAmounts(L); if (a) { const c = V.cfvCard({ title: "The monthly amounts, side by side" }); c.append(a); host.append(c); }
+    if (L) { const c = leadCard(block), d = V.cfvCard({ title: "Every figure, with its date" }); d.append(V.cfvMore("Show the figures", [c.querySelector(".gvm-others")], "goal:figures")); if (block.asOf) d.append(el("p", "cfv-note", block.asOf)); host.append(d); }
+  }
+
   function draw(force) {
     const host = $("cfmGoalHost");
     if (!host) return;
@@ -172,7 +185,8 @@
       if (block.missing && block.missing.length) host.append(note("Missing: " + block.missing.join("; ")));
       return;
     }
-    if (block.headline) host.append(el("p", "gvm-headline cfm-keep", block.headline));
+    if (block.headline && !V) host.append(el("p", "gvm-headline cfm-keep", block.headline));
+    if (V) { charts(host); return; }
     const lead = leadCard(block); if (lead) host.append(lead);
     for (const q of block.questions || []) if (q.id === "dip") host.append(questionCard(q));
   }
